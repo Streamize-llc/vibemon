@@ -161,7 +161,7 @@ X(280자)와 Threads(500자)에 바로 올릴 수 있는 글과, 같이 올리�
 
 [**updates.vibemon.dev**](https://updates.vibemon.dev)에서 받아요. 그 뒤로는 6시간쯤마다 서명된 업데이트를 확인하고, 뒤에서 받아 두었다가 다시 시작하거나 종료할 때 설치해요. 환경설정 → 업데이트에서 끌 수 있어요.
 
-Mac에서는 터미널에서 `curl -fsSL https://vibemon.dev/desktop.sh | bash`로도 설치할 수 있어요. [스크립트](https://vibemon.dev/desktop.sh)가 내 칩에 맞는 앱을 골라 SHA-256과 Developer ID 서명을 확인한 뒤, 비밀번호 없이 응용 프로그램 폴더에 넣어요. 끝나면 내 `gh`로 이 저장소에 스타를 누를지 물어봐요. Enter는 예, `n`은 아니요예요.
+Mac에서는 터미널에서 `curl -fsSL https://vibemon.dev/desktop.sh | bash`로도 설치할 수 있어요. [스크립트](https://vibemon.dev/desktop.sh)가 내 칩에 맞는 앱을 골라 SHA-256과 Developer ID 서명을 확인한 뒤, 비밀번호 없이 응용 프로그램 폴더에 넣어요. 끝나면 내 `gh`에 로그인된 모든 계정으로 이 저장소에 스타를 누를지 물어봐요. Enter는 예, `n`은 아니요예요.
 
 ## 자주 묻는 질문
 

@@ -161,7 +161,7 @@ The full list is in [PRIVACY.md](PRIVACY.md).
 
 Get them from **[updates.vibemon.dev](https://updates.vibemon.dev)**. After that, Vibemon checks for a signed update about every six hours, downloads it in the background and installs it when you restart or quit. Updates can be turned off in **Settings → Update**.
 
-On a Mac, `curl -fsSL https://vibemon.dev/desktop.sh | bash` does the same from the terminal. The [script](https://vibemon.dev/desktop.sh) picks the build for your chip, checks its SHA-256 and Developer ID signature, and puts it in Applications without asking for a password. At the end it asks whether to star this repository with your own `gh`: Enter is yes, `n` is no.
+On a Mac, `curl -fsSL https://vibemon.dev/desktop.sh | bash` does the same from the terminal. The [script](https://vibemon.dev/desktop.sh) picks the build for your chip, checks its SHA-256 and Developer ID signature, and puts it in Applications without asking for a password. At the end it asks whether to star this repository from every account in your own `gh`: Enter is yes, `n` is no.
 
 ## FAQ
 
