@@ -1,0 +1,1007 @@
+/* People who are coding now: who is there, the talk, and the other person.
+   Sizes come from the approved design. Skies keep their own colours, the rest
+   follows the palette. */
+.near {
+  --bub: #f1ecdf;
+  --said: #ffda61;
+  --on-said: #181712;
+  --pick: #ffe48f;
+  --pick-ink: #211e19;
+  --pick-sub: #5f4c0f;
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  background: var(--paper);
+}
+body:not([data-tone='butter']) .near {
+  --bub: var(--hover);
+  --said: var(--control);
+  --on-said: var(--onbtn);
+  --pick: var(--select);
+  --pick-ink: var(--ink);
+  --pick-sub: var(--sub);
+}
+
+/* ---- slimes ---- */
+.nSlime {
+  display: block;
+  flex: none;
+  overflow: visible;
+}
+@keyframes nHop {
+  25%,
+  75% {
+    transform: translateY(-1px);
+  }
+}
+@keyframes nStep {
+  25% {
+    transform: translateY(-1px);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .nSlime.walks g {
+    animation: nHop 0.9s steps(1) var(--late, 0s) infinite;
+  }
+  .nSlime.walks .a {
+    animation: nStep 0.9s steps(1) var(--late, 0s) infinite;
+  }
+  .nSlime.walks .b {
+    animation: nStep 0.9s steps(1) calc(var(--late, 0s) + 0.45s) infinite;
+  }
+}
+.nTile {
+  width: 44px;
+  height: 44px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  border-radius: 13px;
+  background: #211e19;
+}
+.night .nTile {
+  background: #0d0c0a;
+}
+
+/* ---- who is there ---- */
+.nList {
+  width: 306px;
+  flex: none;
+  box-sizing: border-box;
+  min-height: 0;
+  border-right: 1px solid var(--row);
+  display: flex;
+  flex-direction: column;
+}
+.nHead {
+  padding: 24px 22px 4px;
+}
+.boardApp .nHead h1 {
+  font-size: 23px;
+  line-height: 31px;
+}
+.nMe {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 6px;
+  font-size: 14px;
+  color: var(--sub);
+}
+.boardApp .nMe button {
+  min-height: 24px;
+  padding: 0;
+  gap: 9px;
+  color: var(--sub);
+  white-space: nowrap;
+}
+.boardApp .nMe .under {
+  min-width: 0;
+  font-size: 13px;
+}
+.nOff {
+  margin: 0 22px 10px;
+  font-size: 13px;
+  color: var(--sub);
+}
+.nPeople {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden auto;
+  padding: 0 12px 16px;
+}
+.boardApp .nPeople h2 {
+  padding: 14px 10px 4px;
+  font-size: 13px;
+  line-height: 20px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  color: var(--sub);
+}
+.nRow {
+  position: relative;
+  display: flex;
+  align-items: center;
+  border-radius: 14px;
+}
+.nRow:hover {
+  background: var(--soft);
+}
+.nRow.on {
+  background: var(--pick);
+  color: var(--pick-ink);
+}
+.boardApp .nPick {
+  flex: 1;
+  min-width: 0;
+  padding: 9px 10px;
+  gap: 12px;
+  text-align: left;
+  justify-content: flex-start;
+  border-radius: 14px;
+}
+.nWho {
+  flex: 1;
+  min-width: 0;
+  display: block;
+}
+.nWho > span {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+}
+/* A place that does not fit next to the name falls out of the line. */
+.nName {
+  flex: 1;
+  min-width: 0;
+  height: 21px;
+  overflow: hidden;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 6px;
+}
+.nWho b {
+  max-width: 100%;
+  font-size: 15px;
+  line-height: 21px;
+  font-weight: 650;
+}
+.nWho .where {
+  white-space: nowrap;
+  font-size: 13px;
+  color: var(--sub);
+}
+.boardApp .nWho small {
+  flex: none;
+  margin-left: auto;
+  font-size: 13px;
+  color: var(--sub);
+}
+.nWho .nLast {
+  align-items: center;
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--sub);
+}
+.nWho .nLast.fresh {
+  color: var(--ink);
+  font-weight: 600;
+}
+.nLast > .oneLine {
+  flex: 1;
+}
+.nRow.on :is(.where, small, .nLast) {
+  color: var(--pick-sub);
+}
+.nNew {
+  width: 8px;
+  height: 8px;
+  flex: none;
+  border-radius: 50%;
+  background: #ec5b38;
+}
+.boardApp .nHi,
+.nDone {
+  flex: none;
+  margin-right: 10px;
+  font-size: 14px;
+  font-weight: 600;
+}
+.boardApp .nHi {
+  min-height: 34px;
+  padding: 0 13px;
+  border-radius: 10px;
+  background: var(--bub);
+  color: var(--ink);
+}
+.boardApp .nHi:hover:not(:disabled) {
+  background: var(--deep);
+}
+.nRow.on .nHi {
+  background: var(--paper);
+}
+.nDone {
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--sub);
+}
+.nRow.on .nDone {
+  color: var(--pick-sub);
+}
+.boardApp .nHiddenOnes {
+  margin: 14px 10px 0;
+  font-size: 13px;
+}
+
+/* ---- the talk ---- */
+.nTalk {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.nTalk > header {
+  height: 62px;
+  flex: none;
+  box-sizing: border-box;
+  padding: 0 10px 0 22px;
+  border-bottom: 1px solid var(--row);
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.nTalk > header > div:first-child {
+  flex: 1;
+  min-width: 0;
+}
+.nTalk > header b,
+.boardApp .nTalk > header small {
+  display: block;
+}
+.nTalk > header b {
+  font-size: 17px;
+  line-height: 23px;
+  font-weight: 680;
+}
+.boardApp .nTalk > header small {
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--sub);
+}
+.nMenu {
+  position: relative;
+}
+.nMenu > div {
+  position: absolute;
+  z-index: 6;
+  top: calc(100% + 6px);
+  right: 0;
+  width: max-content;
+  min-width: 156px;
+  padding: 6px;
+  display: flex;
+  flex-direction: column;
+  background: var(--paper);
+  border: 1px solid var(--edge);
+  border-radius: 14px;
+  box-shadow: 0 20px 44px -16px rgba(60, 48, 16, 0.45);
+}
+.boardApp .nMenu > div button {
+  min-height: 36px;
+  padding: 0 12px;
+  border-radius: 9px;
+  font-size: 14px;
+  justify-content: flex-start;
+}
+.boardApp .nMenu > div button:hover {
+  background: var(--soft);
+}
+/* The newest words are at the bottom, and stay there when more arrive. */
+.nSaid {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden auto;
+  display: flex;
+  flex-direction: column-reverse;
+  outline-offset: -3px;
+}
+.nSaid > div {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 16px 20px 14px;
+}
+.nFirst,
+.boardApp .nDay {
+  align-self: center;
+  font-size: 13px;
+  line-height: 20px;
+  color: var(--sub);
+  text-align: center;
+}
+.boardApp .nDay {
+  margin-top: 6px;
+}
+.boardApp .nSay {
+  box-sizing: border-box;
+  max-width: 86%;
+  padding: 9px 14px;
+  border-radius: 16px 16px 16px 4px;
+  background: var(--bub);
+  font-size: 15px;
+  line-height: 22px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+.boardApp .nSay.mine {
+  align-self: flex-end;
+  max-width: 78%;
+  border-radius: 16px 16px 4px 16px;
+  background: var(--said);
+  color: var(--on-said);
+}
+.nSay.going {
+  opacity: 0.55;
+}
+.nTalk > footer {
+  flex: none;
+  padding: 0 16px 16px;
+}
+.nType {
+  min-height: 48px;
+  box-sizing: border-box;
+  padding: 4px 4px 4px 16px;
+  border-radius: 14px;
+  background: var(--bub);
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+}
+.nType:focus-within {
+  outline: 2px solid var(--ink);
+  outline-offset: -1px;
+}
+/* The words stand behind the field once more, so it is as tall as they are. */
+.nGrow {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  max-height: 150px;
+  overflow: hidden auto;
+}
+.nGrow::after {
+  content: attr(data-value) ' ';
+  visibility: hidden;
+}
+.boardApp .nGrow textarea,
+.nGrow::after {
+  grid-area: 1 / 1;
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  margin: 0;
+  padding: 9px 0;
+  border: 0;
+  font: inherit;
+  font-size: 15px;
+  line-height: 22px;
+  letter-spacing: inherit;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.boardApp .nGrow textarea {
+  resize: none;
+  overflow: hidden;
+  outline: 0;
+  background: none;
+  color: var(--ink);
+}
+.nGrow textarea::placeholder {
+  color: var(--sub);
+  opacity: 1;
+}
+.boardApp .nGo {
+  width: 40px;
+  height: 40px;
+  flex: none;
+  border-radius: 11px;
+  background: var(--said);
+  color: var(--on-said);
+}
+.boardApp .nGo:disabled {
+  opacity: 1;
+}
+.nAgain {
+  padding: 14px 16px;
+  border-radius: 14px;
+  background: var(--bub);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.boardApp .nAgain p {
+  flex: 1;
+  font-size: 14px;
+  line-height: 20px;
+}
+
+/* ---- the person ---- */
+.nAbout {
+  width: 282px;
+  flex: none;
+  box-sizing: border-box;
+  min-height: 0;
+  overflow: hidden auto;
+  border-left: 1px solid var(--row);
+  display: flex;
+  flex-direction: column;
+  background: var(--paper);
+}
+.nSkies {
+  height: 206px;
+  flex: none;
+  display: flex;
+}
+.nHalf {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  overflow: hidden;
+}
+.nHalf > span {
+  position: relative;
+  height: 38px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  padding: 0 6px;
+  font-size: 14px;
+  min-width: 0;
+}
+.nHalf > span > span {
+  max-width: 100%;
+}
+.nHalf .nStand {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  justify-content: center;
+  margin-bottom: -4px;
+}
+.nSkies .theirs .nStand {
+  justify-content: flex-end;
+  padding-right: 7px;
+}
+.nSkies .ours .nStand {
+  justify-content: flex-start;
+  padding-left: 7px;
+}
+.nHalf .nDisc {
+  position: absolute;
+  top: 16%;
+  left: 24%;
+}
+.nHalf.ours .nDisc {
+  left: auto;
+  right: 28%;
+}
+.nInfo {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  padding: 20px;
+}
+.boardApp .nInfo h2 {
+  font-size: 20px;
+  line-height: 28px;
+  font-weight: 700;
+}
+.boardApp .nInfo > p {
+  margin-top: 2px;
+  font-size: 14px;
+  line-height: 21px;
+  color: var(--sub);
+}
+.nDays {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 5px;
+  margin-top: 14px;
+}
+.nDays i {
+  height: 22px;
+  background: var(--bub);
+}
+.nDays i.on {
+  background: #e9a900;
+}
+body:not([data-tone='butter']) .nDays i.on {
+  background: var(--accent);
+}
+.nFacts {
+  margin-top: 18px;
+}
+.nFact {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 11px 0;
+  border-top: 1px solid var(--row);
+  font-size: 14px;
+  line-height: 22px;
+}
+.nFact span {
+  flex: none;
+  color: var(--sub);
+}
+.nFact b {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-weight: 600;
+  text-align: right;
+}
+.nTool {
+  width: 20px;
+  height: 20px;
+  display: grid;
+  place-items: center;
+  border-radius: 6px;
+  background: #fffaf0;
+  color: #211e19;
+}
+.nQuiet {
+  display: flex;
+  gap: 8px;
+}
+.nInfo .nQuiet {
+  margin-top: auto;
+  padding-top: 16px;
+}
+.boardApp .nQuiet button {
+  flex: 1;
+  min-height: 40px;
+  border-radius: 11px;
+  font-size: 14px;
+  font-weight: 600;
+}
+.boardApp .nAside {
+  display: none;
+}
+
+/* ---- someone new ---- */
+.nMeet {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden auto;
+  display: flex;
+  flex-direction: column;
+}
+.nScene {
+  position: relative;
+  flex: 1 0 300px;
+  display: flex;
+}
+.nScene .nHalf > span {
+  height: 92px;
+  place-items: end center;
+  padding-bottom: 24px;
+  font-size: 15px;
+  line-height: 22px;
+  box-sizing: border-box;
+}
+.nScene .nStand {
+  margin-bottom: -18px;
+}
+.nScene .theirs .nSlime {
+  width: 230px;
+  height: 200px;
+}
+.nScene .ours .nSlime {
+  width: 138px;
+  height: 120px;
+}
+/* The same stars twice would show. */
+.nScene .theirs .nStars {
+  transform: scaleX(-1);
+}
+.nScene .nHalf .nDisc {
+  top: 52px;
+  left: 16%;
+}
+.nScene .nHalf.ours .nDisc {
+  left: auto;
+  right: 20%;
+}
+/* One place, one sky: the ground and the words run through. */
+.nScene.one .theirs .nDisc {
+  display: none;
+}
+.nScene.one .theirs > span > span {
+  position: absolute;
+  bottom: 24px;
+  left: 0;
+  width: 200%;
+  max-width: none;
+  text-align: center;
+}
+.nScene.one .theirs {
+  overflow: visible;
+  z-index: 1;
+}
+.nScene.one .theirs .nStand {
+  justify-content: flex-end;
+  padding-right: 20px;
+}
+.nScene.one .ours .nStand {
+  justify-content: flex-start;
+  padding-left: 54px;
+}
+.nStars {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  fill: #8f97bd;
+  pointer-events: none;
+}
+.nHello {
+  flex: none;
+  align-items: end;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 336px;
+  gap: 30px;
+  padding: 24px 30px 26px;
+}
+.boardApp .nHello h2 {
+  font-size: 27px;
+  line-height: 37px;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+.boardApp .nHello p {
+  margin: 4px 0 16px;
+  font-size: 15px;
+  line-height: 22px;
+  color: var(--sub);
+}
+.nHello > div:last-child {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.nLines {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.boardApp .nLines button {
+  min-height: 38px;
+  padding: 0 14px;
+  border-radius: 11px;
+  font-size: 14px;
+  font-weight: 560;
+}
+.boardApp .nHello .gold,
+.boardApp .nHello > div:last-child > .pale {
+  min-height: 50px;
+  border-radius: 14px;
+  font-size: 16px;
+}
+.boardApp .nHello small {
+  font-size: 13px;
+  color: var(--sub);
+}
+
+/* ---- where I appear ---- */
+.nStart {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 40px;
+  padding: 32px;
+}
+.nCard {
+  position: relative;
+  width: 310px;
+  height: 460px;
+  flex: none;
+  overflow: hidden;
+  border-radius: 22px;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+}
+.boardApp .nCard > p {
+  position: absolute;
+  top: 24px;
+  left: 0;
+  right: 0;
+  text-align: center;
+  font-size: 14px;
+}
+.nCard .nDisc {
+  position: absolute;
+  top: 78px;
+  right: 46px;
+}
+.nMine {
+  height: 128px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.nMine > div {
+  margin-top: -158px;
+  height: 176px;
+  display: flex;
+  align-items: flex-end;
+}
+.nMine .nSlime {
+  width: 207px;
+  height: 180px;
+}
+.nMine .gone {
+  opacity: 0.22;
+}
+.nMine b {
+  max-width: 90%;
+  margin-top: 22px;
+  font-size: 19px;
+  line-height: 26px;
+  font-weight: 680;
+}
+.boardApp .nMine small {
+  color: inherit;
+  font-size: 14px;
+  line-height: 20px;
+}
+.nAsk {
+  width: min(430px, 100%);
+  min-width: 0;
+}
+.nAsk > p {
+  margin-top: 6px;
+  font-size: 15px;
+  line-height: 23px;
+  color: var(--sub);
+}
+.nAsk > div:last-child {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+}
+.nAsk > div:last-child p {
+  flex: 1;
+  font-size: 13px;
+  line-height: 20px;
+  color: var(--sub);
+}
+.boardApp .nAsk .gold {
+  min-height: 48px;
+  padding: 0 26px;
+  border-radius: 13px;
+  font-size: 15px;
+}
+.nPlaces {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 22px 0;
+}
+.nSheet .nPlaces {
+  margin: 0;
+}
+.nPlaces button {
+  padding: 14px 16px;
+  gap: 13px;
+  border: 1px solid var(--row);
+  border-radius: 14px;
+  text-align: left;
+  justify-content: flex-start;
+}
+.nPlaces button > i {
+  width: 18px;
+  height: 18px;
+  flex: none;
+  box-sizing: border-box;
+  border: 2px solid var(--track);
+  border-radius: 50%;
+}
+.nPlaces b,
+.nPlaces small {
+  display: block;
+}
+.nPlaces b {
+  font-size: 16px;
+  line-height: 23px;
+  font-weight: 640;
+}
+.nPlaces small {
+  font-size: 13px;
+  line-height: 19px;
+  color: var(--sub);
+}
+.nPlaces [aria-pressed='true'] {
+  border-color: transparent;
+  background: var(--tint);
+}
+[data-tone='butter'] .nPlaces [aria-pressed='true'] {
+  background: #fff0b8;
+}
+.nPlaces [aria-pressed='true'] > i {
+  border: 5px solid var(--ink);
+}
+.nReasons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+.nReasons button {
+  min-height: 38px;
+  padding: 0 14px;
+  border-radius: 11px;
+  background: var(--deep);
+  color: var(--ink);
+  font-size: 14px;
+}
+.nReasons [aria-pressed='true'] {
+  background: var(--ink);
+  color: var(--paper);
+}
+.nSheet .boardHost {
+  background: none;
+}
+
+/* ---- nobody, or no way in ---- */
+.nEmpty {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 32px;
+  text-align: center;
+}
+.nEmpty .nSlime {
+  margin-bottom: 14px;
+}
+.boardApp .nEmpty h1 {
+  font-size: 23px;
+}
+.boardApp .nEmpty p {
+  max-width: 380px;
+  font-size: 15px;
+  line-height: 23px;
+  color: var(--sub);
+}
+.boardApp .nEmpty button {
+  margin-top: 14px;
+}
+
+/* ---- its card on a board ---- */
+.v-near {
+  background: #d5e6fa;
+}
+.viz .vFaces {
+  display: flex;
+  gap: 0.5em;
+  margin-top: 0.9em;
+}
+.viz .vFaces .nTile {
+  width: 2.9em;
+  height: 2.9em;
+  border-radius: 0.85em;
+}
+.viz .vFaces .nSlime {
+  width: 1.95em;
+  height: 1.7em;
+}
+.viz b.vNews {
+  display: flex;
+  align-items: center;
+  gap: 0.5em;
+  margin-top: 0.9em;
+  min-width: 0;
+}
+.viz .vNews .dot {
+  width: 0.6em;
+  height: 0.6em;
+  flex: none;
+  border-radius: 50%;
+  background: #ec5b38;
+}
+.viz .vNews span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ---- a narrower window ---- */
+@container (max-width: 900px) {
+  .boardApp .nAside {
+    display: inline-flex;
+  }
+  .nAbout {
+    display: none;
+  }
+  .nAbout.open {
+    display: flex;
+    position: absolute;
+    z-index: 4;
+    top: 62px;
+    right: 0;
+    bottom: 0;
+    box-shadow: -18px 0 36px -22px rgba(33, 30, 25, 0.5);
+  }
+  .nHello {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 18px;
+    align-items: stretch;
+    padding: 20px 24px;
+  }
+  .nScene {
+    flex-basis: 210px;
+  }
+  .nScene .theirs .nSlime {
+    width: 138px;
+    height: 120px;
+  }
+  .nScene .ours .nSlime {
+    width: 92px;
+    height: 80px;
+  }
+  .nScene .nHalf .nDisc {
+    top: 26px;
+    zoom: 0.7;
+  }
+  .nScene .nHalf > span {
+    height: 74px;
+    padding-bottom: 18px;
+  }
+  .nScene.one .theirs > span > span {
+    bottom: 18px;
+  }
+  .nCard {
+    width: 230px;
+    height: 400px;
+  }
+  .nMine .nSlime {
+    width: 161px;
+    height: 140px;
+  }
+  .nCard .nDisc {
+    top: 66px;
+    right: 30px;
+    zoom: 0.8;
+  }
+  .nStart {
+    gap: 26px;
+    padding: 24px;
+  }
+}
+@container (max-width: 660px) {
+  .nList {
+    width: 250px;
+  }
+}

@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Logged like a run</title>
+<style>
+/*PAGE_CSS*/
+body{background:#fc6b2d;color:#1e0c03}
+.card{padding:14px 20px}
+.card h1{font-size:15px;letter-spacing:-.03em;padding-right:40px}
+.card .t{font-size:46px;font-weight:800;letter-spacing:-.06em;line-height:1.12;font-style:italic}
+.card .s{font-weight:600}
+.card .hill{position:absolute;left:0;right:0;bottom:0;width:100%;height:62px}
+.hero{padding:34px 38px 0;position:relative;overflow:hidden}
+.hero .day{font-size:15px;font-weight:620}
+.hero h1{font-size:27px;letter-spacing:-.045em;line-height:1.25;overflow-wrap:anywhere;max-width:24em}
+.hero .big{font-size:clamp(74px,12vw,150px);font-weight:840;font-style:italic;letter-spacing:-.07em;line-height:1;margin:14px 0 6px}
+.nums{display:flex;flex-wrap:wrap;gap:8px 34px;margin-top:8px}
+.nums b{display:block;font-size:25px;letter-spacing:-.045em;line-height:1.2}
+.nums span{font-size:13px}
+.track{position:relative;margin:18px -38px 0;height:210px}
+.track svg{width:100%;height:100%}
+.track ol{position:absolute;left:38px;right:38px;bottom:10px;display:flex;justify-content:space-between;font-size:12px;font-weight:600;color:#3d1806}
+.week{background:#fffaf5;padding:32px 38px 50px;display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:40px}
+.week h2{font-size:18px;letter-spacing:-.035em;margin-bottom:12px}
+.feed button{all:unset;box-sizing:border-box;cursor:pointer;width:100%;display:grid;grid-template-columns:86px minmax(0,1fr) 120px 62px;gap:14px;align-items:center;padding:12px 0;border-bottom:1px solid #f0dccd}
+.feed button:focus-visible{outline:2px solid #1e0c03}
+.feed button[aria-pressed=true]{box-shadow:inset 4px 0 0 #fc6b2d;padding-left:12px}
+.feed svg{width:120px;height:34px}
+.feed b{text-align:right;font-size:16px}
+.feed small{display:block;font-size:12.5px;color:#7a5a47}
+.goal{background:#1e0c03;color:#fffaf5;padding:22px 24px 24px;margin-bottom:14px}
+.goal .g{font-size:34px;font-weight:800;font-style:italic;letter-spacing:-.05em;line-height:1.2}
+.goal .bar{height:12px;background:#4a2b1b;margin:10px 0 14px}.goal .bar i{display:block;height:100%;background:#fc6b2d}
+.goal label{flex-direction:row;align-items:center;gap:10px}
+.goal input{width:76px;background:#3a2013;color:#fffaf5;text-align:right}
+.best li{display:flex;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid #f0dccd}
+.best b{text-align:right}
+.best small{display:block;color:#7a5a47;font-weight:440;font-size:12.5px}
+.key{background:#1e0c03;color:#fffaf5;margin-top:16px;min-height:46px;width:100%}
+@media (max-width:859px){.hero{padding:22px 18px 0}.hero h1{font-size:22px}.track{margin-inline:-18px;height:150px}.track ol{left:18px;right:18px}.week{grid-template-columns:minmax(0,1fr);padding:24px 18px 40px;gap:28px}.feed button{grid-template-columns:62px minmax(0,1fr) 54px}.feed svg,.feed .feedgap{display:none}}
+</style>
+</head>
+<body>
+<main id="app"></main>
+<script>
+(() => {
+/*PAGE_JS*/
+let at = ''
+/** Minutes of each hour of one of the last seven days, over all projects. */
+const hoursOf = (date) => {
+  const i = 6 - gap(date)
+  if (i < 0 || i > 6) return null
+  const row = Array.from({ length: 24 }, (_, x) => sum(data.projects || [], (p) => p.minutesByHour?.[i]?.[x] || 0))
+  return row.some(Boolean) ? row : null
+}
+/** The day as a hill: as high as the hour was full. */
+const hill = (row, fill, line) => {
+  const top = Math.max(60, ...row)
+  const y = (m) => Math.round(96 - (m / top) * 84)
+  const step = 1000 / 23
+  let d = `M0 ${y(row[0])}`
+  row.forEach((m, i) => { if (i) d += ` C${Math.round((i - 0.5) * step)} ${y(row[i - 1])} ${Math.round((i - 0.5) * step)} ${y(m)} ${Math.round(i * step)} ${y(m)}` })
+  const s = pic('0 0 1000 100', [[d + ' V100 H0 Z', fill]], { preserveAspectRatio: 'none' })
+  if (line) { const p = document.createElementNS('http://www.w3.org/2000/svg', 'path'); for (const [k, v] of Object.entries({ d, fill: 'none', stroke: line, 'stroke-width': 3, 'vector-effect': 'non-scaling-stroke' })) p.setAttribute(k, v); s.append(p) }
+  return s
+}
+const FLAT = Array(24).fill(0)
+start({
+  words: {
+    ko: { today: '오늘의 작업', of: '{d}의 작업', none: '아직 오늘 출발하지 않았어요', none2: '첫 세션을 열면 기록이 시작돼요', sess: '세션', proj: '프로젝트', fail: '실패', per: '세션 하나에', n: '{n}개', times: '{n}번', sesss: ['세션 {n}개'], projs: ['프로젝트 {n}개'], row: '{n}일 연속', feed: '지난 기록', goal: '이번 주 목표', hour: '시간', goalOf: '{a} / {b}시간', set: '목표 시간', best: '내 최고 기록', long: '가장 긴 하루', run: '가장 길게 이어서', all: '지금까지', allDays: '{n}일 일함', day: '{n}일', copy: '기록 글 복사', copied: '복사했어요', done: '목표를 채웠어요' },
+    en: { today: 'Today’s work', of: 'Work on {d}', none: 'Not on the road yet today', none2: 'Open a session and the clock starts', sess: 'Sessions', proj: 'Projects', fail: 'Fails', per: 'Per session', n: '{n}', times: '{n}', sesss: ['{n} session', '{n} sessions'], projs: ['{n} project', '{n} projects'], row: '{n} days in a row', feed: 'Earlier days', goal: 'Goal this week', hour: 'hr', goalOf: '{a} / {b} hr', set: 'Hours to reach', best: 'Personal bests', long: 'Longest day', run: 'Longest streak', all: 'So far', allDays: '{n} days worked', day: '{n} days', copy: 'Copy this day', copied: 'Copied', done: 'Goal reached' },
+  },
+  card() {
+    const list = daysOf(data.pastDays)
+    const d = list.at(-1)
+    const now = d?.date === data.today
+    const row = d && hoursOf(d.date)
+    if (!d) return h('div', { className: 'card' }, h('h1', null, T.today), h('div', { className: 't num' }, '0:00'), h('p', { className: 's' }, T.none2), pic('0 0 1000 100', [['M0 88h1000v12H0z', '#fff']], { class: 'hill', preserveAspectRatio: 'none' }))
+    const run = streak(list)
+    const s = hill(row || FLAT, '#fff')
+    s.setAttribute('class', 'hill')
+    return h('div', { className: 'card' }, h('h1', { className: 'cut' }, now ? T.today : say(T.of, { d: shortDate(d.date) })), h('div', { className: 't num' }, clock(d.minutes)), h('p', { className: 's cut' }, say('{a}, {b}', { a: count(d.sessions, ...T.sesss), b: run > 1 ? say(T.row, { n: run }) : count(d.projects.length, ...T.projs) })), s)
+  },
+  full() {
+    const list = daysOf(data.pastDays)
+    const d = list.find((x) => x.date === at) || list.at(-1)
+    const goal = Math.max(1, Math.min(168, digits(kept.goal || 20) || 20))
+    // A week starts on Monday, as the goal does.
+    const start = dayAt(data.today) - ((dayAt(data.today) + 3) % 7)
+    const week = sum(list.filter((x) => dayAt(x.date) >= start), (x) => x.minutes)
+    const best = data.all?.best
+    const row = d && hoursOf(d.date)
+    const text = () => [`${dateText(d.date)}  ${clock(d.minutes)}`, `${T.sess} ${say(T.n, { n: d.sessions })}, ${T.proj} ${say(T.n, { n: d.projects.length })}`, ...(d.work || []).slice(0, 3).map((w) => '- ' + w.title)].join('\n')
+    return [
+      h('section', { className: 'hero' }, h('div', { className: 'day' }, dateText(d?.date || data.today)), h('h1', null, d ? d.work?.[0]?.title || d.projects[0]?.name || T.today : T.none), h('div', { className: 'big num' }, clock(d?.minutes || 0)),
+        h('div', { className: 'nums num' }, d ? [[T.sess, say(T.n, { n: d.sessions })], [T.proj, say(T.n, { n: d.projects.length })], [T.per, clock(d.minutes / Math.max(1, d.sessions))], [T.fail, say(T.times, { n: d.fails })]].map(([a, b]) => h('div', null, h('b', null, b), h('span', null, a))) : h('p', null, T.none2)),
+        h('div', { className: 'track' }, hill(row || FLAT, '#fffaf5'), row && h('ol', { 'aria-hidden': 'true' }, [0, 6, 12, 18, 23].map((x) => h('li', null, data.hours?.[x]?.text || x))))),
+      h('section', { className: 'week' },
+        h('div', { style: 'min-width:0' }, h('h2', null, T.feed), h('div', { className: 'feed' }, [...list].reverse().slice(0, 40).map((x) => { const w = hoursOf(x.date); return press('d' + x.date, h('span', { className: 'num' }, shortDate(x.date)), () => { at = x.date; draw(); scrollTo(0, 0) }, { 'aria-pressed': String(x === d) }, h('span', { style: 'min-width:0' }, h('span', { className: 'cut', style: 'display:block' }, x.work?.[0]?.title || x.projects[0]?.name || ''), h('small', { className: 'cut' }, x.projects.map((p) => p.name).join(', '))), w ? hill(w, '#ffd9c4', '#fc6b2d') : h('span', { className: 'feedgap' }), h('b', { className: 'num' }, clock(x.minutes))) })), !list.length && h('p', null, T.none2)),
+        h('div', null, h('div', { className: 'goal' }, h('h2', null, T.goal), h('div', { className: 'g num' }, say(T.goalOf, { a: num(week / 60, { maximumFractionDigits: 1 }), b: num(goal) })), h('div', { className: 'bar' }, h('i', { style: `width:${Math.min(100, (week / 60 / goal) * 100)}%` })), week / 60 >= goal && h('p', { style: 'margin-bottom:10px;font-weight:620' }, T.done), h('label', null, T.set, field('goal', kept.goal || '', (v) => keep({ goal: v }), { inputMode: 'numeric', placeholder: '20', maxLength: 3 }))),
+          h('h2', { style: 'margin-top:24px' }, T.best), h('ul', { className: 'best' }, [best && [T.long, best.text, shortDate(best.date)], data.all?.streak > 0 && [T.run, say(T.day, { n: data.all.streak }), ''], data.all?.days > 0 && [T.all, data.all.text, say(T.allDays, { n: num(data.all.days) })]].filter(Boolean).map(([a, b, c]) => h('li', null, h('span', null, a), h('b', { className: 'num' }, b, c && h('small', null, c))))),
+          d && press('copy', copied ? T.copied : T.copy, () => copy(text()), { className: 'key' }))),
+    ]
+  },
+})
+})()
+</script>
+</body>
+</html>

@@ -1,0 +1,43 @@
+{
+  "app": {
+    "windows": [
+      {
+        "label": "main",
+        "create": false,
+        "title": "Vibemon",
+        "width": 1230,
+        "height": 800,
+        "minWidth": 900,
+        "minHeight": 600,
+        "center": true,
+        "decorations": true,
+        "resizable": true,
+        "visible": false,
+        "backgroundColor": "#FFFDF8",
+        "shadow": true,
+        "dragDropEnabled": false,
+        "titleBarStyle": "Overlay",
+        "hiddenTitle": true,
+        "trafficLightPosition": {
+          "x": 18,
+          "y": 25
+        }
+      },
+      {
+        "label": "pop",
+        "create": false,
+        "title": "Vibemon",
+        "width": 372,
+        "height": 728,
+        "decorations": false,
+        "resizable": false,
+        "visible": false,
+        "alwaysOnTop": true,
+        "skipTaskbar": true,
+        "transparent": true,
+        "shadow": true,
+        "dragDropEnabled": false
+      }
+    ]
+  }
+}

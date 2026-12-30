@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Today's diary</title>
+<style>
+/*PAGE_CSS*/
+body{background:#8fb39a;color:#26332a}
+.lines{background-color:#fffdf3;background-image:linear-gradient(#0000 calc(100% - 1px),#d8e3d2 calc(100% - 1px));background-size:100% var(--l)}
+.card .lines{--l:26px;position:absolute;left:26px;right:26px;top:14px;bottom:-14px;box-shadow:-5px 5px 0 #6f957b;padding:13px 18px 0;background-position:0 13px;line-height:26px}
+.card .lines b{font-size:15px;display:block}
+.card .lines p{line-height:26px}
+.card>svg{position:absolute;right:40px;top:19px;width:32px}
+.desk{min-height:100vh;padding:38px 34px 54px;display:grid;grid-template-columns:270px minmax(0,1fr);gap:0;max-width:1120px;margin:0 auto;align-items:stretch}
+.month{background:#fffdf3;padding:28px 24px;border-right:2px solid #d8e3d2;box-shadow:-7px 7px 0 #6f957b,0 7px 0 #6f957b}
+.month .nav{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
+.month .nav b{font-size:17px}
+.month .nav button{background:#e6efe3;width:36px;min-height:36px;padding:0}
+.cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:2px;text-align:center;font-size:13px}
+.cal span{color:#55655a;font-size:12px;padding-bottom:4px}
+.cal button{all:unset;box-sizing:border-box;cursor:pointer;aspect-ratio:1/1.12;border-radius:8px;display:grid;place-content:center;justify-items:center;gap:2px;font-weight:600;min-height:36px}
+.cal button i{width:var(--s);height:var(--s);border-radius:50%;background:#5f9a72;display:block}
+.cal button[aria-pressed=true]{background:#26332a;color:#fffdf3}
+.cal button:focus-visible{outline:2px solid #26332a}
+.cal em{font-style:normal;color:#6b776e;display:grid;place-content:center;min-height:36px}
+.month p{font-size:12.5px;color:#55655a;margin-top:18px}
+.leaf{--l:38px;box-shadow:7px 7px 0 #6f957b,0 7px 0 #6f957b;padding:26px 40px 36px;min-width:0;background-position:0 26px;display:flex;flex-direction:column}
+.leaf header{display:flex;align-items:center;gap:14px;min-height:38px;margin-bottom:38px}
+.leaf h1{font-size:24px;letter-spacing:-.045em;line-height:38px;flex:1;min-width:0}
+.leaf .story{font-size:18px;line-height:38px;letter-spacing:-.03em;overflow-wrap:anywhere}
+.moods{display:flex;gap:4px}
+.moods button{background:none;padding:4px;min-height:40px;width:42px;border-radius:10px}
+.moods button[aria-pressed=true]{background:#ffe48a}
+.leaf textarea{background:#f0f5ea;line-height:26px;font-size:16px;margin-top:38px;min-height:112px;padding:12px 16px}
+.leaf footer{display:flex;gap:8px;margin-top:20px;flex-wrap:wrap}
+.leaf footer button{background:#26332a;color:#fffdf3;min-height:44px}.leaf footer button.go{background:#e0ebdc;color:#26332a}
+@media (max-width:859px){.desk{grid-template-columns:minmax(0,1fr);padding:14px 14px 28px}.month{order:2;border:0;border-top:2px solid #d8e3d2;padding:22px 16px;box-shadow:none}.leaf{--l:34px;padding:20px 20px 28px;background-position:0 20px;box-shadow:none}.leaf header{flex-wrap:wrap;gap:0 10px;margin-bottom:20px}.leaf h1{font-size:21px;line-height:34px;flex-basis:100%}.leaf .story{font-size:17px;line-height:34px}.moods button{min-height:44px;width:44px}.cal button{min-height:44px;aspect-ratio:auto}.month .nav button{width:44px}}
+</style>
+</head>
+<body>
+<main id="app"></main>
+<script>
+(() => {
+/*PAGE_JS*/
+let at = '', month = ''
+/** What the day's records say, as a few plain sentences. The titles are
+ * quoted as they were written, and nothing is guessed. */
+const story = (d) => {
+  if (!d) return [T.quiet]
+  const [a, b] = d.work || []
+  const out = []
+  if (a) out.push(say(a.minutes ? T.first : T.firstShort, { w: a.title, t: a.text }))
+  if (b) out.push(say(d.work.length > 2 ? T.second : T.also, { w: b.title, n: d.work.length - 2 }))
+  if (d.fails) out.push(say(d.fails > 3 ? T.hard : T.fail, { n: d.fails }))
+  out.push(say(d.minutes > 360 ? T.long : T.all, { t: d.text }))
+  if (d.projects.length > 1) out.push(say(T.between, { n: d.projects.length }))
+  return out
+}
+const MOODS = { sun: [['M8 0h4v4H8zM8 16h4v4H8zM0 8h4v4H0zM16 8h4v4h-4zM6 6h8v8H6z', '#e59a1c']], cloud: [['M4 8h3V5h6v3h4v3h2v4H1v-4h3z', '#7d94a3']], rain: [['M4 4h3V1h6v3h4v3h2v4H1V7h3z', '#6c8797'], ['M4 13h2v5H4zM9 14h2v5H9zM14 13h2v5h-2z', '#4b7fb0']], moon: [['M8 1h6v2h-3v2H9v6h2v2h2v2h5v2h-3v2H8v-2H5v-2H3V6h2V3h3z', '#8a6fc0']] }
+const draw1 = (k) => pic('0 0 20 20', MOODS[k], { width: 26, class: 'dots' })
+start({
+  words: {
+    ko: { quiet: '이날은 기록이 없다. 쉬었나 보다.', now: '아직 오늘 기록이 없다. 하루는 이제부터다.', first: '‘{w}’ 작업을 {t} 동안 했다.', firstShort: '‘{w}’ 작업을 했다.', second: '이어서 ‘{w}’ 말고도 {n}가지를 더 했다.', also: '이어서 ‘{w}’ 작업도 했다.', fail: '테스트가 {n}번 실패했다.', hard: '테스트가 {n}번이나 실패한 날이었다.', all: '모두 {t} 일했다.', long: '모두 {t}. 긴 하루였다.', between: '프로젝트 {n}개를 오갔다.', note: '한 줄 더 적기', noteHint: '기록에는 없는 이야기를 적어 보세요', copy: '이날 일기 복사', copied: '복사했어요', prev: '지난 날', next: '다음 날', mood: '오늘의 날씨', moods: { sun: '맑음', cloud: '흐림', rain: '비', moon: '밤샘' }, dot: '점이 클수록 오래 일한 날이에요.', pm: '지난달', nm: '다음 달' },
+    en: { quiet: 'No records for this day. It must have been a day off.', now: 'No records for today yet. The day is still young.', first: 'I worked on “{w}” for {t}.', firstShort: 'I worked on “{w}”.', second: 'Then came “{w}” and {n} more.', also: 'Then came “{w}”.', fail: 'Tests failed {n} times.', hard: 'Tests failed {n} times. One of those days.', all: '{t} of work in all.', long: '{t} in all. A long day.', between: 'I went back and forth between {n} projects.', note: 'Add a line', noteHint: 'Something the records do not know', copy: 'Copy this day', copied: 'Copied', prev: 'Day before', next: 'Next day', mood: 'Weather of the day', moods: { sun: 'Sunny', cloud: 'Cloudy', rain: 'Rainy', moon: 'Up all night' }, dot: 'A bigger dot is a longer day.', pm: 'Previous month', nm: 'Next month' },
+  },
+  card() {
+    const list = daysOf(data.pastDays)
+    const d = list.find((x) => x.date === data.today) || list.at(-1)
+    return h('div', { className: 'card' }, h('div', { className: 'lines' }, h('b', { className: 'cut', style: 'padding-right:52px' }, dateText(d?.date || data.today)), (d ? story(d) : [T.now]).slice(0, 4).map((t) => h('p', { className: 'cut' }, t))), pic('0 0 23 20', bug('#305b4c', d ? 0 : -1)))
+  },
+  full() {
+    const list = daysOf(data.pastDays)
+    const by = new Map(list.map((d) => [d.date, d]))
+    const day = isDate(at) ? at : by.has(data.today) ? data.today : list.at(-1)?.date || data.today
+    const m = month || day.slice(0, 7)
+    const [y, mm] = m.split('-').map(Number)
+    const start0 = dayAt(m + '-01'), len = new Date(Date.UTC(y, mm, 0)).getUTCDate(), lead = new Date(Date.UTC(y, mm - 1, 1)).getUTCDay()
+    const most = Math.max(60, ...list.map((d) => d.minutes))
+    const go = (d) => ((at = d), (month = ''), draw())
+    const move = (n) => ((month = new Date(Date.UTC(y, mm - 1 + n, 1)).toISOString().slice(0, 7)), draw())
+    const d = by.get(day)
+    const lines = d ? story(d) : [day === data.today ? T.now : T.quiet]
+    const before = list.filter((x) => x.date < day).at(-1)?.date, after = list.find((x) => x.date > day)?.date
+    const note = kept.notes?.[day] || ''
+    const some = (o) => Object.fromEntries(Object.entries(o || {}).sort().slice(-400))
+    return h('div', { className: 'desk' },
+      h('aside', { className: 'month' }, h('div', { className: 'nav' }, press('pm', '‹', () => move(-1), { 'aria-label': T.pm }), h('b', null, dateText(m + '-01', { year: 'numeric', month: 'long' })), press('nm', '›', () => move(1), { 'aria-label': T.nm, disabled: m >= data.today.slice(0, 7) })),
+        h('div', { className: 'cal' }, Array.from({ length: 7 }, (_, i) => h('span', null, dateText(dateAt(3 + i), { weekday: ko ? 'short' : 'narrow' }))), Array.from({ length: lead }, () => h('em')), Array.from({ length: len }, (_, i) => { const x = dateAt(start0 + i); const w = by.get(x); return x > data.today || (!w && x !== data.today && !kept.notes?.[x]) ? h('em', null, i + 1) : press('c' + x, String(i + 1), () => go(x), { 'aria-pressed': String(x === day), title: `${shortDate(x)} ${w?.text || ''}`.trim() }, h('i', { style: `--s:${w ? Math.round(4 + (w.minutes / most) * 6) : 0}px` })) })), h('p', null, T.dot)),
+      h('article', { className: 'leaf lines' }, h('header', null, h('h1', null, dateText(day)), h('div', { className: 'moods', role: 'group', 'aria-label': T.mood }, Object.keys(MOODS).map((k) => press('m' + k, draw1(k), () => keep({ moods: some({ ...kept.moods, [day]: kept.moods?.[day] === k ? undefined : k }) }), { 'aria-label': T.moods[k], 'aria-pressed': String(kept.moods?.[day] === k) })))),
+        h('div', { className: 'story' }, lines.map((t) => h('p', null, t))), field('note-' + day, note, (v) => keep({ notes: some({ ...kept.notes, [day]: v || undefined }) }, true), { rows: 3, maxLength: 1000, placeholder: T.noteHint, 'aria-label': T.note }),
+        h('footer', null, press('prev', '‹ ' + T.prev, () => go(before), { className: 'go', disabled: !before }), press('next', T.next + ' ›', () => go(after), { className: 'go', disabled: !after }), h('span', { className: 'grow' }), press('copy', copied ? T.copied : T.copy, () => copy([dateText(day), ...lines, note].filter(Boolean).join('\n'))))))
+  },
+})
+})()
+</script>
+</body>
+</html>

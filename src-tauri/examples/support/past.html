@@ -1,0 +1,26 @@
+<!doctype html><html><head><style>.card{display:flex;flex-direction:column;justify-content:center;gap:6px;height:168px;box-sizing:border-box;padding:0 18px}.card b{font-size:26px}.card span{font-size:13px;color:var(--sub);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.full #box{max-width:720px;margin:0 auto;padding:22px 20px 40px}.full h1{font-size:22px;margin:0 0 4px}.full p{margin:0 0 16px;font-size:13px;color:var(--sub)}.day{border-top:1px solid var(--line);padding:12px 0;display:flex;flex-direction:column;gap:3px;font-size:14px;overflow-wrap:anywhere}.day small{font-size:12.5px;color:var(--sub)}</style></head><body><div id="box"></div><script>(() => {
+const box = document.getElementById('box')
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; e.textContent = text ?? ''; return e }
+const ko = () => document.documentElement.lang === 'ko'
+function draw(p) {
+  document.documentElement.lang = p.lang
+  box.textContent = ''
+  const full = document.documentElement.classList.contains('full')
+  const head = el(full ? 'h1' : 'b', 'total', p.totalText)
+  const when = el(full ? 'p' : 'span', 'when', p.readText)
+  if (!full) {
+    const card = el('div', 'card')
+    card.append(head, when, el('span', 'far', p.pastDays[0] ? p.pastDays[0].label : (ko() ? '기록이 없어요' : 'No records')))
+    return box.append(card)
+  }
+  box.append(head, when)
+  for (const d of [...p.pastDays].reverse()) {
+    const row = el('div', 'day')
+    row.dataset.date = d.date
+    row.append(el('b', '', d.label + ' · ' + d.text), el('small', '', d.projects.map((x) => x.name).join(', ')), el('small', '', d.work.map((x) => x.title).slice(0, 2).join(' / ')))
+    box.append(row)
+  }
+}
+addEventListener('message', (e) => { if (e.data?.type === 'vibemon:data') draw(e.data.payload) })
+parent.postMessage({ type: 'tile:ready' }, '*')
+})()</script></body></html>

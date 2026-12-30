@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Make it a rule</title>
+<style>
+/*PAGE_CSS*/
+body{background:#e1d7ff;color:#2b1a55}
+.say{background:#fff;border-radius:16px 16px 16px 4px;padding:9px 14px}
+.card .say{position:absolute;left:16px;max-width:calc(100% - 128px)}
+.card .a{top:15px;font-weight:640;font-size:15px;line-height:1.35}
+.card .b{top:78px;left:32px;background:#f1ebff;padding:6px 12px}
+.card .c{top:119px;background:#ebe4ff;padding:6px 12px}
+.card .n{position:absolute;right:18px;top:12px;text-align:right;color:#4a2f8a;line-height:1.4}
+.card .n b{display:block;font-size:44px;line-height:1.1;font-weight:760;letter-spacing:-.06em;color:#603cab}
+.card .none{position:absolute;left:20px;right:120px;top:44px;font-size:17px;font-weight:660;line-height:1.35}
+.card .none+svg{position:absolute;right:24px;top:46px;width:82px}
+.wrap{display:grid;grid-template-columns:minmax(0,1fr) 380px;min-height:100vh}
+.talk{padding:30px 34px 60px}
+.talk h1{font-size:30px;line-height:1.2;letter-spacing:-.045em;font-weight:740}
+.talk>p{margin:6px 0 26px;color:#4a2f8a;max-width:34em}
+.line{display:flex;align-items:center;gap:16px;margin-bottom:12px}
+.line button{all:unset;box-sizing:border-box;cursor:pointer;background:#fff;border-radius:20px 20px 20px 5px;padding:12px 18px;justify-self:start;min-width:0;overflow-wrap:anywhere;line-height:1.4;font-size:var(--big);font-weight:600;min-height:44px}
+.line:nth-child(even) button{margin-left:26px}
+.line button:focus-visible{outline:2px solid #2b1a55;outline-offset:2px}
+.line button[aria-pressed=true]{background:#603cab;color:#fff}
+.line button small{display:block;font-weight:450;font-size:12.5px;margin-top:2px;opacity:.86}
+.line>b{font-size:27px;font-weight:740;letter-spacing:-.05em;color:#603cab;flex:none}
+.line.made button{background:#cbbcf5}
+.line.made button[aria-pressed=true]{background:#603cab}
+aside{position:sticky;top:0;align-self:start;min-height:100vh;background:#fffdf8;padding:32px 28px 40px;display:flex;flex-direction:column;gap:16px}
+aside h2{font-size:19px;letter-spacing:-.035em;font-weight:700}
+aside textarea{background:#f3eeff;min-height:112px;font-size:16px;font-weight:600;padding:14px 16px;border-radius:14px}
+aside .key{background:#603cab;color:#fff;min-height:46px;font-size:15px}
+aside .soft{background:#ece5ff;color:#3d2585;flex:1}
+aside .plain{background:none;padding:0;color:#5a4a80;font-weight:500;align-self:flex-start;text-decoration:underline;text-underline-offset:3px}
+aside p{color:#4f4666;font-size:13px}
+.state{background:#ece5ff;border-radius:12px;padding:11px 14px;font-weight:600;color:#3d2585}
+.state.done{background:#d8efdf;color:#1d4d36}
+.made h3{font-size:13.5px;margin-bottom:8px}
+.made li{padding:9px 0;border-top:1px solid #e6def8;font-size:13px}
+.rest{border-top:1px solid #e6def8;padding-top:16px;margin-top:4px}
+.empty{padding:90px 24px;text-align:center;display:grid;justify-items:center;gap:14px;align-content:center;min-height:100vh}
+.empty svg{width:120px}.empty h1{font-size:26px;letter-spacing:-.04em}
+@media (max-width:859px){.wrap{grid-template-columns:minmax(0,1fr)}.talk{padding:24px 18px 26px}.line{gap:11px}.line>b{font-size:21px}.line:nth-child(even) button{margin-left:10px}aside{position:static;min-height:0;padding:24px 18px 36px}}
+</style>
+</head>
+<body>
+<main id="app"></main>
+<script>
+(() => {
+/*PAGE_JS*/
+let at = '', words = null
+const code = (text) => 'rule-' + [...text].reduce((n, c) => (n * 31 + c.codePointAt(0)) % 2147483647, 7).toString(36)
+const hidden = () => (Array.isArray(kept.hidden) ? kept.hidden : [])
+const made = () => (Array.isArray(kept.made) ? kept.made : [])
+const list = () => (data.asks || []).filter((a) => a.words && !hidden().includes(a.words))
+const states = () => ({ sent: T.sent, working: T.working, waiting: T.waits, done: T.done, failed: T.failed })
+start({
+  words: {
+    ko: { count: '{n}번', week: '이번 주에\n말했어요', calm: '이번 주에는 되풀이한 말이 없어요', calm2: '같은 말을 두 번 넘게 하면 여기에 모여요.', title: '이 말, {n}번째예요', lead: '자꾸 하는 말은 규칙으로 적어 두면 다시 말하지 않아도 돼요. 하나 골라 보세요.', rule: 'AI에게 줄 규칙', to: '{name}의 AI 규칙 파일에 넣어요.', send: '규칙으로 넣어 달라고 하기', open: '그때 대화 열기', copy: '규칙 복사', copied: '복사했어요', hide: '이 말은 그만 보기', back: '숨긴 말 {n}개 다시 보기', made: '규칙이 된 말', sent: '세션에 보냈어요', working: 'AI가 규칙 파일을 고치고 있어요', waits: '세션이 답을 기다려요', done: '규칙이 됐어요', failed: '보내지 못했어요. 다시 눌러 주세요',
+      order: '이 프로젝트의 AI 규칙 파일(CLAUDE.md 또는 AGENTS.md)에 아래 규칙을 한 줄로 더해 줘.\n\n"{rule}"\n\n비슷한 규칙이 이미 있으면 새로 쓰지 말고 그 줄을 고쳐 줘. 다른 내용은 바꾸지 말고, 무엇을 바꿨는지 한 문장으로 알려 줘.' },
+    en: { count: '{n}×', week: 'said it\nthis week', calm: 'You did not repeat yourself this week', calm2: 'What you say more than twice gathers here.', title: 'You said this {n} times', lead: 'Write it down as a rule once and you never have to say it again. Pick one.', rule: 'The rule for your AI', to: 'It goes into the AI rules file of {name}.', send: 'Ask to add it as a rule', open: 'Open that session', copy: 'Copy the rule', copied: 'Copied', hide: 'Stop showing this one', back: 'Show {n} hidden again', made: 'Now a rule', sent: 'Sent to the session', working: 'Your AI is editing the rules file', waits: 'The session waits for you', done: 'It is a rule now', failed: 'It was not sent. Press again',
+      order: 'Add the rule below as one line to the AI rules file of this project (CLAUDE.md or AGENTS.md).\n\n"{rule}"\n\nIf a similar rule is already there, change that line instead of adding a new one. Leave everything else as it is, and tell me in one sentence what you changed.' },
+  },
+  card() {
+    const [a, b, c] = list()
+    if (!a) return h('div', { className: 'card' }, h('div', { className: 'none' }, T.calm), pic('0 0 23 20', bug('#603cab', 0)))
+    return h('div', { className: 'card' }, h('div', { className: 'say a' }, h('div', { className: 'two any' }, a.words)), b && h('div', { className: 'say b cut' }, b.words), c && h('div', { className: 'say c cut' }, c.words),
+      h('div', { className: 'n' }, h('b', { className: 'num' }, say(T.count, { n: a.times })), T.week.split('\n').map((x) => h('div', null, x))))
+  },
+  full() {
+    const rows = list()
+    const back = hidden().length > 0 && press('back', say(T.back, { n: hidden().length }), () => keep({ hidden: [] }), { className: 'plain' })
+    if (!rows.length) return h('div', { className: 'empty' }, pic('0 0 23 20', bug('#603cab', 0)), h('h1', null, T.calm), h('p', null, T.calm2), back)
+    const one = rows.find((a) => a.words === at) || rows[0]
+    const id = code(one.words)
+    const now = handed(id)
+    const most = Math.max(...rows.map((a) => a.times))
+    const rule = words ?? kept.rules?.[id] ?? one.words
+    if (now?.state === 'done' && !made().includes(one.words)) setTimeout(() => keep({ made: [...made(), one.words].slice(-30) }))
+    return h('div', { className: 'wrap' },
+      h('section', { className: 'talk' }, h('h1', null, say(T.title, { n: num(one.times) })), h('p', null, T.lead),
+        h('ul', null, rows.slice(0, 40).map((a, i) => h('li', { className: 'line' + (made().includes(a.words) ? ' made' : ''), style: `--big:${Math.round(14 + (a.times / most) * 8)}px` },
+          h('button', { type: 'button', 'data-at': 'l' + i, 'aria-pressed': String(a === one), on: { click: () => ((at = a.words), (words = null), draw()) } }, a.words, h('small', null, [a.project, a.sessionsText].filter(Boolean).join(' · '))), h('b', { className: 'num' }, say(T.count, { n: a.times })))))),
+      h('aside', null, h('label', null, h('h2', null, T.rule), field('rule', rule, (x) => ((words = x), keep({ rules: { ...Object.fromEntries(Object.entries(kept.rules || {}).slice(-30)), [id]: x } }, true)), { rows: 4, maxLength: 400 })),
+        one.project && h('p', null, say(T.to, { name: one.project })),
+        now && h('div', { className: 'state ' + now.state, role: 'status' }, states()[now.state] || ''),
+        press('send', T.send, () => rule.trim() && hand(id, say(T.order, { rule: rule.trim() }), one.project), { className: 'key', disabled: ['sent', 'working', 'waiting'].includes(now?.state) }),
+        h('div', { className: 'row' }, press('copy', copied ? T.copied : T.copy, () => copy(rule.trim()), { className: 'soft' }), one.open && press('open', T.open, () => post('tile:open', { id: one.open }), { className: 'soft' })),
+        press('hide', T.hide, () => keep({ hidden: [...hidden(), one.words].slice(-60) }), { className: 'plain' }), back,
+        made().length > 0 && h('div', { className: 'made rest' }, h('h3', null, T.made), h('ul', null, made().slice(-8).reverse().map((x) => h('li', { className: 'any' }, x))))))
+  },
+})
+})()
+</script>
+</body>
+</html>

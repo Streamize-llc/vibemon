@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Pixel office</title>
+<style>
+/*PAGE_CSS*/
+body{background:#d9c7a6;color:#3a2512}
+.card .wall{position:absolute;left:0;right:0;top:0;height:58px;background:#8fb5c9}
+.card .win{position:absolute;left:20px;top:10px;width:72px;height:36px;background:#d8f0fa;box-shadow:inset 0 0 0 4px #5e7f91}
+.card .board{position:absolute;right:20px;top:9px;width:116px;height:38px;background:#fffdf4;box-shadow:inset 0 0 0 4px #5e7f91;display:grid;place-items:center;font-weight:640;font-size:12.5px;padding:0 6px}
+.card .seats{position:absolute;left:10px;right:10px;top:58px;display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));gap:8px;justify-items:center}
+.seat{width:100%;max-width:104px;text-align:center}
+.seat .bub{display:block;background:#fff;padding:3px 6px;font-size:12px;line-height:17px;font-weight:560}
+.seat .bub.hot{background:#ff7a3d;color:#2a0f02}
+.seat svg{width:88px;margin:4px auto 0}
+.card .off{position:absolute;left:20px;right:20px;bottom:22px;font-size:15px;font-weight:620;line-height:1.4;padding-right:100px}
+.card .off+svg{position:absolute;right:20px;bottom:14px;width:92px}
+.room{min-height:100vh;display:grid;grid-template-columns:minmax(0,1fr) 320px}
+.floor{position:relative;display:flex;flex-direction:column;padding:0 0 34px;background:#d9c7a6;min-width:0}
+.walls{position:relative;height:190px;background:#8fb5c9;border-bottom:10px solid #6f95a9;display:flex;align-items:center;gap:26px;padding:0 34px}
+.night .walls{background:#53748a;border-color:#3f5d70}
+.pane{width:170px;height:112px;background:#d8f0fa;box-shadow:inset 0 0 0 7px #5e7f91;position:relative;flex:none}
+.pane:after{content:"";position:absolute;left:50%;top:7px;bottom:7px;width:7px;margin-left:-3px;background:#5e7f91}
+.night .pane{background:#26304e}
+.plate{flex:1;background:#fffdf4;box-shadow:0 0 0 7px #5e7f91;padding:14px 20px;min-width:0}
+.plate h1{font-size:24px;letter-spacing:-.045em;line-height:1.2}
+.plate p{font-size:13.5px;margin-top:3px}
+.hour{font-size:22px;font-weight:700;background:#2d2119;color:#ffda61;padding:9px 14px;flex:none}
+.teams{display:flex;flex-wrap:wrap;gap:26px 40px;padding:26px 34px 0;align-items:flex-start}.team{max-width:100%}
+.team h2{font-size:15px;font-weight:660;margin-bottom:4px}
+.desks{display:flex;flex-wrap:wrap;gap:16px 14px}
+.desks button{all:unset;box-sizing:border-box;cursor:pointer;width:132px;text-align:center;padding:4px 4px 6px}
+.desks button:focus-visible{outline:2px solid #3a2512}
+.desks button[aria-pressed=true]{background:#e9d9b9}
+.desks .bub{display:block;background:#fff;padding:4px 8px;font-size:12.5px;font-weight:560;line-height:18px}
+.desks .bub.hot{background:#ff7a3d;color:#2a0f02}
+.desks svg{width:108px;margin:6px auto 0}
+.type{animation:type .5s steps(2) infinite}@keyframes type{50%{transform:translateY(1px)}}
+.hop{animation:hop .7s steps(2) infinite}@keyframes hop{50%{transform:translateY(-2px)}}
+.things{border-bottom:12px solid #c3ad86;margin-top:auto;display:flex;gap:22px;padding:34px 34px 0;align-items:flex-end;flex-wrap:wrap}
+aside{background:#fffdf4;padding:30px 26px 40px;display:flex;flex-direction:column;gap:14px}
+aside h2{font-size:19px;letter-spacing:-.035em;line-height:1.3;overflow-wrap:anywhere}
+aside>svg{width:72px}
+aside p{overflow-wrap:anywhere;color:#574532}
+aside dl{display:grid;gap:7px}aside dl div{display:flex;justify-content:space-between;gap:12px}aside dd{font-weight:640;text-align:right;overflow-wrap:anywhere}aside dt{white-space:nowrap}
+aside button{background:#8a5a2b;color:#fff;min-height:44px}
+aside input{background:#f1e8d5}
+aside .names{border-top:1px solid #e6dcc4;padding-top:16px;margin-top:auto;display:grid;gap:12px}
+.decor{display:flex;flex-wrap:wrap;gap:6px}.decor button{background:#f1e8d5;color:#3a2512;min-height:36px;font-weight:540}.decor button[aria-pressed=true]{background:#ffda61}
+@media (max-width:859px){.room{grid-template-columns:minmax(0,1fr)}.walls{height:auto;padding:18px;gap:14px;flex-wrap:wrap}.pane{width:84px;height:66px}.plate{padding:10px 14px}.plate h1{font-size:19px}.hour{display:none}.teams{padding:20px 18px 0;gap:20px}.team{width:100%}.things{padding-inline:18px}.desks{gap:12px 8px}.desks button{width:calc(50% - 4px)}.floor{padding-bottom:26px}.things{gap:14px}}
+</style>
+</head>
+<body>
+<main id="app"></main>
+<script>
+(() => {
+/*PAGE_JS*/
+let at = ''
+/** Who is in today: open sessions first, then today's other work, resting. */
+const staff = () => {
+  const open = (data.now || []).map((n) => ({ ...n, key: 'n' + n.project + n.title }))
+  const last = (data.sessions || []).find((s) => s.date === data.today) ? data.today : (data.sessions || [])[0]?.date
+  const rest = once((data.sessions || []).filter((s) => s.date === last)).filter((s) => !open.some((n) => n.project === s.project && n.title === s.title)).map((s) => ({ ...s, state: 'rest', key: 's' + s.project + s.title }))
+  return [...open, ...rest].slice(0, 60)
+}
+const word = (p) => (p.state === 'waiting' ? T.waiting : p.state === 'working' ? T.working : p.state === 'done' ? T.done : T.rest)
+const desk = (p) => {
+  const on = p.state === 'working', hot = p.state === 'waiting'
+  return pic('0 0 74 60', [
+    [[[bug(tint(p.tool), hot ? 3 : on ? 1 : p.state === 'done' ? 0 : -1), '', hot ? 'hop' : on ? 'type' : '']], '', '', 'translate(4 6) scale(1.5)'],
+    [r(45, 12, 25, 19), '#2d2119'], [r(47, 14, 21, 15), hot ? '#ff7a3d' : on ? '#1f3d36' : '#57504a'], on && [r(49, 16, 11, 2) + r(49, 20, 15, 2) + r(49, 24, 8, 2), '#8fe3bb'], [r(55, 31, 5, 5), '#2d2119'],
+    [r(0, 36, 74, 7), '#8a5a2b'], [r(4, 43, 6, 16) + r(64, 43, 6, 16), '#6a431d'],
+  ], { class: 'dots' })
+}
+const THINGS = {
+  plant: () => pic('0 0 24 40', [[r(6, 28, 12, 12), '#b8562f'], [r(11, 10, 2, 18), '#4a6b34'], [r(2, 8, 9, 6) + r(13, 4, 9, 6) + r(5, 0, 8, 6) + r(13, 14, 8, 6), '#4f8d4a']], { width: 54, class: 'dots' }),
+  coffee: () => pic('0 0 30 40', [[r(2, 0, 26, 40), '#4b5563'], [r(6, 5, 18, 8), '#1f2937'], [r(8, 7, 4, 4), '#ff7a3d'], [r(8, 18, 14, 14), '#1f2937'], [r(12, 24, 6, 6), '#fffdf4']], { width: 66, class: 'dots' }),
+  sofa: () => pic('0 0 60 30', [[r(4, 4, 52, 14), '#c8553d'], [r(0, 10, 10, 16) + r(50, 10, 10, 16) + r(10, 16, 40, 10), '#a93a1e'], [r(4, 26, 4, 4) + r(52, 26, 4, 4), '#3a2512']], { width: 138, class: 'dots' }),
+  books: () => pic('0 0 36 40', [[r(0, 0, 36, 40), '#8a5a2b'], [r(3, 3, 30, 10) + r(3, 16, 30, 10) + r(3, 29, 30, 8), '#5a3a1a'], [r(5, 4, 4, 9) + r(19, 17, 4, 9) + r(8, 30, 4, 7), '#ffda61'], [r(10, 5, 3, 8) + r(5, 17, 5, 9) + r(20, 30, 5, 7), '#8fb5c9'], [r(15, 4, 5, 9) + r(12, 18, 4, 8) + r(27, 17, 3, 9), '#d95f3b']], { width: 78, class: 'dots' }),
+}
+start({
+  words: {
+    ko: { name: '바이브 사무실', waiting: '불러요', working: '일하는 중', done: '끝났어요', rest: '쉬는 중', today: '오늘 {n}건', empty: '아직 출근한 직원이 없어요', empty2: '세션을 열면 자리에 앉아 일을 시작해요.', in: '{a}명 일하는 중, {b}명이 불러요', in0: '오늘은 {n}명이 다녀갔어요', open: '세션 열기', go: '답하러 가기', who: '맡은 일', time: '시간', tool: '도구', tests: '테스트', t: { passed: '통과', failed: '실패', ran: '돌렸어요', none: '아직' }, pick: '직원을 누르면 무슨 일을 하는지 알려 줘요.', rename: '사무실 이름', put: '사무실에 놓을 것', things: { plant: '화분', coffee: '커피 기계', sofa: '소파', books: '책장' }, since: '{t}째' },
+    en: { name: 'Vibe office', waiting: 'Needs you', working: 'Working', done: 'Finished', rest: 'Resting', today: '{n} today', empty: 'Nobody is in yet', empty2: 'Open a session and someone sits down to work.', in: '{a} at work, {b} calling for you', in0: '{n} came in today', open: 'Open session', go: 'Go and answer', who: 'Project', time: 'Time', tool: 'Tool', tests: 'Tests', t: { passed: 'Passed', failed: 'Failed', ran: 'Ran', none: 'Not yet' }, pick: 'Press someone to see what they work on.', rename: 'Office name', put: 'What to put in', things: { plant: 'Plant', coffee: 'Coffee', sofa: 'Sofa', books: 'Books' }, since: 'for {t}' },
+  },
+  card() {
+    const all = staff()
+    const done = once((data.sessions || []).filter((s) => s.date === data.today)).length
+    const rows = all.slice(0, innerWidth > 500 ? 5 : 3)
+    return h('div', { className: 'card' }, h('div', { className: 'wall' }), h('div', { className: 'win' }), h('div', { className: 'board' }, h('span', { className: 'cut num', style: 'max-width:100%' }, say(T.today, { n: num(done) }))),
+      rows.length ? h('div', { className: 'seats', style: `--n:${rows.length}` }, rows.map((p) => h('div', { className: 'seat' }, h('span', { className: 'bub cut' + (p.state === 'waiting' ? ' hot' : '') }, word(p)), desk(p)))) : [h('p', { className: 'off' }, T.empty), pic('0 0 74 60', [[r(45, 12, 25, 19), '#2d2119'], [r(47, 14, 21, 15), '#57504a'], [r(55, 31, 5, 5), '#2d2119'], [r(0, 36, 74, 7), '#8a5a2b'], [r(4, 43, 6, 16) + r(64, 43, 6, 16), '#6a431d']])])
+  },
+  full() {
+    const all = staff()
+    const one = all.find((p) => p.key === at) || all[0]
+    const teams = [...new Set(all.map((p) => p.project))]
+    const now = new Date()
+    const night = now.getHours() >= 19 || now.getHours() < 6
+    const busy = all.filter((p) => p.state === 'working').length
+    const calls = all.filter((p) => p.state === 'waiting').length
+    const has = kept.things && typeof kept.things === 'object' ? kept.things : { plant: true, coffee: true }
+    return h('div', { className: 'room' + (night ? ' night' : '') },
+      h('section', { className: 'floor' }, h('div', { className: 'walls' }, h('div', { className: 'pane' }), h('div', { className: 'plate' }, h('h1', { className: 'any' }, (kept.name || '').trim() || T.name), h('p', null, all.length ? (busy || calls ? say(T.in, { a: busy, b: calls }) : say(T.in0, { n: all.length })) : T.empty)), h('div', { className: 'hour num' }, `${now.getHours()}:${String(now.getMinutes()).padStart(2, '0')}`)),
+        h('div', { className: 'teams' }, teams.map((t) => h('div', { className: 'team' }, h('h2', { className: 'cut' }, t), h('div', { className: 'desks' }, all.filter((p) => p.project === t).map((p, i) => press('d' + t + i, h('span', { className: 'bub cut' + (p.state === 'waiting' ? ' hot' : '') }, word(p)), () => ((at = p.key), draw()), { 'aria-pressed': String(p === one), 'aria-label': `${p.title}, ${word(p)}` }, desk(p)))))), !all.length && h('p', null, T.empty2)),
+        h('div', { className: 'things' }, Object.entries(THINGS).filter(([k]) => has[k]).map(([, d]) => d()))),
+      h('aside', null, one ? [pic('0 0 23 20', bug(tint(one.tool), one.state === 'rest' ? -1 : 0)), h('h2', null, one.title), h('dl', null, [[T.who, one.project], [T.tool, one.tool], one.text && [T.time, one.state === 'rest' ? one.text : say(T.since, { t: one.text })], one.tests && [T.tests, T.t[one.tests]]].filter(Boolean).map(([a, b]) => h('div', null, h('dt', null, a), h('dd', null, b)))), one.summary && h('p', null, one.summary), one.open && press('open', one.state === 'waiting' ? T.go : T.open, () => post('tile:open', { id: one.open })), h('p', null, T.pick)] : h('p', null, T.empty2),
+        h('div', { className: 'names' }, h('label', null, T.rename, field('name', kept.name || '', (v) => keep({ name: v }, true), { placeholder: T.name, maxLength: 24 })), h('div', null, h('label', { style: 'margin-bottom:7px' }, T.put), h('div', { className: 'decor' }, Object.entries(T.things).map(([k, t]) => press('put' + k, t, () => keep({ things: { ...has, [k]: !has[k] } }), { 'aria-pressed': String(!!has[k]) }))))))
+    )
+  },
+})
+})()
+</script>
+</body>
+</html>

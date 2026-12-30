@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Character sheet</title>
+<style>
+/*PAGE_CSS*/
+body{background:#2a2036;color:#f6eefe}
+.card{padding:15px 18px;display:grid;grid-template-columns:104px minmax(0,1fr);gap:16px}
+.frame{background:#443356;box-shadow:inset 0 0 0 3px #9d7bd0;display:grid;place-items:end center;overflow:hidden}
+.card .frame{height:136px}
+.card .frame svg{width:86px;margin-bottom:10px}
+.card h1{font-size:17px;letter-spacing:-.04em;line-height:1.35}
+.card .lv{color:#ffda61;font-size:13px;font-weight:640}
+.bar{display:grid;grid-template-columns:44px minmax(0,1fr) 34px;gap:8px;align-items:center;font-size:12px;margin-top:5px}
+.bar i{display:block;height:7px;background:#4c3a60}
+.bar i u{display:block;height:100%;background:var(--c)}
+.bar b{text-align:right}
+.game{max-width:1120px;margin:0 auto;padding:36px 34px 60px;display:grid;grid-template-columns:300px minmax(0,1fr);gap:26px}
+.me .frame{height:310px;box-shadow:inset 0 0 0 5px #9d7bd0}
+.me .frame svg{width:214px;margin-bottom:26px}
+.me h1{font-size:27px;letter-spacing:-.05em;margin-top:16px;line-height:1.2;overflow-wrap:anywhere}
+.me .job{color:#ffda61;font-weight:640;font-size:15px}
+.xp{height:12px;background:#4c3a60;margin:12px 0 5px}.xp i{display:block;height:100%;background:#ffda61}
+.me small{font-size:12.5px;color:#cdbce0}
+.me label{margin-top:16px}
+.me input{background:#443356;color:#fff}
+.tones{display:flex;gap:7px;margin-top:10px}
+.tones button{width:36px;min-height:36px;padding:0;border-radius:0;background:var(--c)}
+.tones button[aria-pressed=true]{outline:3px solid #ffda61;outline-offset:2px}
+.panel{background:#352843;padding:22px 24px 24px;margin-bottom:14px}
+.panel h2{font-size:17px;letter-spacing:-.035em;margin-bottom:12px}
+.stat{display:grid;grid-template-columns:74px minmax(0,1fr) 48px;gap:4px 14px;align-items:center;padding:8px 0}
+.stat i{display:block;height:14px;background:#4c3a60}.stat i u{display:block;height:100%;background:var(--c)}
+.stat b{text-align:right;font-size:17px}
+.stat small{grid-column:2/4;font-size:12.5px;color:#cdbce0}
+.gear{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:8px}
+.gear li{background:#443356;padding:11px 14px;display:grid;grid-template-columns:34px minmax(0,1fr);gap:0 11px;align-items:center}
+.gear li svg{width:32px;grid-row:1/3}
+.gear small{color:#cdbce0;font-size:12.5px}
+.weak{display:flex;gap:14px;align-items:flex-start;background:#5c2437;padding:18px 22px}
+.weak svg{width:34px;flex:none;margin-top:2px}
+.weak p{color:#f7dbe3;font-size:13.5px}
+@media (max-width:859px){.game{grid-template-columns:minmax(0,1fr);padding:18px 16px 36px;gap:18px}.me .frame{height:230px}.me .frame svg{width:160px}.panel{padding:18px 16px}.tones button{width:44px;min-height:44px}.stat{grid-template-columns:62px minmax(0,1fr) 44px}}
+</style>
+</head>
+<body>
+<main id="app"></main>
+<script>
+(() => {
+/*PAGE_JS*/
+const TONES = ['#c8553d', '#7fb3ff', '#8fe3bb', '#ffb35c', '#d59bff', '#f6eefe']
+const HATS = {
+  night: [['M10 -10h3v2h2v3h2v3h2v4H4v-4h2v-3h2v-3h2z', '#7a54c9'], [r(1, 2, 21, 3), '#603cab'], [r(10, -3, 3, 3), '#ffda61']],
+  morning: [['M4 4V-1h2v-2h11v2h2v5z', '#b9c3d1'], [r(10, -8, 3, 5) + r(8, -6, 7, 2), '#ff6b7f'], [r(3, 3, 17, 3), '#8390a3'], [r(10, -3, 3, 6), '#dfe6ef']],
+  noon: [['M5 3v-4h2v-3h9v3h2v4z', '#5f9a72'], [r(1, 2, 21, 3), '#437a56'], ['M16 -2h2v-4h2v-4h2v6h-2v3h-2v2h-2z', '#ffda61']],
+  evening: [['M7 -5h9v2h3v2h2v3h2v7h1v7h-4V8h-2V6H5v2H3v8H-1V9h1V2h2v-3h2v-2h3z', '#4a5f8f'], [r(8, -5, 7, 2), '#5f78ad']],
+  new: [],
+}
+const SWORD = [['M14 0h4v4h-2v2h-2v2h-2v2h-2v2H8v-2H6V8h2V6h2V4h2V2h2z', '#dfe6ef'], ['M4 8h2v2h2v2h2v2H8v2H6v-2H4v2H2v2H0v-2h2v-2h2v-2H2v-2h2z', '#ffb35c']]
+const BOOK = [[r(1, 1, 16, 16), '#9d7bd0'], [r(4, 3, 11, 12), '#f6eefe'], [r(6, 5, 7, 2) + r(6, 9, 5, 2), '#603cab']]
+const SKULL = [['M3 1h12v2h2v7h-2v3h-2v3H5v-3H3v-3H1V3h2z', '#f7dbe3'], [r(5, 6, 3, 3) + r(10, 6, 3, 3), '#5c2437']]
+/** Every number on the sheet is counted from the records and says from what. */
+const me = () => {
+  const list = daysOf(data.pastDays)
+  const total = data.all?.minutes || sum(list, (d) => d.minutes)
+  const hour = (data.hours || []).reduce((a, x) => (x.minutes > (a?.minutes || 0) ? x : a), null)
+  const job = !hour ? 'new' : hour.hour < 6 ? 'night' : hour.hour < 12 ? 'morning' : hour.hour < 18 ? 'noon' : 'evening'
+  const month = list.filter((d) => gap(d.date) < 30)
+  const tested = sum(data.models || [], (m) => m.tested), passed = sum(data.models || [], (m) => m.passed)
+  const left = (data.limits || []).length ? Math.min(...data.limits.map((l) => l.left)) : null
+  const run = streak(list)
+  const quick = month.length ? sum(month, (d) => d.sessions) / month.length : 0
+  return {
+    total, job, hour, list, level: 1 + Math.floor(total / 600), to: (total % 600) / 600, more: 600 - (total % 600),
+    stats: [
+      left != null && { id: 'hp', c: '#ff7e93', v: left, show: left + '%', why: T.why.hp },
+      { id: 'sta', c: '#ffda61', v: Math.min(100, (month.length / 30) * 100), show: say(T.days, { n: month.length }), why: say(T.why.sta, { n: run }) },
+      tested >= 3 && { id: 'acc', c: '#8fe3bb', v: (passed / tested) * 100, show: Math.round((passed / tested) * 100) + '%', why: say(T.why.acc, { a: num(tested), b: num(passed) }) },
+      { id: 'agi', c: '#7fb3ff', v: Math.min(100, quick * 12.5), show: num(quick, { maximumFractionDigits: 1 }), why: T.why.agi },
+    ].filter(Boolean),
+    weak: (data.repeats || [])[0],
+  }
+}
+const tone = () => (TONES.includes(kept.tone) ? kept.tone : TONES[0])
+const face = (x) => pic('-3 -11 29 32', [[r(2, 20, 19, 1), '#0000003d'], [bug(tone(), 0), ''], [HATS[x.job], '']], { class: 'dots' })
+const named = () => (kept.name || '').trim() || T.name
+start({
+  words: {
+    ko: { name: '이름 없는 개발자', lv: 'Lv.{n}', job: { night: '새벽의 마법사', morning: '아침의 기사', noon: '한낮의 궁수', evening: '밤그림자 도적', new: '수습 모험가' }, jobWhy: '가장 바쁜 때가 {h}라서 붙은 직업이에요.', jobNew: '일주일 동안 일하면 직업이 정해져요.', up: '{t} 더 일하면 레벨이 올라요', stats: '능력치', st: { hp: '체력', sta: '지구력', acc: '정확도', agi: '민첩' }, days: '{n}일',
+      why: { hp: '도구의 남은 사용량이에요. 가장 적게 남은 것을 봐요.', sta: '최근 30일에 일한 날이에요. 지금 {n}일째 이어지고 있어요.', acc: '지난 4주에 테스트를 돌린 세션 {a}개 가운데 {b}개가 통과했어요.', agi: '일한 날 하루에 연 세션 수예요. 여덟 개면 꽉 차요.' }, gear: '장비', gearSub: '이번 주 세션 {n}개', skill: '스킬', skillSub: '지금까지 {t}', weak: '약점', weakText: '이번 주에 {n} 다시 고쳤어요. {p}에 있는 파일이에요.', weakNone: '이번 주에는 드러난 약점이 없어요', weakNone2: '같은 파일을 여러 번 다시 고치면 여기에 적혀요.', me: '이름', tone: '몸 색', none: '아직 없어요' },
+    en: { name: 'Nameless Dev', lv: 'Lv.{n}', job: { night: 'Midnight Mage', morning: 'Dawn Knight', noon: 'Noon Archer', evening: 'Dusk Rogue', new: 'Apprentice' }, jobWhy: 'The class comes from your busiest hour, {h}.', jobNew: 'Work for a week and you get a class.', up: '{t} more work to the next level', stats: 'Stats', st: { hp: 'Health', sta: 'Stamina', acc: 'Aim', agi: 'Agility' }, days: '{n} d',
+      why: { hp: 'What is left of your tools’ allowance, the lowest one.', sta: 'Days worked in the last 30. Your streak is at {n} now.', acc: '{b} of {a} sessions with tests passed in the last 4 weeks.', agi: 'Sessions a day on days you worked. Eight fills it up.' }, gear: 'Gear', gearSub: '{n} sessions this week', skill: 'Skills', skillSub: '{t} so far', weak: 'Weakness', weakText: 'Reworked {n} this week. The file is in {p}.', weakNone: 'No weakness showed this week', weakNone2: 'A file you rework again and again lands here.', me: 'Name', tone: 'Colour', none: 'Nothing yet' },
+  },
+  card() {
+    const x = me()
+    return h('div', { className: 'card' }, h('div', { className: 'frame' }, face(x)), h('div', { style: 'min-width:0' }, h('div', { className: 'lv num' }, say(T.lv, { n: num(x.level) })), h('h1', { className: 'cut' }, T.job[x.job]), x.stats.slice(0, 4).map((s) => h('div', { className: 'bar' }, h('span', null, T.st[s.id]), h('i', null, h('u', { style: `width:${s.v}%;--c:${s.c}` })), h('b', { className: 'num' }, s.show)))))
+  },
+  full() {
+    const x = me()
+    const gear = new Map()
+    for (const m of data.models || []) if (!m.weeksAgo) gear.set(m.model, { ...m, sessions: (gear.get(m.model)?.sessions || 0) + m.sessions })
+    const skills = (data.all?.projects || []).slice(0, 12)
+    return h('div', { className: 'game' },
+      h('section', { className: 'me' }, h('div', { className: 'frame' }, face(x)), h('h1', { 'data-live': 'name' }, named()), h('div', { className: 'job num' }, `${say(T.lv, { n: num(x.level) })} ${T.job[x.job]}`), h('div', { className: 'xp' }, h('i', { style: `width:${x.to * 100}%` })), h('small', null, say(T.up, { t: long(x.more) })), h('p', { style: 'margin-top:12px;font-size:13px;color:#cdbce0' }, x.hour ? say(T.jobWhy, { h: x.hour.text }) : T.jobNew),
+        h('label', null, T.me, field('name', kept.name || '', (v) => { keep({ name: v }, true); const n = document.querySelector('[data-live]'); if (n) n.textContent = named() }, { placeholder: T.name, maxLength: 20 })), h('div', { className: 'tones', role: 'group', 'aria-label': T.tone }, TONES.map((c, i) => press('t' + i, '', () => keep({ tone: c }), { style: `--c:${c}`, 'aria-label': `${T.tone} ${i + 1}`, 'aria-pressed': String(c === tone()) })))),
+      h('div', { style: 'min-width:0' },
+        h('section', { className: 'panel' }, h('h2', null, T.stats), x.stats.map((s) => h('div', { className: 'stat' }, h('span', null, T.st[s.id]), h('i', null, h('u', { style: `width:${s.v}%;--c:${s.c}` })), h('b', { className: 'num' }, s.show), h('small', null, s.why)))),
+        h('section', { className: 'panel' }, h('h2', null, T.gear), gear.size ? h('ul', { className: 'gear' }, [...gear.values()].slice(0, 8).map((m) => h('li', null, pic('0 0 18 18', SWORD, { class: 'dots' }), h('b', { className: 'cut' }, m.model), h('small', { className: 'cut' }, say(T.gearSub, { n: num(m.sessions) }))))) : h('p', null, T.none)),
+        h('section', { className: 'panel' }, h('h2', null, T.skill), skills.length ? h('ul', { className: 'gear' }, skills.map((p) => h('li', null, pic('0 0 18 18', BOOK, { class: 'dots' }), h('b', { className: 'cut' }, p.name), h('small', { className: 'cut num' }, `${say(T.lv, { n: 1 + Math.floor(p.minutes / 600) })} · ${say(T.skillSub, { t: hours(p.minutes) })}`)))) : h('p', null, T.none)),
+        h('section', { className: 'weak' }, pic('0 0 18 18', SKULL, { class: 'dots' }), h('div', { style: 'min-width:0' }, h('b', { className: 'any' }, x.weak ? `${T.weak}: ${x.weak.file.split('/').pop()}` : T.weakNone), h('p', { className: 'any' }, x.weak ? say(T.weakText, { n: x.weak.text, p: x.weak.project }) : T.weakNone2)))))
+  },
+})
+})()
+</script>
+</body>
+</html>

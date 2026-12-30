@@ -1,0 +1,16 @@
+[package]
+name = "vibemon-relay"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[dependencies]
+crew-core.workspace = true
+crew-platform.workspace = true
+serde_json.workspace = true
+jiff.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true

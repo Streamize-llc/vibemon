@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:100%;height:100vh;min-height:168px;overflow:hidden;background:#fbf8ef}
+body{font-family:"Apple SD Gothic Neo",-apple-system,sans-serif;color:#1d2430}
+#root{position:relative;width:100%;height:100vh;min-height:168px;display:flex;align-items:center}
+svg{display:block;width:100%;height:168px}
+text{font-family:"Apple SD Gothic Neo",-apple-system,sans-serif}
+.ride{animation:draw 1.4s ease-out both}
+.pulse{animation:pulse 1.8s ease-out infinite;transform-box:fill-box;transform-origin:center}
+@keyframes draw{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
+@keyframes pulse{0%{transform:scale(1);opacity:.8}100%{transform:scale(1.8);opacity:0}}
+@media (prefers-reduced-motion:reduce){.ride{animation:none}.pulse{animation:none;opacity:0}}
+</style>
+</head>
+<body>
+<div id="root" role="img"></div>
+<script>
+(function(){
+  var WORDS = {
+    ko: {"line": "이번 주선", "stops": "#개 역 정차", "none": "이번 주에는 아직 운행한 날이 없어요.", "more": "외 #개", "most": "가장 오래 머문 곳", "empty": "프로젝트 기록은 아직 없어요."},
+    en: {"line": "This week", "stops": "# stops", "none": "No days worked yet this week.", "more": "# more", "most": "Longest stay", "empty": "No project records yet."}
+  };
+  var T = WORDS.en;
+  function speak(p){ T = WORDS[p && p.lang] || WORDS.en; }
+
+var NS="http://www.w3.org/2000/svg", root=document.getElementById("root"), data=null, animated=false;
+var LINE="#00a84d", INK="#1d2430", SUB="#565e6b", OFF="#c9c5ba";
+function el(tag,attrs,parent,text){
+  var n=document.createElementNS(NS,tag);
+  for(var k in attrs)n.setAttribute(k,attrs[k]);
+  if(text!=null)n.textContent=text;
+  if(parent)parent.appendChild(n);
+  return n;
+}
+function txt(p,x,y,s,size,fill,weight,anchor){
+  return el("text",{x:x,y:y,"font-size":size,fill:fill,"font-weight":weight||500,"text-anchor":anchor||"middle"},p,s);
+}
+function fit(node,max){
+  var s=node.textContent;
+  if(node.getComputedTextLength()<=max)return;
+  var a=Array.from(s);
+  while(a.length&&node.getComputedTextLength()>max){a.pop();node.textContent=a.join("")+"…";}
+}
+function draw(){
+  var W=Math.max(280,root.clientWidth||window.innerWidth||280);
+  root.textContent="";
+  var svg=el("svg",{viewBox:"0 0 "+W+" 168",width:W,height:168},root);
+  el("rect",{x:0,y:0,width:W,height:168,fill:"#fbf8ef"},svg);
+  var days=data&&Array.isArray(data.days)?data.days.slice(0,7):[];
+  var worked=days.filter(function(d){return d.minutes>0;});
+  if(!worked.length){
+    el("path",{d:"M24 66H"+(W-24),stroke:OFF,"stroke-width":8,"stroke-linecap":"round","stroke-dasharray":"2 14"},svg);
+    txt(svg,W/2,108,data?T.none:"",13,INK,600);
+    root.setAttribute("aria-label",data?T.none:"");
+    return;
+  }
+  /* header: line badge and total */
+  el("rect",{x:12,y:10,width:66,height:22,rx:11,fill:"#00703a"},svg);
+  txt(svg,45,25,T.line,11.6,"#ffffff",700);
+  txt(svg,86,26,T.stops.replace("#",worked.length),12,SUB,600,"start");
+  txt(svg,W-12,27,data.totalText||"",15,INK,800,"end");
+
+  var pad=28, step=(W-pad*2)/Math.max(1,days.length-1), y=86;
+  var xs=days.map(function(d,i){return pad+step*i;});
+  var max=Math.max.apply(null,days.map(function(d){return d.minutes||0;}));
+
+  /* unbuilt track under everything */
+  el("path",{d:"M"+xs[0]+" "+y+"H"+xs[xs.length-1],stroke:OFF,"stroke-width":4,"stroke-dasharray":"4 5",fill:"none"},svg);
+
+  /* the line joins only the worked days, passing below skipped ones */
+  var path="", prev=-1;
+  days.forEach(function(d,i){
+    if(!(d.minutes>0))return;
+    if(prev<0)path="M"+xs[i]+" "+y;
+    else if(i-prev===1)path+="H"+xs[i];
+    else{
+      var a=xs[prev],b=xs[i],c=Math.min(16,step*0.4),low=y+20;
+      path+="L"+(a+c)+" "+low+"H"+(b-c)+"L"+b+" "+y;
+    }
+    prev=i;
+  });
+  var p=el("path",{d:path,stroke:LINE,"stroke-width":8,fill:"none","stroke-linecap":"round","stroke-linejoin":"round",pathLength:1},svg);
+  if(!animated){p.setAttribute("stroke-dasharray","1 1");p.setAttribute("class","ride");}
+
+  days.forEach(function(d,i){
+    var x=xs[i], on=d.minutes>0;
+    if(d.today){
+      el("rect",{x:x-15,y:42,width:30,height:19,rx:9.5,fill:INK},svg);
+      txt(svg,x,56,d.label,12,"#ffffff",800);
+      el("circle",{cx:x,cy:y,r:11,fill:"none",stroke:"#d9480f","stroke-width":2,"class":"pulse"},svg);
+    }else txt(svg,x,56,d.label,12,on?INK:SUB,on?800:500);
+    if(on){
+      var r=max&&d.minutes===max?11:8.5;
+      el("circle",{cx:x,cy:y,r:r,fill:"#ffffff",stroke:d.today?"#d9480f":INK,"stroke-width":3},svg);
+      if(max&&d.minutes===max)el("circle",{cx:x,cy:y,r:4,fill:LINE},svg);
+    }else{
+      el("circle",{cx:x,cy:y,r:4.5,fill:"#fbf8ef",stroke:d.today?"#d9480f":"#8d8a82","stroke-width":2},svg);
+    }
+  });
+
+  /* times: two rows when stations are close */
+  var narrow=step<66;
+  days.forEach(function(d,i){
+    if(!(d.minutes>0))return;
+    var x=xs[i], ty=narrow&&i%2?138:122;
+    if(ty===138)el("path",{d:"M"+x+" 112V125",stroke:OFF,"stroke-width":1},svg);
+    var t=txt(svg,x,ty,d.text,11.4,INK,700);
+    var half=t.getComputedTextLength()/2;
+    if(x-half<4)t.setAttribute("x",4+half);
+    if(x+half>W-4)t.setAttribute("x",W-4-half);
+  });
+
+  /* footer: busiest project */
+  var pr=Array.isArray(data.projects)?data.projects:[];
+  el("path",{d:"M12 147H"+(W-12),stroke:"#dedacf","stroke-width":1},svg);
+  if(pr.length){
+    var rest=pr.length>1?T.more.replace("#",pr.length-1):"";
+    var restW=rest?48:0;
+    var tm=txt(svg,W-12-restW,162,pr[0].text||"",11.4,INK,700,"end");
+    if(rest)txt(svg,W-12,162,rest,11.4,SUB,500,"end");
+    var name=txt(svg,12,162,T.most+" · "+pr[0].name,11.4,SUB,600,"start");
+    fit(name,W-12-restW-tm.getComputedTextLength()-24);
+  }else txt(svg,12,162,T.empty,11.4,SUB,500,"start");
+
+  root.setAttribute("aria-label",T.line+" "+(data.totalText||"")+", "+worked.map(function(d){return d.label+" "+d.text;}).join(", "));
+  if(!animated){animated=true;}
+}
+var lastW=0;
+addEventListener("message",function(e){
+  if(e.data&&e.data.type==="vibemon:data"){data=e.data.payload||null;speak(data);draw();}
+});
+addEventListener("resize",function(){
+  if(root.clientWidth!==lastW){lastW=root.clientWidth;draw();}
+});
+draw();
+parent.postMessage({type:"tile:ready"},"*");
+})();
+</script>
+</body>
+</html>

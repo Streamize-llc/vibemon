@@ -1,0 +1,517 @@
+/* A board: boxes that fill it from edge to edge, in one family of colours.
+ * Only what is inside the board is here. The market, the window under the
+ * menu bar mark and the pictures on a phone keep their own look. */
+.boardApp .tiles[data-grid] {
+  position: relative;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  grid-auto-rows: 80px;
+  grid-auto-flow: row;
+  gap: 8px;
+}
+.boardApp .tiles[data-grid] > :is(.tile, .mk) {
+  container: box / size;
+  position: relative;
+  min-height: 0;
+  border: 0;
+  border-radius: 0;
+  grid-area: span 2 / span 4;
+}
+.boardApp .tiles[data-grid] > .tile {
+  background: var(--g, var(--soft));
+  color: var(--k, var(--ink));
+}
+.tiles[data-grid] > .tile .viz {
+  flex: 1;
+  height: 100%;
+  min-height: 0;
+  font-size: clamp(11.7px, 4.35cqw, 13px);
+}
+@container box (min-height: 240px) {
+  .tiles[data-grid] > .tile .viz {
+    font-size: clamp(13px, min(4.4cqw, 5.6cqh), 21px);
+  }
+}
+/* A page is made for a card. In a tall box it is drawn larger. */
+.tiles[data-grid] > .tile[style*='--z'] .viz.page iframe {
+  width: calc(100% / var(--z));
+  height: calc(100% / var(--z));
+  transform: scale(var(--z));
+  transform-origin: 0 0;
+}
+/* A page shows once it has the colours of its box. */
+.tiles[data-grid] > .tile[data-tone] .viz.page iframe:not(.worn) {
+  opacity: 0;
+}
+.tiles[data-grid] > .tile[data-tone] .viz.page iframe {
+  transition: opacity 0.12s;
+}
+
+/* ---- what a box can do, once it is pointed at ---- */
+.boardApp .tiles[data-grid] > .tile > .foot {
+  position: absolute;
+  inset: auto 0 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 52px;
+  padding: 0 10px 0 14px;
+  background: var(--paper);
+  color: var(--ink);
+  opacity: 0;
+  translate: 0 6px;
+  transition:
+    opacity 0.12s,
+    translate 0.12s;
+}
+.boardApp .tiles[data-grid]:not(.laying) > .tile:is(:hover, :has(:focus-visible), :has(.reread.on)) > .foot,
+.boardApp .tiles.laying > .tile:is(:hover, :has(:focus-visible)) > .foot {
+  opacity: 1;
+  translate: none;
+}
+@media (hover: none) {
+  .boardApp .tiles[data-grid] > .tile > .foot {
+    opacity: 1;
+    translate: none;
+  }
+}
+.boardApp .tiles[data-grid] .foot .sm > svg:first-child {
+  display: none;
+}
+@container box (max-width: 372px) {
+  .boardApp .tiles[data-grid] .foot .sm {
+    width: 34px;
+    padding: 0;
+    flex: none;
+  }
+  .boardApp .tiles[data-grid] .foot .sm > span {
+    display: none;
+  }
+  .boardApp .tiles[data-grid] .foot .sm > svg:first-child {
+    display: block;
+  }
+  .boardApp .tiles[data-grid] .foot {
+    gap: 4px;
+    padding: 0 8px 0 12px;
+  }
+}
+/* The one that just came. */
+.boardApp .tiles[data-grid] > .tile.just {
+  outline: 3px solid var(--edge);
+  outline-offset: -3px;
+}
+.boardApp .tiles[data-grid] > .tile.just::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border: 3px solid var(--edge);
+  pointer-events: none;
+}
+
+/* ---- the box that makes a new one ---- */
+.boardApp .tiles[data-grid] > .mk {
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  border: 2px dashed color-mix(in srgb, var(--sub) 45%, var(--paper));
+  background: none;
+}
+.boardApp .tiles[data-grid] > .mk:is(:hover, :focus-visible) {
+  border-color: var(--ink);
+}
+.tiles[data-grid] > .mk .mkArt {
+  display: none;
+}
+.tiles[data-grid] > .mk .mkFoot {
+  min-height: 0;
+  border: 0;
+  padding: 0 14px;
+  gap: 12px;
+  text-align: left;
+}
+.boardApp .tiles[data-grid] > .mk .mkFoot small {
+  display: none;
+}
+.tiles[data-grid] > .mk .mkFoot > i {
+  background: var(--deep-g);
+}
+.tiles[data-grid] > .mk .mkFoot > i :is(svg, path) {
+  color: var(--deep-a);
+  fill: var(--deep-a);
+}
+@container box (min-width: 330px) {
+  .boardApp .tiles[data-grid] > .mk .mkFoot small {
+    display: block;
+  }
+}
+@container box (max-width: 160px) {
+  .tiles[data-grid] > .mk .mkFoot {
+    flex-direction: column;
+    text-align: center;
+  }
+}
+
+/* ---- being arranged ---- */
+.boardApp .laying > .tile {
+  cursor: grab;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.boardApp .laying .viz,
+body.moving iframe {
+  pointer-events: none;
+}
+body.moving,
+body.moving * {
+  cursor: grabbing !important;
+}
+.boardApp .laying > .mk {
+  opacity: 0.45;
+}
+.boardApp .laying > .tile > .grip {
+  position: absolute;
+  z-index: 2;
+  top: 6px;
+  right: 6px;
+  width: 26px;
+  height: 26px;
+  display: grid;
+  place-items: center;
+  border-radius: 0;
+  background: var(--paper);
+  color: var(--ink);
+  cursor: inherit;
+  touch-action: none;
+}
+.boardApp .laying > .tile > .grip svg {
+  width: 9px;
+  height: 14px;
+}
+.boardApp .laying > .tile:is(:hover, :has(:focus-visible)) {
+  z-index: 1;
+  outline: 3px solid var(--ink);
+  outline-offset: 0;
+}
+/* The one under the pointer comes before the one the keys are on. */
+.boardApp .laying:has(> .tile:hover) > .tile:not(:hover) {
+  outline: 0;
+}
+.boardApp .laying:has(> .tile:hover) > .tile:not(:hover) > .foot {
+  opacity: 0;
+}
+body.moving .boardApp .laying > .tile > .foot {
+  opacity: 0;
+}
+.boardApp .laying > .tile.lifted {
+  z-index: 3;
+  outline: 3px solid var(--ink);
+  box-shadow: 0 16px 36px #13110a4d;
+}
+.tileMark {
+  position: absolute;
+  box-sizing: border-box;
+  border: 2px dashed var(--mark);
+  background: color-mix(in srgb, var(--select) 45%, transparent);
+}
+.boardApp .foot.lay > b {
+  flex: 1;
+  min-width: 0;
+  font-size: 13.5px;
+  font-weight: 620;
+}
+.boardApp .foot.lay .segs {
+  align-self: center;
+  flex: none;
+  flex-wrap: nowrap;
+}
+.boardApp .foot.lay .segs button {
+  min-height: 30px;
+  padding: 0 10px;
+  white-space: nowrap;
+}
+.boardApp .foot.lay .off {
+  flex: none;
+  width: 32px;
+  height: 36px;
+  border-radius: 9px;
+  color: var(--sub);
+}
+.boardApp .foot.lay .off:hover {
+  background: var(--hover);
+  color: var(--ink);
+}
+@container box (max-width: 330px) {
+  .boardApp .foot.lay > b {
+    display: none;
+  }
+  .boardApp .tiles[data-grid] .foot.lay {
+    justify-content: space-between;
+  }
+}
+
+/* ---- room for more, or less ---- */
+.tiles[data-grid] .vRow .more,
+.tiles[data-grid] .vPost .vCover,
+.tiles[data-grid] .vFails .files {
+  display: none;
+}
+@container box (min-width: 440px) {
+  .boardHost .tiles[data-grid] .vRow .more {
+    display: inline;
+    font-size: 1em;
+  }
+  .tiles[data-grid] .vFails .files {
+    display: block;
+  }
+}
+@container box (min-width: 520px) {
+  .tiles[data-grid] .vPost .vCover {
+    display: flex;
+  }
+}
+@container box (max-width: 320px) {
+  .tiles[data-grid] .vTell > .critter {
+    display: none;
+  }
+}
+@container box (min-height: 240px) {
+  .tiles[data-grid] .viz.viz .vPost p {
+    -webkit-line-clamp: 7;
+  }
+  .tiles[data-grid] .vStairs {
+    font-size: 1.75em;
+    margin: 0.3em -0.78em -0.66em;
+  }
+  .tiles[data-grid] .vTell > .critter {
+    width: 6em;
+    height: 5.2em;
+  }
+  .tiles[data-grid] .vTell {
+    height: auto;
+  }
+  .tiles[data-grid] .vTell > .critter {
+    margin-bottom: 0;
+  }
+  .tiles[data-grid] .vNight {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+  .tiles[data-grid] .vNight i {
+    width: 1.16em;
+    height: 1.16em;
+  }
+  .tiles[data-grid] .vFails .days,
+  .tiles[data-grid] .vDays {
+    height: 8.4em;
+  }
+}
+@container box (min-height: 240px) and (max-width: 640px) {
+  .tiles[data-grid] .vPost {
+    flex-wrap: wrap;
+  }
+  .tiles[data-grid] .vPost > div:nth-child(2) {
+    flex: 1 1 60%;
+  }
+  .tiles[data-grid] .viz.viz .vPost p {
+    -webkit-line-clamp: 3;
+  }
+  .tiles[data-grid] .vPost .vCover {
+    display: flex;
+    margin: 0.2em 0 0;
+    width: 100%;
+    height: 6.6em;
+  }
+}
+
+/* ---- the colours ---- */
+.tiles[data-grid] > [data-tone='loud'] {
+  --g: var(--loud-g);
+  --k: var(--loud-k);
+  --s: var(--loud-s);
+  --a: var(--loud-a);
+  --b: var(--loud-b);
+  --e: var(--loud-e);
+  --c: var(--loud-c);
+  --h: var(--loud-h);
+  --i: var(--loud-i);
+}
+.tiles[data-grid] > [data-tone='main'] {
+  --g: var(--main-g);
+  --k: var(--main-k);
+  --s: var(--main-s);
+  --a: var(--main-a);
+  --b: var(--main-b);
+  --e: var(--main-e);
+  --c: var(--main-c);
+  --h: var(--main-h);
+  --i: var(--main-i);
+}
+.tiles[data-grid] > [data-tone='soft'] {
+  --g: var(--soft-g);
+  --k: var(--soft-k);
+  --s: var(--soft-s);
+  --a: var(--soft-a);
+  --b: var(--soft-b);
+  --e: var(--soft-e);
+  --c: var(--soft-c);
+  --h: var(--soft-h);
+  --i: var(--soft-i);
+}
+.tiles[data-grid] > [data-tone='pale'] {
+  --g: var(--pale-g);
+  --k: var(--pale-k);
+  --s: var(--pale-s);
+  --a: var(--pale-a);
+  --b: var(--pale-b);
+  --e: var(--pale-e);
+  --c: var(--pale-c);
+  --h: var(--pale-h);
+  --i: var(--pale-i);
+}
+.tiles[data-grid] > [data-tone='deep'] {
+  --g: var(--deep-g);
+  --k: var(--deep-k);
+  --s: var(--deep-s);
+  --a: var(--deep-a);
+  --b: var(--deep-b);
+  --e: var(--deep-e);
+  --c: var(--deep-c);
+  --h: var(--deep-h);
+  --i: var(--deep-i);
+}
+.tiles > [data-tone] .viz {
+  --q: var(--s);
+  background: var(--g);
+  color: var(--k);
+}
+.tiles > [data-tone] .viz.viz :is(.vHead span, .vRow small, .vGauge small, .vUndone span, .vTell > div > div span, .vPost > div:nth-child(2) :is(span, small), .vLoop span, .vType span, .vNight span, .vOverlap > small, .vCrew em) {
+  color: var(--s);
+}
+.tiles > [data-tone] .viz.viz .vRow small span {
+  color: inherit;
+}
+.tiles > [data-tone] .viz :is(.vRow, .vFails .files > div) {
+  border-color: color-mix(in srgb, var(--k) 20%, transparent);
+}
+.tiles > [data-tone] .viz :is(.vRow .dot, .vTell i.on, .vFails .top i) {
+  background: var(--h);
+}
+.tiles > [data-tone] .viz :is(.vRow .dot.ask, .vBars .top i, .vDays i.top, .cells i.on, .vStairs i.on, .vNight i.n3) {
+  background: var(--a);
+}
+.tiles > [data-tone] .viz :is(.vBars > div:not(.top) i, .vDays i:not(.top), .cells i:not(.on), .vNight i.n0) {
+  background: var(--e);
+}
+.tiles > [data-tone] .viz .vNight i.n1 {
+  background: color-mix(in srgb, var(--a) 30%, var(--e));
+}
+.tiles > [data-tone] .viz .vNight i.n2 {
+  background: color-mix(in srgb, var(--a) 62%, var(--e));
+}
+.tiles > [data-tone] .viz .vTell i:not(.on) {
+  background: color-mix(in srgb, var(--k) 38%, var(--g));
+}
+.tiles > [data-tone] .viz .vFails .days > :not(.top) i {
+  background: color-mix(in srgb, var(--h) 45%, var(--g));
+}
+.tiles > [data-tone] .viz.viz :is(.vGauge b, .vNight b) {
+  color: var(--k);
+}
+.tiles > [data-tone='deep'] .viz.viz :is(.vGauge b, .vNight b) {
+  color: var(--a);
+}
+.tiles > [data-tone] .viz.viz .vGauge.low b {
+  color: var(--h);
+}
+.tiles > [data-tone] .viz .low .cells i.on {
+  background: var(--h);
+}
+.tiles > [data-tone] .viz .vStairs i:not(.on) {
+  background: color-mix(in srgb, var(--b) 80%, var(--g));
+}
+.tiles > [data-tone] .viz .flag path:first-child {
+  fill: var(--k);
+}
+.tiles > [data-tone] .viz .flag path + path {
+  fill: var(--h);
+}
+.tiles > [data-tone] .viz .critter path {
+  fill: var(--k);
+}
+.tiles > [data-tone] .viz .critter path:nth-child(2) {
+  fill: var(--i);
+}
+.tiles > [data-tone] .viz.viz :is(.vSay span, .vAgree b, .vOverlap > div span) {
+  background: var(--c);
+  color: var(--k);
+}
+.tiles > [data-tone] .viz.viz .vSay.blue span {
+  background: var(--k);
+  color: var(--g);
+}
+.tiles > [data-tone] .viz .vSay:not(.blue) .critter path:first-child {
+  fill: var(--a);
+}
+.tiles > [data-tone] .viz.viz .vOverlap > div span {
+  border-color: var(--h);
+}
+.tiles > [data-tone] .viz .vPaper {
+  background: var(--c);
+}
+.tiles > [data-tone] .viz.viz .vPaper b {
+  color: var(--s);
+}
+.tiles > [data-tone] .viz.viz .vPaper .tabs span {
+  background: var(--g);
+  color: var(--s);
+}
+.tiles > [data-tone] .viz.viz .vPaper .tabs span:first-child {
+  background: var(--k);
+  color: var(--c);
+}
+.tiles > [data-tone] .viz.viz .vSquares span {
+  background: color-mix(in srgb, var(--a) 38%, var(--g)) !important;
+  color: var(--k) !important;
+}
+.tiles > [data-tone] .viz.viz .vSquares span:last-child {
+  background: var(--k) !important;
+  color: var(--g) !important;
+}
+.tiles > [data-tone] .viz .half path:first-child {
+  fill: var(--a);
+}
+.tiles > [data-tone] .viz .half path:nth-child(2) {
+  fill: var(--c);
+}
+.tiles > [data-tone] .viz .half path:nth-child(3) {
+  fill: var(--b);
+}
+.tiles > [data-tone] .viz .vCover {
+  background: var(--main-g);
+  color: var(--main-k);
+}
+.tiles > [data-tone='main'] .viz .vCover {
+  background: var(--soft-g);
+  color: var(--soft-k);
+}
+.tiles > [data-tone] .viz .vCover .critter path {
+  fill: var(--main-k);
+}
+.tiles > [data-tone] .viz .vCover .critter path:nth-child(2) {
+  fill: var(--main-i);
+}
+.tiles > [data-tone] .viz .coverSteps path {
+  fill: var(--main-b);
+}
+.tiles > [data-tone] .viz .coverSteps path + path {
+  fill: var(--main-a);
+}
+.tiles > [data-tone] .viz .vFails button:hover {
+  background: color-mix(in srgb, var(--k) 8%, transparent);
+}
+@media (prefers-reduced-motion: reduce) {
+  .boardApp .tiles[data-grid] > .tile > .foot,
+  .tiles[data-grid] > .tile .viz.page iframe {
+    transition: none;
+  }
+}

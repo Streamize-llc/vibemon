@@ -1,0 +1,59 @@
+name: Desktop verification
+# Runs for main and for pull requests, with read-only permissions and no secrets.
+# Version tags run the same checks in release.yml.
+on:
+  push:
+    branches: [main]
+    paths-ignore: ["**.md", "docs/**"]
+  pull_request:
+    paths-ignore: ["**.md", "docs/**"]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: desktop-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  desktop:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, windows-2025]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
+    env:
+      CREW_BENCH: "1"
+      CARGO_TERM_COLOR: never
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+          lfs: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version: "26.11.1"
+          package-manager-cache: false
+      - name: Look for files and secrets that do not belong
+        run: node scripts/verify-public.mjs
+      - name: Install pinned compiler and dependencies
+        run: |
+          rustup toolchain install 1.94.1 --profile minimal --component rustfmt,clippy
+          rustup override set 1.94.1
+          npm ci --ignore-scripts --no-audit --no-fund
+      - name: Build, check contracts and exercise offline flows
+        run: npm run check
+      - name: Build the unsigned app
+        run: npm run package
+      - name: Verify app and helper on macOS
+        if: runner.os == 'macOS'
+        run: node tests/platform/smoke.mjs
+      - name: Verify isolated installation and removal on Windows
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: ./packaging/windows/test-install.ps1
+      - name: Check that nothing generated was left behind
+        run: |
+          npm run test:scope
+          git diff --exit-code
+

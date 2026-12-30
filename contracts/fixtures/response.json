@@ -1,0 +1,10 @@
+{
+  "requestId": "403a5202f6035d5af61f5987be14fafb4d7e1b59ad17605c9d0af77771f08287",
+  "jobId": "5e8c9902207afaeb7120430c585a445f21e92932081d64bc99f80e4925bcb002",
+  "status": "linkPending",
+  "remoteId": "1234",
+  "url": null,
+  "publishedAt": 1800000000000,
+  "metrics": {},
+  "snapshots": []
+}

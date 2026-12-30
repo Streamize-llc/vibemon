@@ -1,0 +1,7 @@
+# Third-party materials
+
+[Front-end notices](licenses/frontend.txt) retain the supplied notices for React, React DOM, Scheduler, Tauri JavaScript API, Lucide React, Geist and Geist Mono. The fonts are loaded locally. [Dependency inventory](licenses/dependencies.txt) records the locked package identifiers and declared license expressions for the listed build targets. It includes build and development dependencies. An inventory is only one input to a release review.
+
+With dependencies installed and Cargo registry metadata available for all listed platforms, run `npm run notices`. The script checks committed records and writes local review files under `artifacts/notices`. Use `npm run notices -- --write` only after reviewing a dependency update. The review files group original top-level license and notice texts and list crates without a matching text file in their archive. Inspect their upstream repositories and any additional terms for vendored components before distribution.
+
+The Claude history adapter depends on a separate installation of the SDK selected by the user. The development package supports isolated tests and is excluded from the app resources. Review SDK terms, browser runtime, NSIS, WebView2 loader, bundled SQLite, system libraries and transitive assets for each actual build. Include the applicable texts and corresponding source material as required by the selected terms. The Vibemon name and artwork are covered in [TRADEMARKS.md](TRADEMARKS.md).

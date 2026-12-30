@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>While you were away</title>
+<style>
+/*PAGE_CSS*/
+body{background:#302e43;color:#f4f1ff}
+.card{padding:15px 20px}
+.card h1{font-size:18px;letter-spacing:-.04em;padding-right:64px;line-height:1.35}
+.card ul{margin-top:9px;display:grid;grid-template-columns:minmax(0,1fr);gap:7px}
+.card li{display:grid;grid-template-columns:16px minmax(0,1fr) auto;gap:10px;align-items:center;line-height:21px}
+.card li svg{width:16px}
+.card li small{font-size:12.5px;color:#cdc7ea}
+.card .moon{position:absolute;right:20px;top:10px;width:27px}
+.card p{margin-top:10px;font-size:14px;line-height:1.5;max-width:17em;color:#e2ddf7}
+.sky{position:relative;padding:44px 40px 40px;overflow:hidden}
+.sky .stars{position:absolute;inset:0;width:100%;height:100%}
+.sky .moon{position:absolute;right:52px;top:40px;width:104px}
+.sky h1{position:relative;font-size:42px;letter-spacing:-.06em;line-height:1.15;font-weight:760;max-width:13em}
+.sky p{position:relative;font-size:16px;color:#d9d3f2;margin-top:8px;max-width:34em}
+.sky button{position:relative;background:#ffe897;color:#302e43;min-height:48px;font-size:15px;padding:0 22px;margin-top:22px}
+main:has(.list){min-height:100vh;display:flex;flex-direction:column}
+.list{flex:1;align-content:start;background:#f7f5ff;color:#26243a;padding:32px 40px 60px;display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:34px;align-items:start}
+.list h2{font-size:18px;letter-spacing:-.035em;display:flex;gap:10px;align-items:center;margin-bottom:10px}
+.list h2 svg{width:20px}
+.list li{border-top:1px solid #dcd7ef}
+.item{all:unset;box-sizing:border-box;display:block;width:100%;padding:14px 0}
+button.item{cursor:pointer}button.item:hover b{text-decoration:underline;text-underline-offset:3px}button.item:focus-visible{outline:2px solid #26243a}
+.item b{display:block;font-size:15.5px;line-height:1.4;overflow-wrap:anywhere}
+.item small{display:block;font-size:13px;color:#5d587a;overflow-wrap:anywhere}
+.item p{margin-top:5px;overflow-wrap:anywhere}
+.none{color:#5d587a}
+@media (max-width:859px){.sky{padding:26px 18px 28px}.sky h1{font-size:30px;padding-right:76px}.sky p{margin-top:26px}.sky .moon{width:62px;right:18px;top:24px}.list{padding:24px 18px 40px;gap:28px;grid-template-columns:minmax(0,1fr)}}
+</style>
+</head>
+<body>
+<main id="app"></main>
+<script>
+(() => {
+/*PAGE_JS*/
+const OK = [['M12 3h3v3h-2v2h-2v2H9v2H7v2H5v-2H3v-2H1V7h3v2h2V7h2V5h2z', '#8fe3bb']]
+const BAD = [['M2 2h3v2h2v2h2V4h2V2h3v3h-2v2h-2v2h2v2h2v3h-3v-2H9v-2H7v2H5v2H2v-3h2V9h2V7H4V5H2z', '#ff8b9d']]
+const HEY = [[r(6, 1, 4, 9) + r(6, 12, 4, 3), '#ffb35c']]
+const INK = { ok: '#2f8f68', bad: '#c0344c', hey: '#c2640c' }
+const icon = (id, dark) => pic('0 0 16 16', (id === 'ok' ? OK : id === 'bad' ? BAD : HEY).map(([d, c]) => [d, dark ? INK[id] : c]), { class: 'dots' })
+const moon = () => pic('0 0 24 24', [['M9 0h8v2h-4v2h-2v3h-1v8h1v3h2v2h4v1h4v-1h3v2h-2v2h-3v2H9v-2H6v-2H4v-3H2V8h2V5h2V2h3z', '#ffe897']], { class: 'moon dots' })
+/** Since the last "seen it all", or today when that was never pressed. */
+const news = () => {
+  const seen = Number(kept.seen) || 0
+  const rows = once((data.sessions || []).filter((s) => (seen ? s.at > seen : s.date === data.today)))
+  return { seen, bad: rows.filter((s) => s.tests === 'failed'), ok: rows.filter((s) => s.tests !== 'failed'), hey: data.waiting || [] }
+}
+start({
+  words: {
+    ko: { new: '새 소식 {n}개', newDay: '오늘 소식 {n}개', none: '그 뒤로 새 소식이 없어요', noneDay: '오늘은 아직 새 소식이 없어요', none2: '끝난 일, 막힌 일, 답을 기다리는 일만 여기에 모여요.', hey: '답을 기다려요', bad: '테스트에 막혔어요', ok: '끝났어요', lead: '마지막으로 다 본 뒤에 바뀐 것만 모았어요.', leadDay: '오늘 바뀐 것이에요. 다 봤다고 누르면 다음부터는 그 뒤의 것만 모아요.', seen: '다 봤어요', wait: '{t}째', live: '배포함', passed: '테스트 통과', commit: '커밋함', nothing: { hey: '기다리는 세션이 없어요.', bad: '막힌 일이 없어요.', ok: '끝난 일이 없어요.' }, at: '{t}에 본 모습이에요.' },
+    en: { new: '{n} new since you looked', newDay: '{n} new today', none: 'Nothing new since then', noneDay: 'Nothing new today yet', none2: 'What finished, what got stuck and what waits for you lands here.', hey: 'Waiting for you', bad: 'Stuck on tests', ok: 'Finished', lead: 'Only what changed after you last saw it all.', leadDay: 'What changed today. Press the button and from then on only later news lands here.', seen: 'Seen it all', wait: 'for {t}', live: 'deployed', passed: 'tests passed', commit: 'committed', nothing: { hey: 'Nothing waits for you.', bad: 'Nothing is stuck.', ok: 'Nothing finished.' }, at: 'As seen at {t}.' },
+  },
+  card() {
+    const x = news()
+    const n = x.hey.length + x.bad.length + x.ok.length
+    const rows = [...x.hey.slice(0, 2).map((s) => ['hey', s]), ...x.bad.slice(0, 2).map((s) => ['bad', s]), ...x.ok.map((s) => ['ok', s])].slice(0, 4)
+    return h('div', { className: 'card' }, moon(), h('h1', { className: 'cut' }, n ? say(x.seen ? T.new : T.newDay, { n: num(n) }) : x.seen ? T.none : T.noneDay), n ? h('ul', null, rows.map(([k, s]) => h('li', null, icon(k), h('span', { className: 'cut' }, s.title), h('small', { className: 'cut', style: 'max-width:110px' }, k === 'hey' ? s.kindText : s.project)))) : h('p', null, T.none2))
+  },
+  full() {
+    const x = news()
+    const n = x.hey.length + x.bad.length + x.ok.length
+    const last = Math.max(0, ...(data.sessions || []).map((s) => s.at || 0))
+    const row = (s, i, k) => {
+      const inside = [h('b', null, s.title), h('small', null, [s.project, s.tool, k === 'hey' ? `${s.kindText} ${s.text}` : s.whenText, s.tests === 'passed' && T.passed, s.deployed ? T.live : s.committed && T.commit].filter(Boolean).join(' · ')), s.summary && h('p', null, s.summary)].filter(Boolean)
+      return h('li', null, s.open ? press(k + i, inside[0], () => post('tile:open', { id: s.open }), { className: 'item' }, ...inside.slice(1)) : h('div', { className: 'item' }, inside))
+    }
+    return [h('section', { className: 'sky' }, pic('0 0 1200 300', [[Array.from({ length: 34 }, (_, i) => r((i * 211) % 1190, (i * 83) % 290, 4, 4)).join(''), '#6d68a0']], { class: 'stars dots', preserveAspectRatio: 'xMidYMid slice' }), moon(), h('h1', null, n ? say(x.seen ? T.new : T.newDay, { n: num(n) }) : x.seen ? T.none : T.noneDay), h('p', null, n ? (x.seen ? T.lead : T.leadDay) : T.none2), x.bad.length + x.ok.length > 0 && press('seen', T.seen, () => keep({ seen: last }))),
+      h('section', { className: 'list' }, ['hey', 'bad', 'ok'].map((k) => h('div', null, h('h2', null, icon(k, true), `${T[k]} ${x[k].length}`), x[k].length ? h('ul', null, x[k].slice(0, 60).map((s, i) => row(s, i, k))) : h('p', { className: 'none' }, T.nothing[k]))))]
+  },
+})
+})()
+</script>
+</body>
+</html>

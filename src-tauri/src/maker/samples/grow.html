@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Growth report</title>
+<style>
+/*PAGE_CSS*/
+body{background:#fff6d6;color:#2a2613}
+.card{padding:14px 20px}
+.card h1{font-size:18px;letter-spacing:-.04em;line-height:1.35}
+.card ul{display:grid;grid-template-columns:minmax(0,1fr);gap:9px;margin-top:8px}
+.card .t{display:flex;justify-content:space-between;gap:10px}
+.card .t b{white-space:nowrap}
+.gauge{position:relative;height:7px;background:#ecdca6;margin-top:3px}
+.gauge i{position:absolute;left:0;top:0;bottom:0;background:#26694f}
+.gauge.bad i{background:#c25a2b}.gauge.plain i{background:#6b6239}
+.gauge u{position:absolute;top:-3px;width:3px;height:13px;background:#2a2613}
+.card p{margin-top:10px;font-size:14px;line-height:1.5;max-width:18em}
+.wrap{max-width:1080px;margin:0 auto;padding:44px 44px 60px}
+.wrap h1{font-size:42px;letter-spacing:-.055em;line-height:1.15;font-weight:770;max-width:16em}
+.wrap .lead{font-size:16px;margin-top:10px;max-width:38em;color:#554d2c}
+.pick{display:flex;gap:6px;margin-top:22px}
+.pick button{background:#f1e4b2;font-weight:560}.pick button[aria-pressed=true]{background:#2a2613;color:#fff6d6}
+.item{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:40px;padding:34px 0;border-top:2px solid #2a2613;margin-top:30px}
+.item+.item{margin-top:0}
+.item h2{font-size:22px;letter-spacing:-.04em;line-height:1.3}
+.item .now{font-variant-numeric:normal;font-size:58px;font-weight:790;letter-spacing:-.065em;line-height:1.1;margin-top:6px}
+.item .now small{font-size:17px;font-weight:600;letter-spacing:-.03em;margin-left:10px}
+.item .up{color:#1f5a43}.item .down{color:#a8481c}
+.item p{color:#554d2c;max-width:32em;margin-top:8px}
+.bars{display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));gap:12px;align-items:end;height:170px}
+.bars div{display:flex;flex-direction:column;justify-content:flex-end;height:100%;gap:5px;text-align:center;min-width:0}
+.bars i{display:block;flex:none;height:calc(var(--v)*1.22px);background:#dcc981;min-height:3px}.bars .new i{background:#26694f}.bars.plain .new i{background:#6b6239}
+.bars b{font-size:14px}.bars span{font-size:12px;color:#554d2c;line-height:1.3}
+.need{background:#f1e4b2;padding:16px 18px;font-size:14px}
+.off{margin-top:34px;display:flex;gap:26px;align-items:center;flex-wrap:wrap}.off svg{width:130px}.off p{max-width:26em;font-size:16px}
+@media (max-width:859px){.wrap{padding:28px 18px 44px}.wrap h1{font-size:30px}.item{grid-template-columns:minmax(0,1fr);gap:22px;padding:26px 0}.item .now{font-size:46px}.bars{gap:8px}}
+</style>
+</head>
+<body>
+<main id="app"></main>
+<script>
+(() => {
+/*PAGE_JS*/
+/** Two spans of the same length, the last one against the one before. */
+const facts = (len) => {
+  const list = daysOf(data.pastDays)
+  const part = (from, to) => list.filter((d) => gap(d.date) >= from && gap(d.date) < to)
+  const steps = len === 30 ? [[30, 60], [0, 30]] : [[21, 28], [14, 21], [7, 14], [0, 7]]
+  const group = steps.map(([a, b]) => part(a, b))
+  const old = part(len, len * 2), now = part(0, len)
+  const passes = (from, to) => { const m = (data.models || []).filter((x) => x.weeksAgo >= from && x.weeksAgo < to); const n = sum(m, (x) => x.tested); return n >= 3 ? { v: Math.round((sum(m, (x) => x.passed) / n) * 100), n } : null }
+  const per = (days, of) => { const n = sum(days, (d) => d.sessions); return n >= 3 ? { v: of(days, n), n } : null }
+  const fails = (days, n) => Math.round((sum(days, (d) => d.fails) / n) * 100) / 10
+  const time = (days, n) => Math.round(sum(days, (d) => d.minutes) / n)
+  const rows = []
+  if (len === 14) rows.push({ id: 'pass', up: true, unit: (v) => v + '%', of: 100, now: passes(0, 2), old: passes(2, 4), bars: [3, 2, 1, 0].map((w) => passes(w, w + 1)) })
+  rows.push({ id: 'fail', up: false, unit: (v) => count(v, T.times, T.times), of: 0, now: per(now, fails), old: per(old, fails), bars: group.map((g) => per(g, fails)) })
+  rows.push({ id: 'time', up: null, unit: (v) => long(v), of: 0, now: per(now, time), old: per(old, time), bars: group.map((g) => per(g, time)) })
+  return rows
+}
+const turn = (x) => (!x.now || !x.old || x.now.v === x.old.v || x.up == null ? 0 : x.now.v > x.old.v === x.up ? 1 : -1)
+const title = (rows) => {
+  const known = rows.filter((x) => x.up != null && x.now && x.old)
+  if (!known.length) return T.early
+  const n = sum(known, turn)
+  return n > 0 ? T.better : n < 0 ? T.worse : T.same
+}
+start({
+  words: {
+    ko: { better: '전보다 잘 시켰어요', worse: '전보다 조금 헤맸어요', same: '전과 비슷했어요', early: '아직 견줄 만큼 쌓이지 않았어요', early2: '2주 넘게 일하면 그 전 2주와 견줘 줘요.', lead: '최근과 바로 전 기간을 견줘요. 기록에서 센 숫자이고, AI가 매긴 점수가 아니에요.', two: '2주', month: '30일', span: '기간', to: '{a} → {b}', from: '전에는 {a}', times: '{n}번',
+      name: { pass: '테스트를 통과하고 끝난 작업', fail: '작업 10번마다 실패한 테스트', time: '작업 하나에 든 시간' }, short: { pass: '통과하고 끝난 작업', fail: '작업 10번마다 실패', time: '작업 하나에 든 시간' },
+      how: { pass: '파일을 고친 세션 가운데 테스트를 돌린 것만 셌어요. 마지막 결과가 통과면 통과예요.', fail: '세션 수로 나눠서, 일을 많이 한 주도 공평하게 견줘요. 적을수록 좋아요.', time: '길다고 나쁜 건 아니에요. 큰일을 맡기면 늘어나고, 헤매도 늘어나요.' }, need: '이 기간에는 작업이 세 번보다 적어서 견주지 않았어요.', w: ['3주 전', '2주 전', '지난주', '이번 주'], m: ['그 전 30일', '최근 30일'], none: '적음' },
+    en: { better: 'You asked better than before', worse: 'A bit more trouble than before', same: 'About the same as before', early: 'Not enough yet to compare', early2: 'After two weeks of work it compares them with the two before.', lead: 'The latest stretch against the one before it. These are counts from the records, not a grade from an AI.', two: '2 weeks', month: '30 days', span: 'Period', to: '{a} → {b}', from: 'It was {a}', times: '{n}',
+      name: { pass: 'Work that ended with passing tests', fail: 'Failed tests for every 10 sessions', time: 'Time for one session' }, short: { pass: 'Ended with a pass', fail: 'Fails per 10 sessions', time: 'Time per session' },
+      how: { pass: 'Only sessions that changed files and ran tests. A pass means the last run passed.', fail: 'Divided by sessions, so a busy week is compared fairly. Fewer is better.', time: 'Longer is not worse. Big jobs take longer, and so does going in circles.' }, need: 'Fewer than three sessions in this period, so there is nothing fair to compare.', w: ['3 weeks ago', '2 weeks ago', 'Last week', 'This week'], m: ['30 days before', 'Last 30 days'], none: 'few' },
+  },
+  card() {
+    const rows = facts(14)
+    const known = rows.filter((x) => x.now && x.old)
+    if (!known.length) return h('div', { className: 'card' }, h('h1', null, T.early), h('p', null, T.early2))
+    return h('div', { className: 'card' }, h('h1', { className: 'cut' }, title(rows)), h('ul', null, known.map((x) => { const top = x.of || Math.max(x.now.v, x.old.v) * 1.15 || 1; return h('li', null, h('div', { className: 't' }, h('span', { className: 'cut' }, T.short[x.id]), h('b', { className: 'num' }, say(T.to, { a: x.id === 'time' ? hours(x.old.v) : x.unit(x.old.v), b: x.id === 'time' ? hours(x.now.v) : x.unit(x.now.v) }))), h('div', { className: 'gauge' + (x.up == null ? ' plain' : turn(x) < 0 ? ' bad' : '') }, h('i', { style: `width:${Math.min(100, (x.now.v / top) * 100)}%` }), h('u', { style: `left:calc(${Math.min(99, (x.old.v / top) * 100)}% - 1px)` }))) })))
+  },
+  full() {
+    const len = kept.len === 30 ? 30 : 14
+    const rows = facts(len)
+    const any = rows.some((x) => x.now && x.old)
+    return h('div', { className: 'wrap' }, h('h1', null, title(rows)), h('p', { className: 'lead' }, T.lead), pick('len', T.span, [[14, T.two], [30, T.month]], len, (k) => keep({ len: k })),
+      !any && h('div', { className: 'off' }, pic('0 0 23 20', bug('#26694f', 0)), h('p', null, T.early2)),
+      rows.map((x) => {
+        const top = x.of || Math.max(1, ...x.bars.map((b) => b?.v || 0))
+        const names = len === 30 ? T.m : T.w
+        return h('section', { className: 'item' }, h('div', null, h('h2', null, T.name[x.id]), h('div', { className: 'now num ' + (turn(x) > 0 ? 'up' : turn(x) < 0 ? 'down' : '') }, x.now ? x.unit(x.now.v) : '–', x.now && x.old && h('small', null, say(T.from, { a: x.unit(x.old.v) }))), h('p', null, x.now && x.old ? T.how[x.id] : T.need)),
+          h('div', { className: 'bars' + (x.up == null ? ' plain' : ''), style: `--n:${x.bars.length}` }, x.bars.map((b, i) => h('div', { className: i >= x.bars.length / 2 ? 'new' : '' }, h('b', { className: 'num' }, b ? (x.id === 'time' ? hours(b.v) : x.unit(b.v)) : T.none), h('i', { style: `--v:${b ? Math.max(2, (b.v / top) * 100) : 2}` }), h('span', null, names[i])))))
+      }))
+  },
+})
+})()
+</script>
+</body>
+</html>

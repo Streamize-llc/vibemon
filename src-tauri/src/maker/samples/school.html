@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>School record</title>
+<style>
+/*PAGE_CSS*/
+body{background:#eef3e4;color:#23301b}
+table{border-collapse:collapse;width:100%;background:#fff}
+th,td{border:1px solid #4d6b3c;padding:7px 9px;text-align:center;font-weight:440}
+th{background:#dfe9d0;font-weight:600;white-space:nowrap}
+td.l{text-align:left}
+.card{padding:11px 18px}
+.card h1{text-align:center;font-size:16px;letter-spacing:.14em;line-height:1.4}
+.card table{margin-top:6px;font-size:12.5px;table-layout:fixed}
+.card th,.card td{padding:4px 5px;line-height:18px}
+.card .note{background:#fff;border:1px solid #4d6b3c;border-top:0;padding:6px 10px;height:46px;font-size:12.5px;line-height:17px}
+.sheet{max-width:940px;margin:0 auto;padding:34px 34px 60px}
+.paper{background:#fff;padding:40px 44px 46px;box-shadow:0 0 0 1px #4d6b3c,6px 6px 0 #cbd9b8;position:relative}
+.paper h1{text-align:center;font-size:31px;letter-spacing:.22em;text-indent:.22em;font-weight:720}
+.paper .sub{text-align:center;margin:6px 0 24px;font-size:14px;color:#4a5a40}
+.paper h2{font-size:15.5px;letter-spacing:-.02em;margin:26px 0 8px}
+.paper table{font-size:14px}
+.paper p.say{border:1px solid #4d6b3c;padding:14px 16px;font-size:15px;line-height:1.85}
+.stamp{position:absolute;right:52px;top:44px;width:74px;height:74px;border:4px solid #c8402c;color:#c8402c;border-radius:50%;display:grid;place-items:center;font-weight:760;font-size:17px;line-height:1.15;text-align:center;transform:rotate(-11deg)}
+.wide{overflow-x:auto}
+.tools{display:flex;gap:10px;align-items:flex-end;margin-bottom:18px;flex-wrap:wrap}
+.tools label{flex:1;min-width:130px}
+.tools input{min-height:42px}
+.tools button{background:#4d6b3c;color:#fff;min-height:42px}
+@media (max-width:859px){.sheet{padding:16px 14px 36px}.paper{padding:26px 16px 28px;box-shadow:0 0 0 1px #4d6b3c}.paper h1{font-size:23px;letter-spacing:.1em;text-indent:0;text-align:left}.paper .sub{text-align:left}.stamp{right:14px;top:18px;width:60px;height:60px;font-size:14px}.paper table{font-size:13px}.paper th,.paper td{padding:7px 6px}.tools label{flex-basis:100%}.tools button{width:100%}}
+</style>
+</head>
+<body>
+<main id="app"></main>
+<script>
+(() => {
+/*PAGE_JS*/
+/** One month at this school. Whatever is written comes from a count. */
+const term = () => {
+  const all = daysOf(data.pastDays)
+  const months = [...new Set([...all.map((d) => d.date.slice(0, 7)), data.today.slice(0, 7)])].sort().reverse()
+  const month = months.includes(kept.month) ? kept.month : months[0]
+  const list = all.filter((d) => d.date.startsWith(month))
+  const now = month === data.today.slice(0, 7)
+  const [y, m] = month.split('-').map(Number)
+  const first = all[0]?.date.startsWith(month) && data.all?.since === all[0].date ? dayAt(all[0].date) : dayAt(month + '-01')
+  const last = now ? dayAt(data.today) : dayAt(month + '-01') + new Date(Date.UTC(y, m, 0)).getUTCDate() - 1
+  const open = Math.max(list.length, last - first + 1)
+  let run = 0, best = 0, was = 0
+  for (const d of list) { run = dayAt(d.date) === was + 1 ? run + 1 : 1; best = Math.max(best, run); was = dayAt(d.date) }
+  const by = new Map()
+  for (const d of list) for (const p of d.projects) { const x = by.get(p.name) || { name: p.name, m: 0, days: 0, work: [] }; x.m += p.minutes; x.days++; by.set(p.name, x) }
+  for (const d of list) for (const w of d.work || []) { const x = by.get(w.project); if (x && !x.work.includes(w.title)) x.work.unshift(w.title) }
+  const subjects = [...by.values()].sort((a, b) => b.m - a.m)
+  const top = list.reduce((a, d) => (d.minutes > (a?.minutes || 0) ? d : a), null)
+  const tested = sum(data.models || [], (x) => x.tested), passed = sum(data.models || [], (x) => x.passed)
+  const rate = now && tested >= 5 ? Math.round((passed / tested) * 100) : null
+  const hour = now ? (data.hours || []).reduce((a, x) => (x.minutes > (a?.minutes || 0) ? x : a), null) : null
+  return { months, month, list, now, open, best, subjects, top, rate, hour, m: sum(list, (d) => d.minutes), fails: sum(list, (d) => d.fails) }
+}
+const prizes = (x) => [
+  x.best >= 3 && [T.p.run, say(T.p.run2, { n: x.best })], x.top && x.top.minutes >= 240 && [T.p.long, say(T.p.long2, { d: shortDate(x.top.date), t: x.top.text })],
+  x.rate >= 80 && [T.p.pass, say(T.p.pass2, { n: x.rate })], x.subjects.length >= 4 && [T.p.many, say(T.p.many2, { n: x.subjects.length })],
+].filter(Boolean)
+const remarks = (x) => {
+  if (!x.list.length) return [T.r.none]
+  const s = x.subjects[0]
+  return [
+    x.hour && T.r[x.hour.hour < 6 ? 'night' : x.hour.hour < 12 ? 'morning' : x.hour.hour < 18 ? 'noon' : 'evening'],
+    s && x.subjects.length > 1 && s.m > x.m * 0.5 ? say(T.r.fav, { s: s.name }) : x.subjects.length > 2 ? say(T.r.wide, { n: x.subjects.length }) : s && say(T.r.only, { s: s.name }),
+    x.fails >= 10 ? say(T.r.fails, { n: num(x.fails) }) : T.r.calm, x.list.length >= x.open * 0.8 ? T.r.steady : x.list.length < x.open * 0.4 ? T.r.rest : null,
+  ].filter(Boolean)
+}
+const grade = (x, p) => { const share = p.m / Math.max(1, x.m); return ko ? (share >= 0.4 ? '수' : share >= 0.2 ? '우' : share >= 0.1 ? '미' : share >= 0.04 ? '양' : '가') : share >= 0.4 ? 'A' : share >= 0.2 ? 'B' : share >= 0.1 ? 'C' : 'D' }
+const title = (x) => dateText(x.month + '-01', { year: 'numeric', month: 'long' })
+start({
+  words: {
+    ko: { name: '생활기록부', at: '바이브 개발 고등학교', who: '이름', whoNone: '김개발', month: '달', go: '출결 상황', open: '수업일수', came: '출석', off: '쉰 날', run: '연속 출석', day: '{n}일', prize: '수상 경력', what: '상 이름', why: '받은 까닭', prizeNone: '아직 받은 상이 없음', sub: '교과 학습 발달', subj: '과목', time: '배운 시간', att: '출석', mark: '평어', did: '세부 활동', subNone: '배운 과목이 없음', say: '담임 의견', stamp: '확인', copy: '담임 의견 복사', copied: '복사했어요', how: '평어는 그달 전체 시간에서 그 과목이 차지한 만큼으로 매겨요.',
+      p: { run: '개근상', run2: '{n}일 연속으로 출석함', long: '집중상', long2: '{d} 하루 {t} 동안 자리를 지킴', pass: '정확상', pass2: '최근 4주 테스트의 {n}%를 통과함', many: '다재다능상', many2: '{n}개 과목을 함께 배움' },
+      r: { none: '아직 등교한 날이 없어 적을 내용이 없음.', night: '모두가 잠든 새벽에 가장 집중함.', morning: '아침 시간에 가장 집중하는 부지런한 학생임.', noon: '한낮에 가장 활발하게 참여함.', evening: '해가 진 뒤에 집중력이 눈에 띄게 높아짐.', fav: '‘{s}’ 과목에 남다른 애정을 보임.', wide: '{n}개 과목을 고루 익히며 관심의 폭이 넓음.', only: '‘{s}’ 과목 하나를 꾸준히 파고듦.', fails: '테스트에 {n}번 실패했으나 물러서지 않고 다시 시도함.', calm: '큰 실수 없이 차분하게 과제를 마침.', steady: '출석이 매우 성실하여 다른 학생의 모범이 됨.', rest: '쉬는 날도 충분히 가지며 자기 속도를 지킴.' } },
+    en: { name: 'Report card', at: 'Vibe High School', who: 'Name', whoNone: 'Alex Coder', month: 'Month', go: 'Attendance', open: 'School days', came: 'Present', off: 'Days off', run: 'In a row', day: '{n}', prize: 'Awards', what: 'Award', why: 'Given for', prizeNone: 'No awards yet', sub: 'Subjects', subj: 'Subject', time: 'Time', att: 'Days', mark: 'Grade', did: 'What was done', subNone: 'No subjects yet', say: 'Teacher’s note', stamp: 'SEEN', copy: 'Copy the note', copied: 'Copied', how: 'A grade is the share of the month’s time that went to the subject.',
+      p: { run: 'Perfect attendance', run2: '{n} days in a row', long: 'Deep focus', long2: '{t} at the desk on {d}', pass: 'Accuracy', pass2: '{n}% of tests passed in the last 4 weeks', many: 'All-rounder', many2: '{n} subjects at once' },
+      r: { none: 'No day at school yet, so there is nothing to write.', night: 'Focuses best long after everyone is asleep.', morning: 'An early riser who focuses best in the morning.', noon: 'Most active in the middle of the day.', evening: 'Focus rises sharply after sunset.', fav: 'Shows a special love for “{s}”.', wide: 'Learns {n} subjects side by side with wide interests.', only: 'Digs steadily into a single subject, “{s}”.', fails: 'Failed {n} tests and went back every time.', calm: 'Finishes the work calmly, without big slips.', steady: 'Attendance is a model for the class.', rest: 'Takes good breaks and keeps a pace of their own.' } },
+  },
+  card() {
+    const x = term()
+    const n = (v) => say(T.day, { n: v })
+    // As many whole sentences as two lines hold.
+    const room = ((innerWidth - 58) / 12) * 1.85
+    const note = remarks(x).reduce((a, r) => (a && wide(a + ' ' + r) > room ? a : a ? a + ' ' + r : r), '')
+    return h('div', { className: 'card' }, h('h1', { className: 'cut' }, T.name), h('table', { className: 'num' }, h('tr', null, [T.month, T.came, T.off, T.run].map((t) => h('th', { className: 'cut' }, t))), h('tr', null, h('td', { className: 'cut' }, dateText(x.month + '-01', { month: ko ? 'long' : 'short' })), h('td', null, n(x.list.length)), h('td', null, n(x.open - x.list.length)), h('td', null, n(x.best)))), h('div', { className: 'note' }, h('div', { className: 'two' }, note)))
+  },
+  full() {
+    const x = term()
+    const n = (v) => say(T.day, { n: num(v) })
+    const small = innerWidth < 600
+    const won = prizes(x)
+    const words = remarks(x).join(' ')
+    return h('div', { className: 'sheet' },
+      h('div', { className: 'tools' }, h('label', null, T.who, field('who', kept.who || '', (v) => { keep({ who: v }, true); const t = document.querySelector('[data-live]'); if (t) t.textContent = v.trim() || T.whoNone }, { placeholder: T.whoNone, maxLength: 24 })), h('label', null, T.month, h('select', { 'data-at': 'month', on: { change: (e) => keep({ month: e.target.value === x.months[0] ? '' : e.target.value }) } }, x.months.map((m) => h('option', { value: m, selected: m === x.month }, dateText(m + '-01', { year: 'numeric', month: 'long' }))))), press('copy', copied ? T.copied : T.copy, () => copy(words))),
+      h('article', { className: 'paper' }, h('h1', null, T.name), h('p', { className: 'sub any' }, `${T.at} · ${title(x)} · `, h('b', { 'data-live': 'who' }, (kept.who || '').trim() || T.whoNone)), h('div', { className: 'stamp', 'aria-hidden': 'true' }, T.stamp),
+        h('h2', null, '1. ' + T.go), h('table', { className: 'num' }, h('tr', null, [T.open, T.came, T.off, T.run].map((t) => h('th', null, t))), h('tr', null, [x.open, x.list.length, x.open - x.list.length, x.best].map((v) => h('td', null, n(v))))),
+        h('h2', null, '2. ' + T.prize), h('table', null, h('tr', null, h('th', { style: 'width:32%' }, T.what), h('th', null, T.why)), won.length ? won.map((p) => h('tr', null, h('td', null, p[0]), h('td', { className: 'l' }, p[1]))) : h('tr', null, h('td', { colSpan: 2 }, T.prizeNone))),
+        h('h2', null, '3. ' + T.sub), h('table', { className: 'num' }, h('tr', null, h('th', null, T.subj), h('th', null, T.time), !small && h('th', null, T.att), h('th', null, T.mark), !small && h('th', { style: 'width:44%' }, T.did)), x.subjects.length ? x.subjects.slice(0, 20).map((p) => h('tr', null, h('td', { className: 'l any' }, p.name), h('td', null, hours(p.m)), !small && h('td', null, n(p.days)), h('td', null, h('b', null, grade(x, p))), !small && h('td', { className: 'l' }, h('span', { className: 'two' }, p.work.slice(0, 3).join(', ') || '–')))) : h('tr', null, h('td', { colSpan: small ? 3 : 5 }, T.subNone))), h('p', { style: 'font-size:12.5px;color:#4a5a40;margin-top:6px' }, T.how),
+        h('h2', null, '4. ' + T.say), h('p', { className: 'say any' }, words)))
+  },
+})
+})()
+</script>
+</body>
+</html>

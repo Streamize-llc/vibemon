@@ -1,0 +1,202 @@
+{
+  "source": "claude",
+  "version": "2.1.351",
+  "fixture": "invented",
+  "scenarios": [
+    {
+      "name": "start and return",
+      "phase": "idle",
+      "events": [
+        {
+          "hook_event_name": "SessionStart"
+        },
+        {
+          "hook_event_name": "UserPromptSubmit"
+        },
+        {
+          "hook_event_name": "Stop"
+        }
+      ]
+    },
+    {
+      "name": "no message contents",
+      "phase": "working",
+      "events": [
+        {
+          "hook_event_name": "UserPromptSubmit"
+        }
+      ]
+    },
+    {
+      "name": "missing completion",
+      "phase": "unknown",
+      "events": [
+        {
+          "hook_event_name": "UserPromptSubmit"
+        },
+        {
+          "hook_event_name": "PermissionRequest"
+        }
+      ],
+      "elapsed": 901000
+    },
+    {
+      "name": "session ends",
+      "phase": "ended",
+      "events": [
+        {
+          "hook_event_name": "SessionStart"
+        },
+        {
+          "hook_event_name": "SessionEnd"
+        }
+      ]
+    },
+    {
+      "name": "interrupted",
+      "phase": "stopped",
+      "events": [
+        {
+          "hook_event_name": "UserPromptSubmit"
+        },
+        {
+          "hook_event_name": "Interrupt"
+        }
+      ]
+    },
+    {
+      "name": "permission required",
+      "phase": "review",
+      "events": [
+        {
+          "hook_event_name": "UserPromptSubmit"
+        },
+        {
+          "hook_event_name": "PermissionRequest",
+          "tool_name": "Bash",
+          "tool_input": {
+            "command": "echo synthetic-argument"
+          }
+        }
+      ]
+    },
+    {
+      "name": "reported error",
+      "phase": "failed",
+      "events": [
+        {
+          "hook_event_name": "UserPromptSubmit"
+        },
+        {
+          "hook_event_name": "PostToolUse",
+          "tool_response": {
+            "exit_code": 49
+          }
+        }
+      ]
+    },
+    {
+      "name": "resumed",
+      "phase": "working",
+      "events": [
+        {
+          "hook_event_name": "UserPromptSubmit"
+        },
+        {
+          "hook_event_name": "Stop"
+        },
+        {
+          "hook_event_name": "SessionStart"
+        },
+        {
+          "hook_event_name": "UserPromptSubmit"
+        }
+      ]
+    },
+    {
+      "name": "compact and continue",
+      "phase": "working",
+      "events": [
+        {
+          "hook_event_name": "UserPromptSubmit"
+        },
+        {
+          "hook_event_name": "PreCompact"
+        },
+        {
+          "hook_event_name": "PostCompact"
+        }
+      ]
+    },
+    {
+      "name": "child ends",
+      "phase": "working",
+      "events": [
+        {
+          "hook_event_name": "UserPromptSubmit"
+        },
+        {
+          "hook_event_name": "SubagentStop"
+        }
+      ]
+    },
+    {
+      "name": "API error",
+      "phase": "failed",
+      "events": [
+        {
+          "hook_event_name": "UserPromptSubmit"
+        },
+        {
+          "hook_event_name": "StopFailure"
+        }
+      ]
+    },
+    {
+      "name": "delayed notice",
+      "phase": "idle",
+      "events": [
+        {
+          "hook_event_name": "UserPromptSubmit"
+        },
+        {
+          "hook_event_name": "PermissionRequest"
+        },
+        {
+          "hook_event_name": "Stop"
+        },
+        {
+          "hook_event_name": "Notification",
+          "notification_type": "permission_prompt"
+        }
+      ]
+    },
+    {
+      "name": "tool denied",
+      "phase": "failed",
+      "events": [
+        {
+          "hook_event_name": "UserPromptSubmit"
+        },
+        {
+          "hook_event_name": "PermissionDenied",
+          "tool_name": "Bash",
+          "tool_use_id": "fictional",
+          "reason": "synthetic-reason"
+        }
+      ]
+    },
+    {
+      "name": "tool fails",
+      "phase": "failed",
+      "events": [
+        {
+          "hook_event_name": "UserPromptSubmit"
+        },
+        {
+          "hook_event_name": "PostToolUseFailure"
+        }
+      ]
+    }
+  ]
+}

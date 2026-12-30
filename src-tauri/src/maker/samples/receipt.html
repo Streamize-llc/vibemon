@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Work receipt</title>
+<style>
+/*PAGE_CSS*/
+body{background:#ff9b6a;color:#2b1a10}
+.slip{background:#fffdf7;filter:drop-shadow(5px 7px 0 #d9713c)}
+.card .slip{position:absolute;left:50%;top:15px;width:min(272px,calc(100% - 44px));height:230px;transform:translateX(-50%) rotate(-3deg);padding:12px 16px}
+.card h1{font-size:16px;text-align:center;letter-spacing:.06em;line-height:1.3}
+.card .when{text-align:center;font-size:12px;border-bottom:2px dashed #2b1a10;padding-bottom:6px;margin-bottom:6px}
+.line{display:flex;gap:10px;justify-content:space-between}
+.line>span:last-child,.line>b:last-child{white-space:nowrap}
+.card .line{line-height:21px}
+.card .sum{border-top:2px dashed #2b1a10;margin-top:5px;padding-top:4px;font-size:16px;font-weight:720}
+.shop{display:grid;grid-template-columns:minmax(0,1fr) 300px;min-height:100vh}
+.table{padding:40px 24px 60px;display:grid;justify-items:center;align-content:start}
+.table .slip{width:min(430px,100%);padding:34px 32px 30px;position:relative;margin-bottom:22px}
+.table .slip:after{content:"";position:absolute;left:0;right:0;bottom:-13px;height:14px;background:linear-gradient(135deg,#fffdf7 50%,#0000 50%) 0 0/16px 14px repeat-x,linear-gradient(225deg,#fffdf7 50%,#0000 50%) 0 0/16px 14px repeat-x}
+.table h1{text-align:center;font-size:27px;letter-spacing:.05em;line-height:1.25;overflow-wrap:anywhere}
+.table .when{text-align:center;font-size:13px;margin:4px 0 14px}
+.table .cutline{border-top:2px dashed #2b1a10;margin:12px 0}
+.table .item{padding:7px 0}
+.table .item b{overflow-wrap:anywhere;font-weight:600}
+.table small{display:block;font-size:12.5px;color:#6b5140;overflow-wrap:anywhere}
+.table .total{font-size:26px;font-weight:760;letter-spacing:-.04em}
+.table .bars{height:52px;width:100%;margin-top:18px}
+.table .thanks{text-align:center;font-size:13px;margin-top:10px}
+aside{background:#fffdf7;padding:34px 26px;display:flex;flex-direction:column;gap:18px}
+aside input{background:#fbeadd}
+.pick{display:flex;gap:6px}.pick button{flex:1;background:#fbeadd;font-weight:560}.pick button[aria-pressed=true]{background:#2b1a10;color:#fffdf7}
+.move{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;align-items:center;text-align:center}
+.move button{background:#fbeadd;padding:0;min-height:44px}
+aside .key{background:#2b1a10;color:#fffdf7;min-height:48px;font-size:15px}
+@media (max-width:859px){.shop{grid-template-columns:minmax(0,1fr)}.table{padding:24px 18px 34px}.table .slip{padding:26px 20px 24px}aside{padding:24px 18px 36px}}
+</style>
+</head>
+<body>
+<main id="app"></main>
+<script>
+(() => {
+/*PAGE_JS*/
+let at = ''
+const bill = (week) => {
+  const list = daysOf(data.pastDays)
+  if (week) {
+    const part = list.filter((d) => gap(d.date) < 7)
+    const by = new Map()
+    for (const d of part) for (const p of d.projects) by.set(p.name, (by.get(p.name) || 0) + p.minutes)
+    return { items: [...by].sort((a, b) => b[1] - a[1]).map(([name, m]) => ({ name, m })), m: sum(part, (d) => d.minutes), fails: sum(part, (d) => d.fails), sessions: sum(part, (d) => d.sessions), from: dateAt(dayAt(data.today) - 6), date: data.today, again: (data.repeats || []).slice(0, 5), rows: data.sessions || [] }
+  }
+  const worked = list.filter((d) => d.work?.length)
+  const i = at ? worked.findIndex((d) => d.date === at) : worked.length - 1
+  const d = worked[i]
+  if (!d) return null
+  return { items: d.work.map((w) => ({ name: w.title, sub: w.project, m: w.minutes })), more: Math.max(0, d.sessions - d.work.length), m: d.minutes, fails: d.fails, sessions: d.sessions, date: d.date, before: worked[i - 1]?.date, after: worked[i + 1]?.date, again: [], rows: (data.sessions || []).filter((s) => s.date === d.date) }
+}
+/** A barcode drawn from the date, so two days never look alike. */
+const bars = (date) => {
+  let s = dayAt(date) * 7919, x = 0, d = ''
+  while (x < 200) { s = (s * 16807) % 2147483647; const w = 1 + (s % 4); d += r(x, 0, w, 40); x += w + 1 + ((s >> 4) % 3) }
+  return pic('0 0 204 40', [[d, '#2b1a10']], { class: 'bars dots', preserveAspectRatio: 'none' })
+}
+start({
+  words: {
+    ko: { name: 'VIBE MART', none: '아직 산 것이 없어요', none2: '작업을 하나 마치면 영수증이 나와요.', total: '합계', item: '작업', time: '시간', more: '그 밖의 세션 {n}개', again: '다시 고침', gift: '사은품', passed: '통과한 테스트', commit: '커밋', live: '배포', fail: '실패한 테스트', n: '{n}번', no: '거래 번호', thanks: '환불은 안 돼요. 다 내 실력이 됐거든요.', day: '하루', week: '최근 7일', span: '기간', shop: '가게 이름', copy: '영수증 글 복사', copied: '복사했어요', prev: '지난 날', next: '다음 날' },
+    en: { name: 'VIBE MART', none: 'Nothing bought yet', none2: 'Finish one piece of work and a receipt comes out.', total: 'TOTAL', item: 'Item', time: 'Time', more: '{n} more sessions', again: 'Fixed again', gift: 'Free gifts', passed: 'Tests passed', commit: 'Commits', live: 'Deploys', fail: 'Failed tests', n: '{n}', no: 'Receipt no.', thanks: 'No refunds. It all turned into skill.', day: 'One day', week: 'Last 7 days', span: 'Period', shop: 'Shop name', copy: 'Copy the receipt', copied: 'Copied', prev: 'Day before', next: 'Next day' },
+  },
+  card() {
+    const x = bill(kept.span === 'week')
+    const name = (kept.name || '').trim() || T.name
+    if (!x || !x.m) return h('div', { className: 'card' }, h('div', { className: 'slip' }, h('h1', { className: 'cut' }, name), h('div', { className: 'when num' }, shortDate(data.today)), h('p', null, T.none), h('p', { style: 'margin-top:4px' }, T.none2)))
+    // The slip is tilted, so a long line has to end before its edge does.
+    const room = (Math.min(272, innerWidth - 44) - 90) / 12.6
+    return h('div', { className: 'card' }, h('div', { className: 'slip' }, h('h1', { className: 'cut' }, brief(name, 13)), h('div', { className: 'when num' }, x.from ? `${shortDate(x.from)} – ${shortDate(x.date)}` : dateText(x.date)), x.items.slice(0, 2).map((i) => h('div', { className: 'line' }, h('span', { className: 'cut' }, brief(i.name, room)), h('span', { className: 'num' }, clock(i.m)))), h('div', { className: 'line sum' }, h('span', null, T.total), h('span', { className: 'num' }, clock(x.m)))), innerWidth > 500 && pic('0 0 23 20', bug('#a93a1e', 1), { class: 'dots', style: 'position:absolute;left:44px;bottom:16px;width:92px' }))
+  },
+  full() {
+    const week = kept.span === 'week'
+    const x = bill(week)
+    const name = (kept.name || '').trim() || T.name
+    const move = (d) => ((at = d), draw())
+    const n = (v) => say(T.n, { n: num(v) })
+    const gifts = !x ? [] : [[T.passed, x.rows.filter((s) => s.tests === 'passed').length], [T.commit, x.rows.filter((s) => s.committed).length], [T.live, x.rows.filter((s) => s.deployed).length]].filter((g) => g[1])
+    const text = () => [name, x.from ? `${shortDate(x.from)} – ${shortDate(x.date)}` : dateText(x.date), '--------------------', ...x.items.map((i) => `${i.name}  ${clock(i.m)}`), ...x.again.map((a) => `${T.again} ${a.file.split('/').pop()} x${a.times}`), '--------------------', `${T.total}  ${clock(x.m)}`, ...gifts.map((g) => `${g[0]} ${n(g[1])}`)].join('\n')
+    return h('div', { className: 'shop' },
+      h('div', { className: 'table' }, h('article', { className: 'slip' }, h('h1', null, name),
+        !x || !x.m ? [h('div', { className: 'when num' }, dateText(data.today)), h('div', { className: 'cutline' }), h('p', null, T.none), h('p', null, T.none2)] : [
+          h('div', { className: 'when num' }, x.from ? `${shortDate(x.from)} – ${shortDate(x.date)}` : dateText(x.date, { year: 'numeric', month: 'long', day: 'numeric', weekday: 'long' })),
+          h('div', { className: 'cutline' }), h('div', { className: 'line', style: 'font-size:13px' }, h('span', null, T.item), h('span', null, T.time)),
+          x.items.slice(0, 40).map((i) => h('div', { className: 'line item' }, h('b', null, i.name, i.sub && h('small', { style: 'font-weight:440' }, i.sub)), h('span', { className: 'num' }, clock(i.m)))), x.more > 0 && h('p', { style: 'font-size:13px;color:#6b5140' }, say(T.more, { n: x.more })),
+          x.again.length > 0 && [h('div', { className: 'cutline' }), x.again.map((a) => h('div', { className: 'line item' }, h('b', null, `${T.again} x${a.times}`, h('small', { style: 'font-weight:440' }, a.file.split('/').pop())), h('span', null, a.project.length > 18 ? '' : a.project)))],
+          h('div', { className: 'cutline' }), h('div', { className: 'line total' }, h('span', null, T.total), h('span', { className: 'num' }, clock(x.m))),
+          x.fails > 0 && h('div', { className: 'line' }, h('span', null, T.fail), h('span', { className: 'num' }, n(x.fails))), gifts.length > 0 && [h('div', { className: 'cutline' }), h('b', null, T.gift), gifts.map((g) => h('div', { className: 'line' }, h('span', null, g[0]), h('span', { className: 'num' }, n(g[1]))))],
+          bars(x.date), h('div', { className: 'when num', style: 'margin:6px 0 0' }, `${T.no} ${x.date.replaceAll('-', '')}${String(x.sessions).padStart(3, '0')}`), h('p', { className: 'thanks' }, T.thanks)])),
+      h('aside', null, pick('span', T.span, [['day', T.day], ['week', T.week]], week ? 'week' : 'day', (k) => keep({ span: k })), !week && x && h('div', { className: 'move' }, press('prev', '‹', () => move(x.before), { disabled: !x.before, 'aria-label': T.prev }), h('b', { className: 'num' }, shortDate(x.date)), press('next', '›', () => move(x.after), { disabled: !x.after, 'aria-label': T.next })), h('label', null, T.shop, field('name', kept.name || '', (v) => { keep({ name: v }, true); const t = document.querySelector('.slip h1'); if (t) t.textContent = v.trim() || T.name }, { placeholder: T.name, maxLength: 24 })), press('copy', copied ? T.copied : T.copy, () => copy(text()), { className: 'key', disabled: !x || !x.m })))
+  },
+})
+})()
+</script>
+</body>
+</html>

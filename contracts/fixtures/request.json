@@ -1,0 +1,15 @@
+{
+  "op": "publish",
+  "approval": {
+    "requestId": "403a5202f6035d5af61f5987be14fafb4d7e1b59ad17605c9d0af77771f08287",
+    "channel": "threads",
+    "connectionId": "b2926a0afb6201ff4bbf57432423fe6c7a9db22ce637cce5f1a8ee7d47aa76bd",
+    "connectionVersion": 4,
+    "draftId": "303b0e6e6793ed8b37ec9f61647cd711e72fe7b4aeee9b05ff6684bf48b3706a",
+    "draftVersion": 2,
+    "body": "I tested local search. 18 passed, 0 failed.",
+    "contentHash": "aa1396be1b3f323edf6103392206bad1011d57067e909b7722e11378c7b77485",
+    "attachment": null
+  },
+  "image": null
+}

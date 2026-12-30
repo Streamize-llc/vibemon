@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Did the AI get worse?</title>
+<style>
+/*PAGE_CSS*/
+body{background:#1f2638;color:#eef1fb}
+.card{padding:14px 20px}
+.card h1{font-size:18px;letter-spacing:-.04em;line-height:1.35}
+.card p{color:#bcc6e0;font-size:12.5px}
+.plot{position:relative}
+.card .plot{position:absolute;left:20px;right:20px;top:70px;height:64px}
+.plot svg{position:absolute;inset:0;width:100%;height:100%}
+.plot b{position:absolute;transform:translate(-50%,-50%);width:9px;height:9px;background:var(--c,#ff8b6b);border-radius:50%}
+.plot b.no{background:#4b5675;width:7px;height:7px}
+.plot span{background:#1f2638;padding:0 4px;line-height:1.1;position:absolute;transform:translate(-50%,-26px);font-weight:640;font-size:12.5px;white-space:nowrap}
+.names{display:flex;justify-content:space-between;font-size:12px;color:#bcc6e0}
+.card .names{position:absolute;left:20px;right:20px;bottom:10px}
+.wrap{max-width:1060px;margin:0 auto;padding:44px 40px 60px}
+.wrap h1{font-size:44px;letter-spacing:-.06em;line-height:1.15;font-weight:770}
+.wrap .lead{font-size:16px;color:#c9d1e8;margin-top:10px;max-width:38em}
+.wrap .main{height:260px;margin:64px 44px 0}
+.wrap .main b{width:15px;height:15px}.wrap .main span{font-size:22px;letter-spacing:-.04em;transform:translate(-50%,-44px)}
+.wrap .names{font-size:13.5px;margin:18px 0 0}
+.wrap .names li{width:88px;text-align:center}
+.names small{display:block;font-size:12px}
+.models{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:14px;margin-top:44px}
+.models li{background:#29324a;padding:18px 20px 16px}
+.models h2{font-size:15px;letter-spacing:-.02em}
+.models small{color:#bcc6e0;font-size:12.5px}
+.models .plot{height:66px;margin:36px 22px 14px}
+.models .plot span{background:#29324a}
+.models .plot b{width:9px;height:9px}
+.how{margin-top:34px;border-top:1px solid #45506e;padding-top:18px;color:#c9d1e8;max-width:46em}
+.pick{display:flex;gap:6px;margin-top:22px;flex-wrap:wrap}.pick button{background:#343f5c;color:#eef1fb;font-weight:560}.pick button[aria-pressed=true]{background:#ff8b6b;color:#26120b}
+@media (max-width:859px){.wrap{padding:26px 18px 40px}.wrap h1{font-size:31px}.wrap .main{height:170px;margin:52px 30px 0}.wrap .names li{width:62px}.models{margin-top:32px}}
+</style>
+</head>
+<body>
+<main id="app"></main>
+<script>
+(() => {
+/*PAGE_JS*/
+/** Passed out of tested, for the four weeks, oldest first. Fewer than three
+ * tested say nothing. */
+const weeks = (rows) => [3, 2, 1, 0].map((w) => { const m = rows.filter((x) => x.weeksAgo === w); const n = sum(m, (x) => x.tested), ok = sum(m, (x) => x.passed); return { n, ok, v: n >= 3 ? Math.round((ok / n) * 100) : null } })
+/** This week against the three before it. Ten points is where chance ends for
+ * the few sessions one person has. */
+const verdict = (w) => {
+  const n = sum(w.slice(0, 3), (x) => x.n), ok = sum(w.slice(0, 3), (x) => x.ok)
+  if (w[3].n < 5 || n < 5) return { id: 'early' }
+  const [now, was] = [Math.round((w[3].ok / w[3].n) * 100), Math.round((ok / n) * 100)]
+  return { id: now <= was - 10 ? 'worse' : now >= was + 10 ? 'better' : 'same', now, was }
+}
+const plot = (w, cl, labels) => {
+  const at = (i) => (i / 3) * 100, y = (v) => 100 - v
+  const dots = w.map((x, i) => [i, x.v]).filter((p) => p[1] != null)
+  const s = pic('0 0 100 100', [], { preserveAspectRatio: 'none' })
+  const line = (d, color, width, dash) => { const p = document.createElementNS('http://www.w3.org/2000/svg', 'path'); for (const [k, v] of Object.entries({ d, fill: 'none', stroke: color, 'stroke-width': width, 'stroke-dasharray': dash, 'vector-effect': 'non-scaling-stroke' })) if (v) p.setAttribute(k, v); s.append(p) }
+  line('M0 100H100', '#45506e', 1)
+  line('M0 0H100', '#45506e', 1, '3 4')
+  if (dots.length > 1) line('M' + dots.map(([i, v]) => `${at(i)} ${y(v)}`).join('L'), '#ff8b6b', 3)
+  return h('div', { className: 'plot ' + cl }, s, w.map((x, i) => [h('b', { className: x.v == null ? 'no' : '', style: `left:${at(i)}%;top:${x.v == null ? 100 : y(x.v)}%` }), labels && x.v != null && h('span', { className: 'num', style: `left:${at(i)}%;top:${y(x.v)}%` }, x.v + '%')]))
+}
+start({
+  words: {
+    ko: { worse: '이번 주에 더 자주 틀렸어요', better: '이번 주에 더 잘 맞혔어요', same: '둔해지지 않았어요', early: '아직 몰라요', why: '통과율 {a}%, 그 전 3주는 {b}%', whyEarly: '테스트를 돌린 세션이 더 필요해요', lead: '고친 뒤 테스트를 통과한 비율이 {a}%예요. 그 전 3주는 {b}%였어요.', leadSame: '이 정도 차이는 우연히도 생겨요.', leadWorse: '어려운 일을 맡겼어도 떨어질 수 있으니, 모델별 줄도 같이 보세요.', leadBetter: '느낌이 아니라 실제로 통과한 테스트로 센 값이에요.', leadEarly: '이번 주와 그 전 3주에 테스트를 돌린 세션이 다섯 개씩은 있어야 견줄 수 있어요. 지금은 이번 주에 {n}개예요.', w: ['3주 전', '2주 전', '지난주', '이번 주'], of: '{n}개 중 {ok}개', none: '적음', models: '모델', tool: '도구', all: '모두', how: '파일을 고친 세션 가운데 테스트를 돌린 것만 셌어요. 한 주에 세 개보다 적으면 점을 찍지 않아요. AI 회사가 발표한 성능이 아니라, 내 일에서 나온 결과예요.' },
+    en: { worse: 'It failed more this week', better: 'It did better this week', same: 'No, it did not get worse', early: 'Too early to tell', why: '{a}% passed, {b}% the 3 weeks before', whyEarly: 'It needs more sessions with tests', lead: '{a}% of tested sessions ended with a pass. It was {b}% the 3 weeks before.', leadSame: 'A gap this small also comes by chance.', leadWorse: 'Harder work can pull it down too, so look at each model below.', leadBetter: 'Counted from tests that really passed, not from a feeling.', leadEarly: 'It takes five tested sessions this week and five in the 3 weeks before to compare. This week has {n}.', w: ['3 weeks ago', '2 weeks ago', 'Last week', 'This week'], of: '{ok} of {n}', none: 'few', models: 'Model', tool: 'Tool', all: 'All', how: 'Only sessions that changed files and ran tests count. A week with fewer than three gets no dot. These are results from your own work, not a benchmark by the company behind the AI.' },
+  },
+  card() {
+    const w = weeks(data.models || [])
+    const v = verdict(w)
+    return h('div', { className: 'card' }, h('h1', { className: 'cut' }, T[v.id]), h('p', { className: 'cut num' }, v.id === 'early' ? T.whyEarly : say(T.why, { a: v.now, b: v.was })), plot(w, '', false), h('ul', { className: 'names' }, T.w.map((t) => h('li', null, t))))
+  },
+  full() {
+    const tools = [...new Set((data.models || []).map((m) => m.tool))]
+    const tool = tools.includes(kept.tool) ? kept.tool : ''
+    const rows = (data.models || []).filter((m) => !tool || m.tool === tool)
+    const w = weeks(rows)
+    const v = verdict(w)
+    const models = [...new Set(rows.map((m) => m.model))].map((m) => ({ m, tool: rows.find((x) => x.model === m).tool, w: weeks(rows.filter((x) => x.model === m)) })).sort((a, b) => sum(b.w, (x) => x.n) - sum(a.w, (x) => x.n)).slice(0, 12)
+    return h('div', { className: 'wrap' }, h('h1', null, T[v.id]), h('p', { className: 'lead' }, v.id === 'early' ? say(T.leadEarly, { n: w[3].n }) : `${say(T.lead, { a: v.now, b: v.was })} ${v.id === 'same' ? T.leadSame : v.id === 'worse' ? T.leadWorse : T.leadBetter}`),
+      tools.length > 1 && pick('tool', T.tool, [['', T.all], ...tools.map((t) => [t, t])], tool, (k) => keep({ tool: k })),
+      plot(w, 'main', true), h('ul', { className: 'names num' }, T.w.map((t, i) => h('li', null, t, h('small', null, w[i].n ? say(T.of, w[i]) : T.none)))),
+      models.length > 0 && h('ul', { className: 'models' }, models.map((x) => h('li', null, h('h2', { className: 'any' }, x.m), h('small', null, `${x.tool} · ${say(T.of, { n: sum(x.w, (y) => y.n), ok: sum(x.w, (y) => y.ok) })}`), plot(x.w, '', true)))),
+      h('p', { className: 'how' }, T.how))
+  },
+})
+})()
+</script>
+</body>
+</html>

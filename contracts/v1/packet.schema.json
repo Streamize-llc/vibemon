@@ -1,0 +1,150 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "VibeMon v1 packet",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "epoch": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "signal": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "project": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "source": {
+          "type": "string",
+          "enum": [
+            "codex",
+            "claude"
+          ]
+        },
+        "session": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "turn": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "request": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "start",
+            "prompt",
+            "activity",
+            "permission",
+            "notice",
+            "granted",
+            "resolved",
+            "denied",
+            "toolOk",
+            "toolFailed",
+            "usage",
+            "stop",
+            "failed",
+            "interrupted",
+            "end",
+            "compacted",
+            "childEnd",
+            "imported"
+          ]
+        },
+        "at": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        },
+        "usage": {
+          "anyOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "basis": {
+                  "type": "string",
+                  "enum": [
+                    "request",
+                    "cumulative",
+                    "otel"
+                  ]
+                },
+                "measurement": {
+                  "type": "string",
+                  "pattern": "^[0-9a-f]{64}$"
+                },
+                "input": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 1000000000000
+                },
+                "output": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 1000000000000
+                },
+                "cache": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 1000000000000
+                },
+                "retry": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "basis",
+                "measurement",
+                "input",
+                "output",
+                "cache",
+                "retry"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "correlation": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        }
+      },
+      "required": [
+        "id",
+        "project",
+        "source",
+        "session",
+        "turn",
+        "request",
+        "kind",
+        "at",
+        "usage"
+      ]
+    }
+  },
+  "required": [
+    "epoch",
+    "signal"
+  ]
+}

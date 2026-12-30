@@ -1,0 +1,7 @@
+{
+  "source": "Streamize-llc/vibemon-desktop",
+  "releases": "Streamize-llc/vibemon-desktop-releases",
+  "channel": "stable",
+  "keep": 3,
+  "rollout": 10
+}

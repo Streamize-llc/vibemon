@@ -1,0 +1,55 @@
+[package]
+name = "vibemon-desktop"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[dependencies]
+regex.workspace = true
+buddy.workspace = true
+crew-core.workspace = true
+crew-providers.workspace = true
+crew-platform.workspace = true
+crew-storage.workspace = true
+jiff = {workspace = true,features= ["tz-system", "tzdb-bundle-platform", "tzdb-zoneinfo"] }
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+hex.workspace = true
+uuid.workspace = true
+tokio.workspace = true
+base64.workspace = true
+url.workspace = true
+zeroize.workspace = true
+reqwest.workspace = true
+# Only the event/envelope format. The WebView cannot connect to the network.
+sentry-types = "=0.49.6"
+crash-handler = "=0.8.1"
+tauri = {version = "=2.12.7", features = ["tray-icon", "image-png", "macos-private-api"] }
+tauri-plugin-global-shortcut = "2"
+tauri-plugin-notification = "2"
+tauri-plugin-autostart = "2"
+tauri-plugin-single-instance = "2"
+tauri-plugin-updater = "2"
+semver = "1"
+open = "5"
+rfd = "0.17"
+png = "0.18"
+[build-dependencies]
+sha2.workspace = true
+hex.workspace = true
+tauri-build = { version = "2", features = [] }
+
+[dev-dependencies]
+tauri = {version = "=2.12.7",features= ["test"] }
+crew-storage = {workspace = true,features= ["test-vault"] }
+tempfile.workspace = true
+[target.'cfg(target_os = "macos")'.dependencies]
+block2 = "=0.6.2"
+objc2 = "=0.6.5"
+objc2-foundation = {version = "=0.3.2",default-features = false,features= ["NSString", "NSBundle", "NSURL", "NSGeometry", "NSLocale", "NSUserDefaults", "NSDictionary", "NSArray", "NSNotification", "NSOperation", "block2"] }
+objc2-app-kit = {version = "=0.3.2",default-features = false,features= ["NSAccessibility", "NSAccessibilityProtocols", "NSButton", "NSCell", "NSControl", "NSImage", "NSStatusBarButton", "NSStatusItem", "NSResponder", "NSView", "NSWindow", "NSWorkspace", "objc2-core-foundation"] }
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features = ["Win32_Globalization"] }

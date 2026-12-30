@@ -1,0 +1,120 @@
+.butterHost .btn.appleLogin {
+  background: #171614;
+  color: #fff;
+  border: 1px solid #171614;
+}
+.butterHost .btn.appleLogin:hover {
+  background: #302e29;
+  color: #fff;
+}
+.butterHost .appleMark {
+  width: 19px;
+  height: 21px;
+  fill: currentColor;
+}
+.numberBox {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 100%;
+}
+.numberMark {
+  display: grid;
+  place-items: center;
+  width: 60px;
+  height: 60px;
+  border-radius: 17px;
+  background: #12110e;
+  color: #fff;
+  margin-bottom: 22px;
+}
+.butterHost .numberMark .appleMark {
+  width: 27px;
+  height: 30px;
+}
+.butterHost .numberBox h1 {
+  font-size: 28px;
+  line-height: 1.36;
+  letter-spacing: -0.045em;
+  font-weight: 745;
+  text-wrap: balance;
+}
+.butterHost .numberBox p {
+  font-size: 16px;
+  line-height: 1.5;
+  margin-top: 8px;
+  text-wrap: balance;
+}
+.numberBox .digits {
+  display: flex;
+  gap: 8px;
+  margin-top: 30px;
+}
+.numberBox .digits b {
+  display: grid;
+  place-items: center;
+  width: 50px;
+  height: 66px;
+  border-radius: 15px;
+  background: #f2ebdb;
+  color: #1f1a15;
+  font-size: 34px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.numberBox .digits i {
+  width: 12px;
+}
+.numberTime {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin-top: 20px;
+  color: var(--sub);
+  font-size: 15px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+.butterHost .numberTime .ic {
+  width: 17px;
+  height: 17px;
+}
+.butterHost .numberBox .btn.plain {
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+  color: var(--sub);
+}
+.butterHost .numberBox .btn.plain:hover {
+  color: inherit;
+}
+@container device (height < 640px) {
+  .numberMark {
+    width: 46px;
+    height: 46px;
+    border-radius: 14px;
+    margin-bottom: 12px;
+  }
+  .butterHost .numberMark .appleMark {
+    width: 21px;
+    height: 23px;
+  }
+  .butterHost .numberBox h1 {
+    font-size: 24px;
+  }
+  .numberBox .digits {
+    margin-top: 18px;
+  }
+  .numberBox .digits b {
+    height: 56px;
+    font-size: 29px;
+  }
+  .numberTime {
+    margin-top: 12px;
+  }
+}
+@container device (height < 510px) {
+  .numberMark {
+    display: none;
+  }
+}

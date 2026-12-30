@@ -1,0 +1,21 @@
+<!doctype html><html><head><meta charset="utf-8"></head><body>
+<div class="say" id="s"></div><div class="steps" id="b"></div><div id="m"></div>
+<script>
+addEventListener("message", (e) => {
+  const d = e.data ?? {}
+  if (d.type === "vibemon:view") document.documentElement.classList.toggle("full", d.full)
+  if (d.type !== "vibemon:data") return
+  const p = d.payload
+  s.textContent = p.totalMinutes ? `You built for ${p.totalText} this week` : "Nothing was built this week"
+  const most = Math.max(1, ...p.days.map((x) => x.minutes))
+  b.replaceChildren(...p.days.map((x) => {
+    const i = document.createElement("i")
+    i.style.height = Math.max(4, (x.minutes / most) * 100) + "%"
+    if (x.minutes === most) i.className = "on"
+    return i
+  }))
+  m.textContent = document.documentElement.classList.contains("full") ? p.projects.map((x) => x.name).join(", ") : ""
+  parent.postMessage({ type: "tile:loaded" }, "*")
+})
+parent.postMessage({ type: "tile:ready" }, "*")
+</script></body></html>

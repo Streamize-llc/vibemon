@@ -1,0 +1,265 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{--s1:#17163a;--s2:#211f4e;--s3:#2e2a66;--s4:#43367c;--town:#1c1a42;--lit:#8a7a3c;--brick:#5b5596;--walk:#565284;--on:#fff6dc;background:var(--s1);color:#211e19;font:13px/1.45 Pretendard,-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Segoe UI","Malgun Gothic",sans-serif;letter-spacing:-.02em;word-break:keep-all;overflow:hidden}
+body.day{--s1:#a9d8f7;--s2:#bfe3fa;--s3:#d5eefc;--s4:#e9f7fd;--town:#9fc3dc;--lit:#d9eefb;--brick:#c96f4c;--walk:#c9c2d6;--on:#17163a}
+.full body{height:auto;min-height:100%;overflow:visible;font-size:14px;line-height:1.5}
+button,input{font:inherit;letter-spacing:inherit;color:inherit}
+button{cursor:pointer;border:0}
+:focus-visible{outline:3px solid #ff7a3d;outline-offset:2px}
+h1,h2,p{margin:0}
+svg{display:block;shape-rendering:crispEdges}
+.cut{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.px{clip-path:polygon(0 4px,4px 4px,4px 0,calc(100% - 4px) 0,calc(100% - 4px) 4px,100% 4px,100% calc(100% - 4px),calc(100% - 4px) calc(100% - 4px),calc(100% - 4px) 100%,4px 100%,4px calc(100% - 4px),0 calc(100% - 4px))}
+.sky{position:absolute;inset:0;overflow:hidden;background:linear-gradient(var(--s1) 0 34%,var(--s2) 34% 58%,var(--s3) 58% 78%,var(--s4) 78%)}
+.sky svg{position:absolute;left:0;bottom:0;width:100%;height:100%}
+.card{position:relative;height:100vh;min-height:168px;overflow:hidden}
+.card .say{position:absolute;left:16px;top:14px;right:178px;color:var(--on)}
+.card.bare .say{right:16px}
+.card .say b{display:block;font-size:19px;line-height:1.3;font-weight:700;letter-spacing:-.04em}
+.card .say span{display:block;font-size:12.5px;margin-top:3px}
+.card .mini{position:absolute;right:16px;bottom:0;width:150px}
+.scene{position:relative;min-height:100vh;overflow:hidden}
+.stage{position:relative;display:grid;grid-template-columns:minmax(0,1fr) 316px;gap:24px;max-width:1160px;margin:0 auto;padding:26px 24px 84px}
+.stage h1{font-size:15px;font-weight:680;color:var(--on);margin-bottom:58px}
+.house{position:relative;min-width:0}
+.roof{position:relative;height:0}
+.roof svg{position:absolute;bottom:0}
+.shell{border:8px solid var(--brick);border-top:14px solid #2a2752;background:#2a2752}
+.floor{position:relative;height:132px;border-bottom:8px solid #2a2752;overflow:hidden}
+.floor:last-child{border-bottom:0}
+.floor .low{position:absolute;left:0;right:0;bottom:0;height:34px;background:rgba(33,30,25,.13)}
+.floor .sign{position:absolute;left:10px;top:10px;z-index:2;max-width:148px;background:#fff6dc;font-weight:700;font-size:13.5px;height:34px;padding:0 11px;display:flex;align-items:center;gap:7px}
+.floor .sign i{width:8px;height:8px;background:#ffda61;box-shadow:0 0 0 2px #211e19;flex:none}
+.floor.off .sign i{background:#8d8a82}
+.floor::after{content:"";position:absolute;inset:0;background:#14123a;opacity:0;pointer-events:none;transition:opacity .25s}
+.floor.off::after{opacity:.7}.day .floor.off::after{opacity:.45}
+.seats{position:absolute;left:158px;right:8px;top:0;bottom:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.seat{position:relative;background:transparent;padding:0;height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;min-width:0}
+.seat svg{width:100%;max-width:148px;height:auto}
+.seat[aria-pressed=true]{box-shadow:inset 0 0 0 3px #d8431f}
+.bub{position:absolute;top:8px;left:50%;transform:translateX(-50%);max-width:100%;background:#fffdf4;color:#a32c17;font-size:12px;font-weight:680;height:25px;line-height:25px;padding:0 9px}
+.empty{position:absolute;left:170px;right:14px;top:0;bottom:0;display:flex;align-items:center;font-weight:600;color:#3b3527}
+.ground{height:14px;background:var(--walk);margin:0 -400px}
+.cellar{background:#3d3a5e;border:8px solid #2a2752;border-top:0;padding:14px 16px 16px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 22px;color:#fff6dc}
+.cellar b{display:flex;justify-content:space-between;gap:8px;font-size:13px;font-weight:640;margin-bottom:6px}
+.cell{display:flex;gap:4px;background:#17163a;padding:7px 8px;height:44px;position:relative;margin-right:8px}
+.cell::after{content:"";position:absolute;right:-8px;top:12px;width:8px;height:20px;background:#17163a}
+.cell i{flex:1;background:#25233c}.cell i.on{background:#ffda61}.cell.low i.on{background:#ff7a3d}
+aside{background:#fff6dc;padding:19px;display:flex;flex-direction:column;gap:12px;align-self:start;position:sticky;top:26px}
+aside .who{display:flex;align-items:center;gap:11px}
+aside .who svg{width:46px;flex:none}
+aside h2{font-size:17px;line-height:1.35;font-weight:720;letter-spacing:-.04em;overflow-wrap:anywhere}
+aside small{font-size:13px;color:#6b5a34}
+aside .tone{padding:8px 12px;font-weight:680;background:#ffe897}
+aside .tone.hot{background:#ffb9a3}
+aside p{line-height:1.6;overflow-wrap:anywhere}
+.key{background:#ffda61;font-weight:680;height:44px;padding:0 16px;white-space:nowrap}
+.key.dark{background:#17163a;color:#fff6dc}
+.tell{border-top:4px solid #ead9a6;padding-top:13px;display:flex;flex-direction:column;gap:7px}
+.tell label{font-size:13px;font-weight:640}
+.tell span{display:flex;gap:6px}
+.tell input{flex:1;min-width:0;border:0;background:#fffdf4;height:42px;padding:0 12px}
+.tell .go{background:#211e19;color:#ffda61;width:44px;height:42px;font-weight:700}
+.tell em{font-style:normal;font-size:13px;color:#6b5a34}
+::placeholder{color:#6d6350;opacity:1}
+.things{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.things button{background:#fffdf4;height:50px;padding:0 12px;font-weight:640;text-align:left}
+.things button[aria-pressed=true]{background:#ffda61}
+.bar{position:fixed;left:0;right:0;bottom:0;padding:14px 24px 16px;display:flex;justify-content:flex-end;gap:8px;z-index:5;pointer-events:none}
+.bar button{pointer-events:auto}
+.typing{animation:typing .5s steps(2) infinite}@keyframes typing{50%{transform:translateY(.7px)}}
+.hop{animation:hop .9s steps(3) infinite}@keyframes hop{40%{transform:translateY(-1.4px)}}
+.blink{animation:blink 1.6s steps(2) infinite}@keyframes blink{50%{opacity:.4}}
+.tail{animation:tail 1.4s steps(2) infinite}@keyframes tail{50%{transform:translateY(5px)}}
+.snow{position:absolute;inset:-100vh 0 0;background-image:radial-gradient(#fff 2.4px,transparent 2.6px),radial-gradient(#fff 1.7px,transparent 1.9px);background-size:86px 92px,54px 70px;background-position:0 0,22px 31px;animation:snow 9s linear infinite;pointer-events:none}@keyframes snow{to{transform:translateY(368px)}}
+@media (max-width:859px){.stage{grid-template-columns:minmax(0,1fr);padding:20px 14px 84px}aside{position:static}.seats{left:136px;gap:2px}.floor .sign{max-width:126px;left:6px}.empty{left:142px}}
+@media (max-width:480px){.floor .sign{height:44px}.tell input,.tell .go{height:44px}.tell input{font-size:16px}.stage{padding-bottom:104px}.bar{padding:12px 14px 16px;background:#211f45;box-shadow:0 -4px 0 #17163a}.bar .key{flex:1;padding:0 8px}.bar .key.dark{background:#3d3a5e}}
+@media (prefers-reduced-motion:reduce){.typing,.hop,.blink,.tail,.snow{animation:none}}
+</style>
+</head>
+<body>
+<main id="app"></main>
+<script>
+(() => {
+  const WORDS = {
+    ko: {
+      title: '바이브 빌딩', nobody: '아직 입주한 프로젝트가 없어요', nobody2: '코딩을 시작하면 프로젝트마다 층이 하나씩 생겨요', floors: '#층짜리 빌딩', calls: '#명이 나를 불러요', calm: '부르는 사람이 없어요', rest: '이번 주는 조용해요',
+      pick: '층에 있는 친구를 누르면 무슨 일을 하고 있는지 알려 줘요.', open: '세션 열기', go: '답하러 가기', tell: '한마디 시키기', hint: '여기까지 커밋해 줘', send: '보내기', night: '밤으로', day: '낮으로', lights: '모두 불 켜기', dark: '모두 불 끄기', decor: '빌딩 꾸미기', back: '다 꾸몄어요', nolimit: '한도를 읽으면 지하 배터리에 채워져요',
+      light: '# 층 불 켜고 끄기', things: { cat: '고양이', neon: '네온 간판', bulbs: '꼬마전구', tent: '텐트', snow: '눈 내리기' }, last: '마지막 작업', tests: { passed: '테스트 통과', failed: '테스트 실패' },
+      states: { sent: '세션에 보냈어요', working: '하는 중이에요', waiting: '세션이 답을 기다려요', done: '다 했어요', failed: '보내지 못했어요' },
+    },
+    en: {
+      title: 'Vibe building', nobody: 'No project has moved in yet', nobody2: 'Each project gets a floor once you start coding', floors: '#-floor building', calls: '# waiting for you', calm: 'Nobody needs you now', rest: 'Quiet this week',
+      pick: 'Press someone on a floor to see what they are working on.', open: 'Open session', go: 'Go and answer', tell: 'Tell them something', hint: 'Commit what we have', send: 'Send', night: 'Night', day: 'Day', lights: 'All lights on', dark: 'All lights off', decor: 'Decorate', back: 'Done', nolimit: 'Batteries fill up once an allowance is read',
+      light: 'Lights on the # floor', things: { cat: 'Cat', neon: 'Neon sign', bulbs: 'Fairy lights', tent: 'Tent', snow: 'Snow' }, last: 'Last work', tests: { passed: 'Tests passed', failed: 'Tests failed' },
+      states: { sent: 'Sent to the session', working: 'Working on it', waiting: 'The session waits for you', done: 'Done', failed: "Couldn't send it" },
+    },
+  }
+  const BUG = 'M5 0h2v1h2v3h5V2h2V0h3v3h-2v2h2v2h2v2h2v7h-2v2h-2v2h-4v-2H8v2H4v-2H2v-2H0V9h2V7h2V5h3V3H5z'
+  const WALLS = ['#ffda61', '#bfe6d3', '#e1d7ff', '#ffc9b3', '#cfe3f7']
+  const NS = 'http://www.w3.org/2000/svg'
+  const app = document.getElementById('app')
+  let T = WORDS.en, data = null, kept = {}, work = [], sel = '', decor = false, line = ''
+  const post = (type, more) => parent.postMessage({ type, ...more }, '*')
+  const h = (tag, props, ...kids) => {
+    const n = document.createElement(tag)
+    for (const [k, v] of Object.entries(props || {})) {
+      if (k === 'on') for (const [e, f] of Object.entries(v)) n.addEventListener(e, f)
+      else if (k in n) n[k] = v
+      else n.setAttribute(k, v)
+    }
+    n.append(...kids.filter((x) => x != null && x !== false))
+    return n
+  }
+  // Drawings are made of plain shapes only: [d, fill, class].
+  const pic = (box, shapes, more = {}) => {
+    const s = document.createElementNS(NS, 'svg')
+    s.setAttribute('viewBox', box)
+    s.setAttribute('aria-hidden', 'true')
+    for (const [k, v] of Object.entries(more)) s.setAttribute(k, v)
+    const put = (to, list) => {
+      for (const [d, fill, cl, move] of list) {
+        const g = document.createElementNS(NS, Array.isArray(d) ? 'g' : 'path')
+        if (cl) g.setAttribute('class', cl)
+        if (move) g.setAttribute('transform', move)
+        if (Array.isArray(d)) put(g, d)
+        else {
+          g.setAttribute('d', d)
+          g.setAttribute('fill', fill)
+        }
+        to.append(g)
+      }
+    }
+    put(s, shapes)
+    return s
+  }
+  const r = (x, y, w, h2) => `M${x} ${y}h${w}v${h2}h-${w}z`
+  const face = (color, look) => [[BUG, color], [look < 0 ? 'M6 11h5v1H6zM13 11h5v1h-5z' : 'M6 8h5v5H6zM13 8h5v5h-5z', '#fffef5'], ...(look < 0 ? [] : [[['M8 9.5h2v2H8zM15 9.5h2v2h-2z', 'M9 9.5h2v2H9zM16 9.5h2v2h-2z', '', 'M8 8h2v2H8zM15 8h2v2h-2z'][look] || '', '#211e19']])]
+  const tint = (tool) => (/codex/i.test(tool) ? '#35568b' : /claude/i.test(tool) ? '#c8553d' : /gemini/i.test(tool) ? '#305b4c' : '#603cab')
+  const desk = (p) =>
+    pic('0 0 74 58', [
+      [face(tint(p.tool), p.wait ? 3 : p.fresh ? 1 : -1), '', p.wait ? 'hop' : p.fresh ? 'typing' : '', 'translate(3 9) scale(1.5)'],
+      [r(4, 36, 66, 4), '#6b4326'], [r(8, 40, 4, 18) + r(62, 40, 4, 18), '#55341d'], [r(43, 14, 24, 18), '#211e39'], [r(45, 16, 20, 14), p.wait ? '#ff7a3d' : p.fresh ? '#1f3d36' : '#4a4660'], [r(53, 32, 4, 4), '#211e39'],
+      ...(p.fresh && !p.wait ? [[r(47, 18, 10, 2) + r(47, 22, 14, 2) + r(47, 26, 7, 2), '#8fe3bb', 'blink']] : []),
+    ])
+  const night = () => (kept.sky ? kept.sky === 'night' : new Date().getHours() >= 18 || new Date().getHours() < 7)
+  const off = () => (Array.isArray(kept.off) ? kept.off : [])
+  const has = () => (kept.decor && typeof kept.decor === 'object' ? kept.decor : {})
+  const keep = (next) => {
+    kept = { ...kept, ...next }
+    post('tile:keep', { kept })
+    draw()
+  }
+  const floors = () => {
+    const names = [...new Set([...(data.waiting || []).map((x) => x.project), ...(data.projects || []).map((x) => x.name)])].filter(Boolean).slice(0, 5)
+    return names.map((name) => {
+      const waits = (data.waiting || []).filter((x) => x.project === name).map((x) => ({ ...x, wait: true, key: 'w' + x.title + x.tool }))
+      const rest = (data.sessions || []).filter((x) => x.project === name && !waits.some((w) => w.title === x.title)).map((x, i) => ({ ...x, fresh: i === 0 && !waits.length, key: 's' + x.title + x.whenText }))
+      return { name, text: (data.projects || []).find((x) => x.name === name)?.text || '', seats: [...waits, ...rest].slice(0, 3) }
+    })
+  }
+  const town = () => {
+    // The same town every time: the numbers come from a fixed start.
+    let n = 7
+    const rnd = () => (n = (n * 16807) % 2147483647) / 2147483647
+    const out = []
+    if (night()) for (let i = 0; i < 40; i++) out.push([r(Math.round(rnd() * 300) * 4, Math.round(rnd() * 80) * 4, 4, 4), rnd() > 0.7 ? '#ffe897' : '#b9b3ef'])
+    out.push(night() ? ['M112 60h40v8h8v8h8v40h-8v8h-8v8h-40v-8h-8v-8h-8v-40h8v-8h8z', '#ffe897'] : ['M112 60h48v8h8v8h8v48h-8v8h-8v8h-48v-8h-8v-8h-8v-48h8v-8h8z', '#ffda61'])
+    for (let x = 0; x < 1200; x += 78) {
+      const y = 470 + Math.round(rnd() * 20) * 8
+      out.push([r(x, y, 70, 800 - y), 'var(--town)'])
+      let lit = ''
+      for (let a = x + 10; a < x + 60; a += 18) for (let b = y + 14; b < 780; b += 26) if (rnd() > 0.55) lit += r(a, b, 8, 10)
+      out.push([lit, 'var(--lit)'])
+    }
+    return h('div', { className: 'sky' }, pic('0 0 1200 800', out, { preserveAspectRatio: 'xMidYMax slice' }), has().snow && h('i', { className: 'snow' }))
+  }
+  const card = () => {
+    const list = floors()
+    const waits = (data.waiting || []).length
+    const rows = list.slice(0, 4)
+    const shapes = [[r(0, 0, 150, 6), '#2a2752']]
+    rows.forEach((f, i) => {
+      const y = 6 + i * 31
+      const gone = off().includes(f.name)
+      shapes.push([r(0, y, 150, 31), 'var(--brick)'], [r(5, y, 140, 27), gone ? '#25233c' : WALLS[i % WALLS.length]])
+      f.seats.forEach((p, k) => shapes.push([face(tint(p.tool), p.wait ? 3 : p.fresh ? 1 : -1), '', p.wait ? 'hop' : '', `translate(${14 + k * 44} ${y + 7})`]))
+    })
+    return h('div', { className: rows.length ? 'card' : 'card bare' }, town(), h('div', { className: 'say' }, h('b', null, list.length ? T.floors.replace('#', list.length) : T.nobody), h('span', null, !list.length ? T.nobody2 : waits ? T.calls.replace('#', waits) : T.calm)), rows.length ? h('div', { className: 'mini' }, pic(`0 0 150 ${6 + rows.length * 31}`, shapes)) : null)
+  }
+  const roof = () => {
+    const on = has()
+    const out = []
+    if (on.neon) out.push(pic('0 0 206 74', [[r(0, 0, 206, 54), '#17163a'], [r(24, 54, 8, 20) + r(172, 54, 8, 20), '#2a2752'], [['M12 10h21v7H19v7h14v21H12v-7h14v-7H12z', 'M40 10h7v14h7V10h7v35h-7V31h-7v14h-7z', 'M68 10h21v7h-7v21h7v7H68v-7h7V17h-7z', 'M96 10h21v21h-14v14h-7zM103 17v7h7v-7z', 'M131 10h21v7h-7v21h7v7h-21v-7h7V17h-7z', 'M159 10h21v7h-7v28h-7V17h-7z'].map((d) => [d, '#ff8fb3']), '', 'blink']], { width: 180, style: 'left:14px', 'fill-rule': 'evenodd' }))
+    if (on.tent) out.push(pic('0 0 76 48', [[r(32, 0, 12, 8) + r(24, 8, 28, 8), '#ff9a6b'], [r(16, 16, 44, 8) + r(0, 32, 76, 16), '#ff7a3d'], [r(8, 24, 60, 8), '#ff9a6b'], [r(30, 24, 16, 24), '#17163a']], { width: 76, style: 'left:46%' }))
+    if (on.cat) out.push(pic('0 -8 68 50', [[r(8, 16, 40, 26) + r(40, 0, 28, 24) + r(40, -8, 8, 8) + r(60, -8, 8, 8), '#fffdf4'], [r(46, 8, 5, 6) + r(58, 8, 5, 6), '#211e19'], [r(52, 15, 5, 4), '#ff9a6b'], [r(0, -4, 8, 28), '#fffdf4', 'tail'], [r(14, 16, 12, 12) + r(60, -4, 8, 10), '#f0a35e']], { width: 68, style: 'right:26px' }))
+    if (on.bulbs) out.push(pic('0 0 600 14', Array.from({ length: 28 }, (_, i) => [r(6 + i * 21.4, i % 2 ? 6 : 0, 8, 8), ['#ff5a3c', '#ffda61', '#8fe3bb', '#8fb7e8'][i % 4], i % 2 ? 'blink' : '']), { style: 'left:0;width:100%;bottom:-14px;z-index:3', preserveAspectRatio: 'none', height: 14 }))
+    return h('div', { className: 'roof' }, ...out)
+  }
+  const side = (list) => {
+    if (decor) return h('aside', { className: 'px' }, h('h2', null, T.decor), h('div', { className: 'things' }, ...Object.entries(T.things).map(([k, t]) => h('button', { className: 'px', 'aria-pressed': String(!!has()[k]), on: { click: () => keep({ decor: { ...has(), [k]: !has()[k] } }) } }, t))))
+    let one, where
+    for (const f of list) for (const p of f.seats) if (p.key === sel) (one = p), (where = f)
+    if (!one) return h('aside', { className: 'px' }, h('div', { className: 'who' }, pic('0 0 23 20', face('#603cab', 0)), h('h2', null, T.title)), h('p', null, list.length ? T.pick : T.nobody2))
+    const now = work.filter((w) => w.id === 'say-' + where.name).pop()
+    const say = () => {
+      if (!line.trim()) return
+      post('tile:ask', { id: 'say-' + where.name, text: line.trim(), project: where.name })
+      line = ''
+      draw()
+    }
+    return h('aside', { className: 'px' },
+      h('div', { className: 'who' }, pic('0 0 23 20', face(tint(one.tool), 0)), h('div', { style: 'min-width:0' }, h('h2', null, one.title), h('small', null, [where.name, one.tool].filter(Boolean).join(' · ')))),
+      h('div', { className: 'tone px' + (one.wait ? ' hot' : '') }, one.wait ? [one.kindText, one.text].filter(Boolean).join(' · ') : [one.whenText, one.text].filter(Boolean).join(' · ')),
+      one.summary && h('p', null, one.summary),
+      T.tests[one.tests] && h('small', null, T.tests[one.tests]),
+      one.open && h('button', { className: 'key px', on: { click: () => post('tile:open', { id: one.open }) } }, one.wait ? T.go : T.open),
+      h('div', { className: 'tell' }, h('label', { htmlFor: 'say' }, T.tell), h('span', null, h('input', { id: 'say', className: 'px', value: line, placeholder: T.hint, maxLength: 500, 'data-at': 'say', on: { input: (e) => (line = e.target.value), keydown: (e) => e.key === 'Enter' && !e.isComposing && say() } }), h('button', { className: 'go px', 'aria-label': T.send, on: { click: say } }, '↑')), now && h('em', { role: 'status' }, T.states[now.state] || '')))
+  }
+  const full = () => {
+    const list = floors()
+    const dark = list.length > 0 && list.every((f) => off().includes(f.name))
+    const flip = (name) => keep({ off: off().includes(name) ? off().filter((x) => x !== name) : [...off(), name].slice(-40) })
+    const limits = (data.limits || []).slice(0, 4)
+    return h('div', { className: 'scene' }, town(),
+      h('div', { className: 'stage' },
+        h('div', { className: 'house' }, h('h1', null, T.title), roof(),
+          h('div', { className: 'shell' }, ...(list.length ? list.map((f, i) => h('section', { className: 'floor' + (off().includes(f.name) ? ' off' : ''), style: `background:${WALLS[i % WALLS.length]}` }, h('i', { className: 'low' }),
+            h('button', { className: 'sign px', 'aria-label': T.light.replace('#', f.name), 'aria-pressed': String(!off().includes(f.name)), on: { click: () => flip(f.name) } }, h('i'), h('span', { className: 'cut' }, f.name)),
+            f.seats.length ? h('div', { className: 'seats' }, ...f.seats.map((p) => h('button', { className: 'seat', 'aria-label': [f.name, p.title, p.wait && p.text].filter(Boolean).join(', '), 'aria-pressed': String(sel === p.key), on: { click: () => ((sel = p.key), (decor = false), draw()) } }, p.wait && h('span', { className: 'bub px cut' }, p.text), desk(p)))) : h('div', { className: 'empty' }, f.text || T.rest))) : [h('section', { className: 'floor', style: 'background:#ffda61' }, h('div', { className: 'empty', style: 'left:20px' }, T.nobody))])),
+          h('div', { className: 'ground' }),
+          h('div', { className: 'cellar' }, ...(limits.length ? limits.map((l) => h('div', null, h('b', null, h('span', { className: 'cut' }, l.tool), h('span', null, l.text)), h('div', { className: 'cell' + (l.left < 30 ? ' low' : '') }, ...Array.from({ length: 8 }, (_, i) => h('i', { className: i < Math.ceil(l.left / 12.5) ? 'on' : '' }))))) : [h('span', null, T.nolimit)]))),
+        side(list)),
+      h('div', { className: 'bar' }, h('button', { className: 'key dark px', on: { click: () => keep({ sky: night() ? 'day' : 'night' }) } }, night() ? T.day : T.night), list.length > 0 && h('button', { className: 'key dark px', on: { click: () => keep({ off: dark ? [] : list.map((f) => f.name) }) } }, dark ? T.lights : T.dark), h('button', { className: 'key px', 'aria-pressed': String(decor), on: { click: () => ((decor = !decor), draw()) } }, decor ? T.back : T.decor)))
+  }
+  function draw() {
+    if (!data) return
+    const at = document.activeElement?.dataset?.at
+    const [from, to] = at ? [document.activeElement.selectionStart, document.activeElement.selectionEnd] : []
+    const y = scrollY
+    document.body.className = night() ? '' : 'day'
+    app.replaceChildren(document.documentElement.classList.contains('full') ? full() : card())
+    const back = at && document.querySelector(`[data-at="${at}"]`)
+    if (back) back.focus({ preventScroll: true }), back.setSelectionRange?.(from, to)
+    scrollTo(0, y)
+  }
+  addEventListener('message', (e) => {
+    if (e.data?.type !== 'vibemon:data') return
+    const first = !data
+    data = e.data.payload
+    T = WORDS[data?.lang] || WORDS.en
+    kept = e.data.kept && typeof e.data.kept === 'object' ? e.data.kept : {}
+    work = Array.isArray(e.data.work) ? e.data.work : []
+    if (first) sel = floors().flatMap((f) => f.seats)[0]?.key || ''
+    draw()
+  })
+  post('tile:ready')
+})()
+</script>
+</body>
+</html>

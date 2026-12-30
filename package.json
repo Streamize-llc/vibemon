@@ -1,0 +1,47 @@
+{
+  "name": "vibemon-desktop",
+  "version": "0.7.0",
+  "private": true,
+  "license": "Apache-2.0",
+  "type": "module",
+  "engines": {
+    "node": ">=22.14"
+  },
+  "scripts": {
+    "dev": "vite --host 127.0.0.1 --port 1420 --strictPort",
+    "build": "tsc --noEmit && vite build",
+    "tauri": "tauri",
+    "check": "npm run test:scope && npm run test:i18n && npm run build && npm run lint && npm run test:core && npm run test:e2e",
+    "test": "npm run build && npm run test:core",
+    "test:e2e": "npm run relay && cargo build --locked -p vibemon-desktop --example bridge && node tests/e2e/desktop.mjs",
+    "test:scope": "node scripts/verify-public.mjs",
+    "test:i18n": "node scripts/i18n.mjs",
+    "relay": "node scripts/stage-relay.mjs",
+    "desktop": "node scripts/desktop.mjs dev",
+    "package": "node scripts/desktop.mjs build",
+    "lint": "npm run relay && cargo fmt --all -- --check && cargo clippy --workspace --locked --all-targets -- -D warnings",
+    "test:readers": "npm run relay && node scripts/test-real-readers.mjs",
+    "test:installed": "node scripts/test-installed.mjs",
+    "test:native": "node tests/platform/smoke.mjs",
+    "check:contracts": "node scripts/contracts.mjs",
+    "dev:assets": "node scripts/art.mjs",
+    "test:core": "npm run relay && cargo build --locked -p vibemon-desktop --examples && cargo test --workspace --locked --no-fail-fast -- --nocapture && node --test tests/contract/*.test.mjs",
+    "notices": "node scripts/notices.mjs",
+    "readme:media": "npm run relay && cargo build --locked -p vibemon-desktop --example bridge && node scripts/readme-media.mjs"
+  },
+  "dependencies": {
+    "@tauri-apps/api": "2.12.5"
+  },
+  "devDependencies": {
+    "@anthropic-ai/claude-agent-sdk": "0.3.351",
+    "@axe-core/playwright": "4.14.1",
+    "@tauri-apps/cli": "2.12.6",
+    "@types/node": "^24.10.0",
+    "ajv": "^8.17.1",
+    "esbuild": "0.28.2",
+    "playwright": "^1.57.0",
+    "prettier": "^3.7.4",
+    "typescript": "^5.9.3",
+    "vite": "8.4.4"
+  }
+}

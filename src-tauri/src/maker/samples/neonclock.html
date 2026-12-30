@@ -1,0 +1,115 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{width:100%;height:100vh;min-height:168px;overflow:hidden;background:#0a0518}
+body{font-family:"Avenir Next Condensed","Apple SD Gothic Neo",sans-serif;color:#eafcff;position:relative}
+.bg{position:absolute;inset:0;background:radial-gradient(ellipse at 18% 25%,rgba(0,229,255,.16),transparent 55%),radial-gradient(ellipse at 90% 100%,rgba(255,43,214,.22),transparent 60%),#0a0518}
+.grid{position:absolute;left:0;right:0;bottom:0;height:74px;opacity:.28;background-image:linear-gradient(#ff2bd6 1px,transparent 1px),linear-gradient(90deg,#00e5ff 1px,transparent 1px);background-size:28px 14px;-webkit-mask-image:linear-gradient(transparent,#000);animation:run 1.4s linear infinite}
+.scan{position:absolute;inset:0;pointer-events:none;background:repeating-linear-gradient(transparent 0 3px,rgba(0,0,0,.18) 3px 4px);z-index:3}
+.wrap{position:relative;z-index:2;height:100vh;min-height:168px;padding:9px 14px 7px;display:flex;flex-direction:column}
+.head{display:flex;justify-content:space-between;gap:8px;height:16px;font-size:12px;line-height:16px;font-weight:700;white-space:nowrap}
+.label{color:#5ef7ff;letter-spacing:.14em;text-shadow:0 0 6px #00e5ff}
+.today-text{color:#ff8ade;overflow:hidden;text-overflow:ellipsis}
+.total-box{height:58px;overflow:visible}
+.total{display:inline-block;white-space:nowrap;font-size:50px;line-height:58px;font-weight:800;font-style:italic;font-variant-numeric:tabular-nums;padding-right:8px;text-shadow:-2px 0 #ff2bd6,2px 0 #00e5ff,0 0 14px rgba(94,247,255,.75);animation:glitch 4.5s steps(1) infinite}
+.total .unit{font-size:.48em;font-style:normal;margin:0 .12em 0 .08em;color:#bffaff}
+.chart{flex:1;min-height:0;display:grid;grid-template-columns:repeat(7,1fr);gap:6px;margin-top:2px}
+.day{display:flex;flex-direction:column;min-height:0;min-width:0}
+.track{flex:1;min-height:0;display:flex;align-items:flex-end;border-bottom:2px solid #5ef7ff;box-shadow:0 2px 6px -2px #00e5ff}
+.bar{width:100%;background:linear-gradient(#5ef7ff,#4b3bd8);box-shadow:0 0 8px rgba(0,229,255,.7);clip-path:polygon(0 4px,4px 0,100% 0,100% 100%,0 100%)}
+.name{height:17px;line-height:18px;text-align:center;font-size:11px;font-weight:700;color:#b9c4ee}
+.today .bar{background:linear-gradient(#ff8ade,#a3158f);box-shadow:0 0 10px #ff2bd6;animation:pulse 2s ease-in-out infinite}
+.today .track{border-color:#ff6ad5}
+.today .name{color:#0a0518;background:#ff8ade;margin-top:1px;height:16px;line-height:17px}
+.empty{position:relative;z-index:2;height:100vh;min-height:168px;display:flex;align-items:center;justify-content:center;text-align:center;padding:0 16px;font-size:14px;font-weight:700;color:#5ef7ff;text-shadow:0 0 8px #00e5ff}
+[hidden]{display:none!important}
+@keyframes run{to{background-position:0 14px,0 0}}
+@keyframes pulse{50%{filter:brightness(1.35)}}
+@keyframes glitch{0%,100%{transform:none}92%{transform:translateX(-2px) skewX(-4deg);text-shadow:4px 0 #ff2bd6,-4px 0 #00e5ff}94%{transform:translateX(2px)}96%{transform:none}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important}}
+</style>
+</head>
+<body>
+<div class="bg"></div>
+<div class="grid"></div>
+<div class="empty" id="empty"></div>
+<div class="wrap" id="wrap" hidden>
+  <div class="head"><span class="label" id="label"></span><span class="today-text" id="todayText"></span></div>
+  <div class="total-box" id="box"><div class="total" id="total"></div></div>
+  <div class="chart" id="chart"></div>
+</div>
+<div class="scan"></div>
+<script>
+(function(){
+  var WORDS = {
+    ko: {"title": "이번 주 작업 시간", "none": "이번 주 작업 기록이 아직 없어요.", "today": "오늘"},
+    en: {"title": "Work this week", "none": "No work recorded this week yet.", "today": "Today"}
+  };
+  var T = WORDS.en;
+  function speak(p){ T = WORDS[p && p.lang] || WORDS.en; }
+
+  var $ = function(id){ return document.getElementById(id); };
+
+  function fit(){
+    var el = $("total"), box = $("box");
+    if ($("wrap").hidden) return;
+    el.style.fontSize = "50px";
+    var w = el.scrollWidth;
+    if (w > box.clientWidth) el.style.fontSize = Math.floor(50 * box.clientWidth / w * 0.97) + "px";
+  }
+
+  function render(p){
+    speak(p);
+    $("label").textContent = T.title;
+    var has = p && p.totalMinutes > 0 && p.totalText;
+    $("wrap").hidden = !has;
+    $("empty").hidden = !!has;
+    if (!has) { $("empty").textContent = T.none; return; }
+
+    var total = $("total");
+    total.textContent = "";
+    String(p.totalText).split(/(\d+)/).forEach(function(part){
+      if (!part) return;
+      var s = document.createElement("span");
+      if (!/^\d+$/.test(part)) s.className = "unit";
+      s.textContent = part.trim();
+      total.appendChild(s);
+    });
+
+    var days = Array.isArray(p.days) ? p.days.slice(0, 7) : [];
+    var max = Math.max.apply(null, [1].concat(days.map(function(d){ return d.minutes || 0; })));
+    var chart = $("chart");
+    chart.textContent = "";
+    $("todayText").textContent = "";
+    days.forEach(function(d){
+      var day = document.createElement("div"), track = document.createElement("div"),
+          bar = document.createElement("div"), name = document.createElement("div");
+      day.className = d.today ? "day today" : "day";
+      day.title = d.label + " " + d.text;
+      track.className = "track";
+      bar.className = "bar";
+      bar.style.height = d.minutes > 0 ? Math.max(8, d.minutes / max * 100) + "%" : "0";
+      name.className = "name";
+      name.textContent = d.label;
+      track.appendChild(bar);
+      day.appendChild(track);
+      day.appendChild(name);
+      chart.appendChild(day);
+      if (d.today) $("todayText").textContent = T.today + " " + d.text;
+    });
+    fit();
+  }
+
+  addEventListener("message", function(e){
+    if (e.data && e.data.type === "vibemon:data") render(e.data.payload);
+  });
+  addEventListener("resize", fit);
+  parent.postMessage({ type: "tile:ready" }, "*");
+})();
+</script>
+</body>
+</html>

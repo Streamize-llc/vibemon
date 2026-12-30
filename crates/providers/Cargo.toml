@@ -1,0 +1,32 @@
+[package]
+name = "crew-providers"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[dependencies]
+crew-core.workspace = true
+crew-platform.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+jiff.workspace = true
+reqwest.workspace = true
+uuid.workspace = true
+sha2.workspace = true
+hex.workspace = true
+rand.workspace = true
+base64.workspace = true
+zeroize.workspace = true
+url.workspace = true
+tokio.workspace = true
+jsonc-parser = {version = "0.32",features = ["serde","cst"]}
+directories = "6"
+fs2 = "0.4"
+
+[target.'cfg(unix)'.dependencies]
+libc.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true

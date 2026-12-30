@@ -1,0 +1,195 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{background:#f3f7fa;color:#17212e;font:13px/1.45 Pretendard,-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Segoe UI","Malgun Gothic",sans-serif;letter-spacing:-.02em;word-break:keep-all;overflow:hidden}
+.full body{height:auto;min-height:100%;overflow:visible;background:#dae1e9;padding:18px;font-size:14px;line-height:1.5}
+button,input,textarea{font:inherit;letter-spacing:inherit;color:inherit}
+button{cursor:pointer;border:0;border-radius:6px;min-height:36px;padding:0 14px;font-weight:640;font-size:13.5px;background:#dde5ed;white-space:nowrap}
+button:disabled{cursor:default;color:#4c5a6b}
+.dark{background:#17212e;color:#f3f7fa}
+.hot{background:#ff7b3d}
+:focus-visible{outline:2px solid #17212e;outline-offset:2px}
+h2,p{margin:0}
+h2{font-size:13px;font-weight:600;color:#4c5a6b}
+.num{font-family:"DIN Condensed","DIN Alternate","Avenir Next Condensed",Bahnschrift,"Arial Narrow",sans-serif;font-stretch:condensed;font-weight:700;letter-spacing:-.01em;line-height:1}
+.cut{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.card{height:100vh;min-height:168px;padding:14px 18px;display:grid;grid-template-columns:auto minmax(0,1fr);gap:20px;align-items:center}
+.card .num{font-size:56px}
+.card ul{list-style:none;margin:0;padding:0}
+.card li{display:flex;gap:8px;padding:5px 0;border-top:1px solid #cfd8e1;align-items:center}
+.card li:first-child{border:0}
+.card li b{flex:none;color:#b33a07;font-weight:640}
+.grid{display:grid;grid-template-columns:minmax(0,1.02fr) minmax(0,1.02fr) minmax(0,1fr);background:#c8d2dc;gap:1px}
+.grid>section{background:#f3f7fa;padding:15px 18px 18px;min-width:0;display:flex;flex-direction:column;gap:8px}
+.left{display:flex;flex-direction:column;gap:1px;background:#c8d2dc!important;padding:0!important}
+.left section{background:#f3f7fa;padding:15px 18px 18px;display:flex;flex-direction:column;gap:8px}
+.left section:last-child{flex:1}
+.big{font-size:80px}
+.wide{grid-column:2/4}
+.wait{display:grid;grid-template-columns:86px minmax(0,1fr) auto;gap:12px;align-items:center;border-top:1px solid #cfd8e1;min-height:62px}
+.wait .num{font-size:38px;white-space:nowrap}.wait .num small{font-size:13px;font-family:Pretendard,-apple-system,"Apple SD Gothic Neo",sans-serif;margin-left:4px}
+.wait.first .num{color:#b33a07}
+.wait b{display:block;font-size:15px;font-weight:650}
+.wait span{font-size:13px;color:#4c5a6b;display:block}
+.none{color:#4c5a6b;font-size:13.5px;padding:8px 0}
+.todo{display:flex;align-items:center;gap:11px;border-top:1px solid #cfd8e1;min-height:43px}
+.todo .box{width:21px;height:21px;min-height:0;padding:0;flex:none;border:2px solid #6c7d90;border-radius:2px;background:transparent;display:grid;place-items:center}
+.todo .box[aria-checked=true]{background:#0b6e58;border-color:#0b6e58;color:#fff}
+.todo.done .words{text-decoration:line-through;color:#4c5a6b}
+.todo .words{flex:1;overflow-wrap:anywhere;padding:7px 0}
+.todo .gone{background:transparent;min-height:32px;padding:0 6px;color:#4c5a6b;font-weight:450}
+.todo input{flex:1;min-width:0;border:0;background:transparent;padding:9px 0}
+input:focus,textarea:focus{outline:none}.todo:focus-within{box-shadow:0 1px 0 #17212e}
+::placeholder{color:#55636f;opacity:1}
+.memo{background:#ffe299!important}.memo h2{color:#5c4a14}
+.memo textarea{flex:1;min-height:110px;width:100%;border:0;background:transparent;resize:none;padding:0;line-height:1.6}
+.bars{display:flex;align-items:flex-end;gap:5px;height:118px}
+.bars div{flex:1;display:flex;flex-direction:column;justify-content:flex-end;height:100%;text-align:center;font-size:12px;color:#4c5a6b;min-width:0}
+.bars i{display:block;background:#17212e;min-height:3px}.bars .top i{background:#ff7b3d}
+.lim{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end;gap:3px 8px;padding-top:6px}
+.lim b{font-weight:640}.lim .num{font-size:26px}
+.lim i{grid-column:1/3;height:16px;background:#d3dce5;display:block}.lim i i{background:#17212e}.lim.low i i{background:#ff7b3d}
+.order{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:48px;width:100%;text-align:left;white-space:normal}
+.order small{font-weight:500;color:#4c5a6b;flex:none}
+.pair{display:flex;gap:8px}.pair .hot{flex:1}
+.pair button{min-height:40px}.pair .plain{background:transparent;box-shadow:inset 0 0 0 1px #8b99a8}
+.run{height:8px;background:#d3dce5}.run i{display:block;height:100%;background:#ff7b3d}
+@media (max-width:859px){.grid{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.left,.wide{grid-column:1/3}.left{display:grid!important;grid-template-columns:1fr 1fr}.left section:last-child{grid-column:1/3}.big{font-size:min(80px,13.6vw)}.full body{padding:12px}}
+</style>
+</head>
+<body>
+<main id="app"></main>
+<script>
+(() => {
+  const WORDS = {
+    ko: {
+      now: '지금', focus: '집중 시간', start: '시작', stop: '잠깐 멈추기', again: '처음부터', over: '끝났어요. 잠깐 쉬어요', waiting: '나를 기다리는 세션', none: '지금 기다리는 세션이 없어요', open: '열기', min: '분째', now0: '방금',
+      todos: '오늘 할 일', add: '할 일 적기', memo: '메모', memoHint: '떠오른 것을 적어 두세요', week: '이번 주 작업 시간', left: '남은 한도', noleft: '아직 읽은 한도가 없어요', tell: '{p}에 시키기', tell0: '세션에 시키기', del: '지우기',
+      rest: '할 일 #개 남음', clear: '할 일이 없어요', orders: ['테스트 돌려 줘', '여기까지 커밋해 줘', '오늘 한 일 정리해 줘', '출시 글 초안 써 줘'], days: ['일', '월', '화', '수', '목', '금', '토'], day: '#요일',
+      states: { sent: '보냈어요', working: '하는 중', waiting: '답을 기다려요', done: '끝났어요', failed: '못 보냈어요' }, waitn: '#개 세션이 기다려요', wait0: '기다리는 세션이 없어요',
+    },
+    en: {
+      now: 'Now', focus: 'Focus', start: 'Start', stop: 'Pause', again: 'Reset', over: 'Done. Take a short break', waiting: 'Sessions waiting for you', none: 'No session is waiting now', open: 'Open', min: 'min', now0: 'now',
+      todos: 'To do today', add: 'Add a task', memo: 'Memo', memoHint: 'Write down whatever comes to mind', week: 'Work this week', left: 'Allowance left', noleft: 'No allowance read yet', tell: 'Tell {p}', tell0: 'Tell a session', del: 'Remove',
+      rest: '# to do', clear: 'Nothing to do', orders: ['Run the tests', 'Commit what we have', 'Sum up what we did today', 'Draft the launch post'], days: ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'], day: '#',
+      states: { sent: 'Sent', working: 'Working', waiting: 'Waits for you', done: 'Done', failed: "Couldn't send" }, waitn: '# sessions wait for you', wait0: 'No session is waiting',
+    },
+  }
+  const FOCUS = 25 * 60
+  const app = document.getElementById('app')
+  let T = WORDS.en, data = null, kept = {}, work = [], typed = ''
+  const post = (type, more) => parent.postMessage({ type, ...more }, '*')
+  const h = (tag, props, ...kids) => {
+    const n = document.createElement(tag)
+    for (const [k, v] of Object.entries(props || {})) {
+      if (k === 'on') for (const [e, f] of Object.entries(v)) n.addEventListener(e, f)
+      else if (k in n) n[k] = v
+      else n.setAttribute(k, v)
+    }
+    n.append(...kids.filter((x) => x != null && x !== false))
+    return n
+  }
+  const todos = () => (Array.isArray(kept.todos) ? kept.todos : [])
+  const keep = (next, quiet) => {
+    kept = { ...kept, ...next }
+    kept.left = todos().filter((t) => !t.done).length
+    post('tile:keep', { kept })
+    if (!quiet) draw()
+  }
+  const two = (n) => String(n).padStart(2, '0')
+  const clock = (d = new Date()) => `${two(d.getHours())}:${two(d.getMinutes())}`
+  // The end is kept and not the seconds, so it goes on while the page is shut.
+  const seconds = () => (kept.focusEnd ? Math.max(0, Math.round((kept.focusEnd - Date.now()) / 1000)) : (kept.focusLeft ?? FOCUS))
+  const add = () => {
+    const text = typed.trim()
+    if (!text) return
+    typed = ''
+    keep({ todos: [...todos(), { id: Date.now().toString(36), text, done: false }].slice(-60) })
+  }
+  let hold = 0
+  const later = (memo) => (clearTimeout(hold), (kept.memo = memo), (hold = setTimeout(() => keep({ memo }, true), 500)))
+  const card = () => {
+    const rows = data.waiting || []
+    const left = todos().filter((t) => !t.done).length
+    return h('div', { className: 'card' }, h('div', { className: 'num', 'data-clock': '' }, clock()), h('ul', null,
+      h('li', null, h('span', { className: 'cut' }, rows.length ? T.waitn.replace('#', rows.length) : T.wait0)),
+      rows[0] && h('li', null, h('b', null, rows[0].text), h('span', { className: 'cut' }, rows[0].title)),
+      h('li', null, h('span', { className: 'cut' }, left ? T.rest.replace('#', left) : T.clear))))
+  }
+  const waits = () => {
+    const rows = (data.waiting || []).slice(0, 6)
+    return h('section', { className: 'wide' }, h('h2', null, T.waiting), ...(rows.length ? rows.map((r, i) => h('div', { className: 'wait' + (i ? '' : ' first') },
+      h('span', { className: 'num', style: i ? 'color:#17212e' : 'color:#b33a07' }, r.minutes ? String(r.minutes) : T.now0, r.minutes ? h('small', null, T.min) : null),
+      h('div', { style: 'min-width:0' }, h('b', { className: 'cut' }, r.title), h('span', { className: 'cut' }, [r.project, r.tool, r.kindText].filter(Boolean).join(' · '))),
+      r.open ? h('button', { className: 'dark', on: { click: () => post('tile:open', { id: r.open }) } }, T.open) : null)) : [h('p', { className: 'none' }, T.none)]))
+  }
+  const orders = () => {
+    const project = data.projects?.[0]?.name || ''
+    return h('section', null, h('h2', { className: 'cut' }, project ? T.tell.replace('{p}', project) : T.tell0), ...T.orders.map((text, i) => {
+      const now = work.filter((w) => w.id === 'order-' + i).pop()
+      const busy = now && ['sent', 'working', 'waiting'].includes(now.state)
+      return h('button', { className: 'order', disabled: !!busy, on: { click: () => post('tile:ask', { id: 'order-' + i, text, project }) } }, h('span', null, text), h('small', null, now ? T.states[now.state] || '' : '›'))
+    }))
+  }
+  const full = () => {
+    const s = seconds()
+    const running = !!kept.focusEnd && s > 0
+    const top = Math.max(1, ...data.days.map((d) => d.minutes))
+    return h('div', { className: 'grid' },
+      h('section', { className: 'left', style: 'grid-row:span 3' },
+        h('section', null, h('h2', null, T.now), h('div', { className: 'num big', 'data-clock': '' }, clock()), h('span', { style: 'color:#4c5a6b' }, T.day.replace('#', T.days[new Date().getDay()]))),
+        h('section', null, h('h2', null, T.focus), h('div', { className: 'num big', 'data-focus': '', role: 'timer' }, `${two(Math.floor(s / 60))}:${two(s % 60)}`), h('div', { className: 'run' }, h('i', { 'data-run': '', style: `width:${100 - (s / FOCUS) * 100}%` })),
+          h('span', { style: 'color:#4c5a6b;min-height:21px', 'data-over': '' }, kept.focusEnd && !s ? T.over : ''),
+          h('div', { className: 'pair' }, h('button', { className: 'hot', 'data-at': 'focus', on: { click: () => keep(running ? { focusEnd: 0, focusLeft: seconds() } : { focusEnd: Date.now() + (seconds() || FOCUS) * 1000, focusLeft: null }) } }, running ? T.stop : T.start), h('button', { className: 'plain', on: { click: () => keep({ focusEnd: 0, focusLeft: null }) } }, T.again))),
+        orders()),
+      waits(),
+      h('section', null, h('h2', null, T.todos), ...todos().map((t) => h('div', { className: 'todo' + (t.done ? ' done' : '') },
+        h('button', { className: 'box', role: 'checkbox', 'aria-checked': String(t.done), 'aria-label': t.text, on: { click: () => keep({ todos: todos().map((x) => (x.id === t.id ? { ...x, done: !x.done } : x)) }) } }, t.done ? '✓' : ''),
+        h('span', { className: 'words' }, t.text), t.done && h('button', { className: 'gone', on: { click: () => keep({ todos: todos().filter((x) => x.id !== t.id) }) } }, T.del))),
+        h('div', { className: 'todo' }, h('span', { 'aria-hidden': 'true', style: 'font-size:19px;width:21px;text-align:center' }, '+'), h('input', { value: typed, placeholder: T.add, 'aria-label': T.add, maxLength: 200, 'data-at': 'add', on: { input: (e) => (typed = e.target.value), keydown: (e) => e.key === 'Enter' && !e.isComposing && add() } }))),
+      h('section', null, h('h2', null, T.week), h('div', { className: 'num', style: 'font-size:34px' }, data.totalText), h('div', { className: 'bars' }, ...data.days.map((d) => h('div', { className: d.minutes === top ? 'top' : '', title: d.text }, h('i', { style: `height:${(d.minutes / top) * 88}px` }), h('span', null, d.label))))),
+      h('section', { className: 'memo' }, h('h2', null, T.memo), h('textarea', { value: kept.memo || '', placeholder: T.memoHint, 'aria-label': T.memo, maxLength: 4000, 'data-at': 'memo', on: { input: (e) => later(e.target.value) } })),
+      h('section', null, h('h2', null, T.left), ...((data.limits || []).length ? data.limits.map((l) => h('div', { className: 'lim' + (l.left < 30 ? ' low' : '') }, h('b', null, l.tool), h('span', { className: 'num' }, l.text), h('i', null, h('i', { style: `width:${l.left}%` })))) : [h('p', { className: 'none' }, T.noleft)])))
+  }
+  function draw() {
+    if (!data) return
+    const on = document.activeElement
+    const at = on?.dataset?.at
+    const [from, to] = at && 'selectionStart' in on ? [on.selectionStart, on.selectionEnd] : []
+    const y = scrollY
+    app.replaceChildren(document.documentElement.classList.contains('full') ? full() : card())
+    const back = at && document.querySelector(`[data-at="${at}"]`)
+    if (back) back.focus({ preventScroll: true }), from != null && back.setSelectionRange?.(from, to)
+    scrollTo(0, y)
+  }
+  // Only the numbers that run are touched, so nothing typed is disturbed.
+  setInterval(() => {
+    for (const n of document.querySelectorAll('[data-clock]')) n.textContent = clock()
+    if (!kept.focusEnd) return
+    const s = seconds()
+    const f = document.querySelector('[data-focus]')
+    if (f) f.textContent = `${two(Math.floor(s / 60))}:${two(s % 60)}`
+    const r = document.querySelector('[data-run]')
+    if (r) r.style.width = `${100 - (s / FOCUS) * 100}%`
+    const o = document.querySelector('[data-over]')
+    if (o && !s && !o.textContent) draw()
+  }, 1000)
+  addEventListener('message', (e) => {
+    if (e.data?.type !== 'vibemon:data') return
+    data = e.data.payload
+    T = WORDS[data?.lang] || WORDS.en
+    const memo = document.activeElement?.dataset?.at === 'memo' ? document.activeElement.value : null
+    kept = e.data.kept && typeof e.data.kept === 'object' ? { ...e.data.kept } : {}
+    if (memo != null) kept.memo = memo
+    work = Array.isArray(e.data.work) ? e.data.work : []
+    draw()
+  })
+  post('tile:ready')
+})()
+</script>
+</body>
+</html>

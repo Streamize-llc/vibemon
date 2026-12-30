@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Year in review</title>
+<style>
+/*PAGE_CSS*/
+body{background:#ff5d73;color:#211e19}
+.card .sun{position:absolute;left:-34px;top:-52px;width:196px;height:196px;border-radius:50%;background:#ffda61}
+.card .plum{position:absolute;right:-26px;bottom:-60px;width:170px;height:170px;border-radius:50%;background:#7a1f4b}
+.card .big{position:absolute;left:20px;top:13px}
+.card .big span{font-size:14px;font-weight:620}
+.card .big b{display:block;font-size:50px;font-weight:800;letter-spacing:-.07em;line-height:1.05}
+.card .tags{position:absolute;left:20px;right:20px;top:95px;display:grid;justify-items:start;gap:5px}
+.card .tags span{background:#fffef5;padding:6px 12px;font-weight:620;max-width:100%}
+.card .tags span+span{background:#211e19;color:#fffef5}
+section{position:relative;overflow:hidden;padding:64px 60px;min-height:440px;display:flex;flex-direction:column;justify-content:center}
+section>*{position:relative}
+section h2{font-size:19px;font-weight:640;letter-spacing:-.03em}
+section .huge,.card .big b{font-variant-numeric:normal}section .huge{font-size:clamp(64px,13vw,168px);font-weight:830;letter-spacing:-.075em;line-height:.98;margin:6px 0 10px}
+section p{font-size:18px;letter-spacing:-.03em;max-width:32em;line-height:1.5}
+section .mid{font-size:clamp(34px,5.4vw,66px);font-weight:790;letter-spacing:-.06em;line-height:1.1;margin:8px 0 12px;overflow-wrap:anywhere}
+.one{background:#ff5d73;min-height:min(78vh,620px)}
+.one .sun{position:absolute;left:-120px;top:-190px;width:560px;height:560px;border-radius:50%;background:#ffda61}
+.one .plum{position:absolute;right:-110px;bottom:-240px;width:480px;height:480px;border-radius:50%;background:#7a1f4b}
+.day{background:#ffda61}
+.day .bars{display:flex;align-items:flex-end;gap:3px;height:150px;margin-top:30px}
+.day .bars i{flex:1;background:#211e19;min-height:2px}.day .bars i.top{background:#e23f57}
+.who{background:#7a1f4b;color:#fffef5}
+.who ol{margin-top:22px;display:grid;gap:12px;max-width:760px}
+.who li{display:grid;grid-template-columns:36px minmax(0,1fr) auto;align-items:center;gap:14px;font-size:19px}
+.who li i{display:block;height:12px;background:#ff5d73;grid-column:2/4}
+.who li b{font-size:24px;color:#ffda61}
+.when{background:#302e43;color:#fffef5}
+.when ol{display:grid;grid-template-columns:repeat(24,minmax(0,1fr));gap:3px;height:120px;align-items:end;margin-top:26px}
+.when ol i{background:#6d68a0;min-height:3px}.when ol i.top{background:#ffda61}
+.when small{display:flex;justify-content:space-between;margin-top:8px;font-size:12.5px;color:#d5d1ef}
+.alias{background:#fffef5}
+.alias .face{display:flex;gap:34px;align-items:center;flex-wrap:wrap}
+.alias svg{width:180px}
+.alias ul{display:flex;flex-wrap:wrap;gap:8px;margin-top:20px}
+.alias li{background:#ffe2e6;padding:8px 14px;font-weight:580}
+.alias button{background:#211e19;color:#fffef5;min-height:50px;font-size:16px;padding:0 22px;margin-top:28px;align-self:flex-start}
+.note{background:#211e19;color:#d9d4c6;padding:22px 60px 30px;font-size:13px}
+@media (max-width:859px){section{padding:46px 20px;min-height:380px}.note{padding:20px 20px 30px}.alias svg{width:130px}section p{font-size:16.5px}.who li{font-size:16px;gap:10px;grid-template-columns:24px minmax(0,1fr) auto}.who li b{font-size:18px}.day .bars{gap:1px;height:110px}.when ol{gap:2px}.one .sun{width:420px;height:420px;left:-130px;top:-140px}.one .plum{width:300px;height:300px;bottom:-150px}}
+</style>
+</head>
+<body>
+<main id="app"></main>
+<script>
+(() => {
+/*PAGE_JS*/
+/** The year up to today, as far back as the records go. */
+const facts = () => {
+  const year = data.today.slice(0, 4)
+  const list = daysOf(data.pastDays).filter((d) => d.date.startsWith(year))
+  const y = data.year
+  const tools = new Map()
+  for (const d of list) for (const w of d.work || []) if (w.tool) tools.set(w.tool, (tools.get(w.tool) || 0) + 1)
+  const hour = (data.hours || []).reduce((a, x) => (x.minutes > (a?.minutes || 0) ? x : a), null)
+  return { year, list, m: y.minutes, days: y.days, by: y.projects.map((p) => [p.name, p.minutes]), tools: [...tools].sort((a, b) => b[1] - a[1]), top: y.best, best: y.streak, hour, since: y.since, sessions: y.sessions }
+}
+const kind = (x) => (!x.hour ? 'new' : x.hour.hour < 6 ? 'night' : x.hour.hour < 12 ? 'morning' : x.hour.hour < 18 ? 'noon' : 'evening')
+start({
+  words: {
+    ko: { title: '나의 {y}년', hours: '{n}시간', none: '아직 돌아볼 기록이 없어요', none2: '일한 날이 생기면 한 해가 채워져요', top: '가장 긴 날은 {d}, {t}', lead: '{d}부터 {n}일을 일했어요.', part: '기록은 {d}부터 있어요. 플러그인을 켜 두면 앞으로의 날이 계속 쌓여요.', long: '가장 오래 일한 날', long2: '그날은 {t} 동안 일했어요. 가장 길게 이어서 일한 건 {n}일이에요.', who: '가장 많이 함께한 프로젝트', when: '요즘 가장 바쁜 때', when2: '최근 7일의 시간대예요.', alias: '그래서 나는', copy: '결산 글 복사', copied: '복사했어요', sess: '세션 {n}번', days: '{n}일 일함', row: '{n}일 연속', tool: '{t}와 가장 자주',
+      kinds: { night: '새벽형 개발자예요', morning: '아침형 개발자예요', noon: '한낮의 개발자예요', evening: '저녁형 개발자예요', new: '이제 막 시작했어요' }, why: { night: '모두 잠든 뒤에 가장 많이 일해요.', morning: '하루를 코드로 열어요.', noon: '해가 떠 있을 때 가장 많이 일해요.', evening: '해가 지면 손이 빨라져요.', new: '첫 주가 지나면 별명이 생겨요.' } },
+    en: { title: 'My {y}', hours: '{n} hr', none: 'Nothing to look back on yet', none2: 'The year fills up as you work', top: 'Longest day: {d}, {t}', lead: '{n} days of work since {d}.', part: 'The records begin on {d}. Keep this plugin on and the days ahead are kept too.', long: 'The longest day', long2: '{t} of work that day. The longest run was {n} days in a row.', who: 'The projects you spent it with', when: 'Your busiest hour lately', when2: 'Hours of the last 7 days.', alias: 'Which makes you', copy: 'Copy the summary', copied: 'Copied', sess: '{n} sessions', days: '{n} days worked', row: '{n} in a row', tool: 'Mostly with {t}',
+      kinds: { night: 'a night owl', morning: 'an early bird', noon: 'a daylight builder', evening: 'an evening builder', new: 'just getting started' }, why: { night: 'Most of it happens when everyone is asleep.', morning: 'The day opens with code.', noon: 'Most of it happens while the sun is up.', evening: 'Your hands get faster after sunset.', new: 'A nickname comes after the first week.' } },
+  },
+  card() {
+    const x = facts()
+    const k = kind(x)
+    return h('div', { className: 'card' }, h('div', { className: 'sun' }), h('div', { className: 'plum' }), h('div', { className: 'big' }, h('span', null, say(T.title, { y: x.year })), h('b', { className: 'num' }, say(T.hours, { n: num(x.m / 60, { maximumFractionDigits: 0 }) }))),
+      h('div', { className: 'tags' }, h('span', { className: 'cut' }, x.top ? say(T.top, { d: shortDate(x.top.date), t: hours(x.top.minutes) }) : T.none), h('span', { className: 'cut' }, x.top ? (ko ? T.kinds[k] : T.kinds[k][0].toUpperCase() + T.kinds[k].slice(1)) : T.none2)))
+  },
+  full() {
+    const x = facts()
+    const k = kind(x)
+    if (!x.top) return h('section', { className: 'one', style: 'min-height:100vh' }, h('div', { className: 'sun' }), h('div', { className: 'plum' }), h('h2', null, say(T.title, { y: x.year })), h('div', { className: 'mid' }, T.none), h('p', null, T.none2))
+    const bars = x.list.slice(innerWidth < 860 ? -60 : -120)
+    const most = x.top.minutes
+    const text = () => [say(T.title, { y: x.year }), `${say(T.hours, { n: num(x.m / 60, { maximumFractionDigits: 0 }) })}, ${say(T.days, { n: num(x.days) })}, ${say(T.sess, { n: num(x.sessions) })}`, say(T.top, { d: shortDate(x.top.date), t: hours(most) }), x.by[0] && `${T.who}: ${x.by.slice(0, 3).map((p) => p[0]).join(', ')}`, `${T.alias} ${T.kinds[k]}`].filter(Boolean).join('\n')
+    return [
+      h('section', { className: 'one' }, h('div', { className: 'sun' }), h('div', { className: 'plum' }), h('h2', null, say(T.title, { y: x.year })), h('div', { className: 'huge num' }, say(T.hours, { n: num(x.m / 60, { maximumFractionDigits: 0 }) })), h('p', null, say(T.lead, { d: shortDate(x.since), n: num(x.days) }))),
+      h('section', { className: 'day' }, h('h2', null, T.long), h('div', { className: 'mid' }, dateText(x.top.date)), h('p', null, say(T.long2, { t: long(most), n: x.best })), h('div', { className: 'bars', 'aria-hidden': 'true' }, bars.map((d) => h('i', { className: d.date === x.top.date ? 'top' : '', style: `height:${Math.max(2, (d.minutes / most) * 100)}%` })))),
+      h('section', { className: 'who' }, h('h2', null, T.who), h('div', { className: 'mid' }, x.by[0]?.[0] || ''), h('ol', null, x.by.slice(0, 5).map(([n, m], i) => h('li', null, h('span', { className: 'num' }, i + 1), h('span', { className: 'cut' }, n), h('b', { className: 'num' }, hours(m)), h('i', { style: `width:${Math.max(2, (m / x.by[0][1]) * 100)}%` }))))),
+      x.hour && h('section', { className: 'when' }, h('h2', null, T.when), h('div', { className: 'mid' }, x.hour.text), h('p', null, T.when2), h('ol', { 'aria-hidden': 'true' }, data.hours.map((o) => h('i', { className: o === x.hour ? 'top' : '', style: `height:${(o.minutes / x.hour.minutes) * 100}%` }))), h('small', null, h('span', null, data.hours[0].text), h('span', null, data.hours[12]?.text), h('span', null, data.hours[23]?.text))),
+      h('section', { className: 'alias' }, h('div', { className: 'face' }, pic('0 0 23 20', bug('#ff5d73', k === 'night' ? 3 : 0), { class: 'dots' }), h('div', { style: 'min-width:0' }, h('h2', null, T.alias), h('div', { className: 'mid' }, T.kinds[k]), h('p', null, T.why[k]))), h('ul', null, [say(T.days, { n: num(x.days) }), say(T.sess, { n: num(x.sessions) }), say(T.row, { n: x.best }), x.tools[0] && say(T.tool, { t: x.tools[0][0] })].filter(Boolean).map((t) => h('li', null, t))), press('copy', copied ? T.copied : T.copy, () => copy(text()))),
+      h('div', { className: 'note' }, say(T.part, { d: shortDate(x.since) })),
+    ]
+  },
+})
+})()
+</script>
+</body>
+</html>

@@ -1,0 +1,177 @@
+{
+  "source": "codex",
+  "version": "0.177.4",
+  "fixture": "invented",
+  "scenarios": [
+    {
+      "name": "start and return",
+      "phase": "idle",
+      "events": [
+        {
+          "hook_event_name": "SessionStart"
+        },
+        {
+          "hook_event_name": "UserPromptSubmit"
+        },
+        {
+          "hook_event_name": "Stop"
+        }
+      ]
+    },
+    {
+      "name": "no message contents",
+      "phase": "working",
+      "events": [
+        {
+          "hook_event_name": "UserPromptSubmit"
+        }
+      ]
+    },
+    {
+      "name": "missing completion",
+      "phase": "unknown",
+      "events": [
+        {
+          "hook_event_name": "UserPromptSubmit"
+        },
+        {
+          "hook_event_name": "PermissionRequest"
+        }
+      ],
+      "elapsed": 901000
+    },
+    {
+      "name": "session ends",
+      "phase": "ended",
+      "events": [
+        {
+          "hook_event_name": "SessionStart"
+        },
+        {
+          "hook_event_name": "SessionEnd"
+        }
+      ]
+    },
+    {
+      "name": "interrupted",
+      "phase": "stopped",
+      "events": [
+        {
+          "hook_event_name": "UserPromptSubmit"
+        },
+        {
+          "hook_event_name": "Interrupt"
+        }
+      ]
+    },
+    {
+      "name": "permission required",
+      "phase": "review",
+      "events": [
+        {
+          "hook_event_name": "UserPromptSubmit"
+        },
+        {
+          "hook_event_name": "PermissionRequest",
+          "tool_name": "Bash",
+          "tool_input": {
+            "command": "echo synthetic-argument"
+          }
+        }
+      ]
+    },
+    {
+      "name": "reported error",
+      "phase": "failed",
+      "events": [
+        {
+          "hook_event_name": "UserPromptSubmit"
+        },
+        {
+          "hook_event_name": "PostToolUse",
+          "tool_response": {
+            "exit_code": 49
+          }
+        }
+      ]
+    },
+    {
+      "name": "resumed",
+      "phase": "working",
+      "events": [
+        {
+          "hook_event_name": "UserPromptSubmit"
+        },
+        {
+          "hook_event_name": "Stop"
+        },
+        {
+          "hook_event_name": "SessionStart"
+        },
+        {
+          "hook_event_name": "UserPromptSubmit"
+        }
+      ]
+    },
+    {
+      "name": "compact and continue",
+      "phase": "working",
+      "events": [
+        {
+          "hook_event_name": "UserPromptSubmit"
+        },
+        {
+          "hook_event_name": "PreCompact"
+        },
+        {
+          "hook_event_name": "PostCompact"
+        }
+      ]
+    },
+    {
+      "name": "tool without exit code",
+      "phase": "working",
+      "events": [
+        {
+          "hook_event_name": "UserPromptSubmit"
+        },
+        {
+          "hook_event_name": "PostToolUse",
+          "tool_name": "Bash",
+          "tool_response": {
+            "output": "synthetic-output"
+          }
+        }
+      ]
+    },
+    {
+      "name": "retry without request ID",
+      "phase": "working",
+      "events": [
+        {
+          "hook_event_name": "UserPromptSubmit"
+        },
+        {
+          "hook_event_name": "PostModelRequest",
+          "attempt_number": 1,
+          "token_usage": {
+            "input_tokens": 91,
+            "output_tokens": 9,
+            "cached_input_tokens": 31
+          }
+        },
+        {
+          "hook_event_name": "PostModelRequest",
+          "attempt_number": 2,
+          "token_usage": {
+            "input_tokens": 91,
+            "output_tokens": 9,
+            "cached_input_tokens": 31
+          }
+        }
+      ],
+      "tokens": 200,
+      "retries": 1
+    }
+  ]
+}

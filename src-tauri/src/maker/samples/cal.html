@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Work calendar</title>
+<style>
+/*PAGE_CSS*/
+body{background:#fff}
+.card{padding:12px 16px}
+.card .week{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
+.card .week>div{text-align:center;font-size:12px;font-weight:600;min-width:0}
+.col{position:relative;background:#f6f3ea}
+.today .col{background:#fff0bd}
+.card .col{height:122px;margin-top:4px}
+.col i{position:absolute;left:0;right:0;background:var(--c)}
+.wrap{display:grid;grid-template-columns:minmax(0,1fr) 330px;min-height:100vh}
+.left{padding:30px 28px 44px 34px;min-width:0}
+.left h1{font-size:30px;letter-spacing:-.05em;line-height:1.2;font-weight:750}
+.left>p{color:#5f584a;margin-top:3px}
+.keys{display:flex;flex-wrap:wrap;gap:6px;margin:16px 0 18px}
+.keys button{background:#f6f3ea;font-weight:560;display:flex;align-items:center;gap:8px;max-width:100%}
+.keys button:before{content:"";width:11px;height:11px;background:var(--c);flex:none}
+.keys button.all:before{display:none}
+.keys button[aria-pressed=true]{background:#211e19;color:#fff}
+.grid{display:grid;grid-template-columns:44px repeat(7,minmax(0,1fr));gap:0 5px}
+.grid button.day{all:unset;box-sizing:border-box;cursor:pointer;display:block;min-width:0}
+.grid button.day:focus-visible{outline:2px solid #211e19;outline-offset:2px}
+.grid .head{height:52px;text-align:center;font-size:13px;line-height:1.35;padding-top:5px;border-bottom:3px solid #0000}
+.grid .head b{display:block;font-size:18px;letter-spacing:-.03em}
+.grid [aria-pressed=true] .head{border-color:#211e19}
+.grid .col{height:calc(var(--h)*30px);background-image:linear-gradient(#e6e0cf 1px,#0000 1px);background-size:100% 30px}
+.grid .col i{border-left:3px solid #00000033;overflow:hidden;color:#fff;font-style:normal;font-size:12px;line-height:16px;font-weight:600;padding:3px 3px 3px 4px}
+.grid .col i .cut{display:block}
+.axis{padding-top:52px;font-size:12px;color:#5f584a}
+.axis span{display:block;height:30px;transform:translateY(-8px)}
+aside{background:#f6f3ea;padding:32px 26px 44px;min-width:0}
+aside h2{font-size:21px;letter-spacing:-.04em;line-height:1.3}
+aside>p{color:#5f584a;margin-top:2px}
+aside ul{margin-top:18px;display:grid;grid-template-columns:minmax(0,1fr);gap:8px}
+aside li,aside li button{background:#fff;border-radius:0}
+aside li{border-left:5px solid var(--c)}
+.item{all:unset;box-sizing:border-box;display:block;width:100%;padding:12px 14px}
+button.item{cursor:pointer}button.item:focus-visible{outline:2px solid #211e19}
+.item b{display:block;overflow-wrap:anywhere;line-height:1.4}
+.item small{color:#5f584a;font-size:12.5px;overflow-wrap:anywhere}
+@media (max-width:859px){.wrap{grid-template-columns:minmax(0,1fr)}.left{padding:20px 12px 28px}.left h1{font-size:25px}.grid{grid-template-columns:26px repeat(7,minmax(0,1fr));gap:0 3px}.grid .col{height:calc(var(--h)*24px);background-size:100% 24px}.grid .col i{font-size:0;padding:0}.axis span{height:24px;font-size:11.5px}aside{padding:24px 16px 40px}}
+</style>
+</head>
+<body>
+<main id="app"></main>
+<script>
+(() => {
+/*PAGE_JS*/
+let at = ''
+const TONES = ['#305b4c', '#b84a33', '#35568b', '#95600a', '#603cab', '#23727a', '#a23a6b', '#57504a']
+const tones = () => new Map((data.projects || []).map((p, i) => [p.name, TONES[Math.min(i, TONES.length - 1)]]))
+/** Runs of hours worked on one project in one day, as [from, to). Two on the
+ * same hour stand side by side. */
+const blocks = (day, only) => {
+  const list = []
+  for (const p of data.projects || []) {
+    if (only && p.name !== only) continue
+    const row = p.minutesByHour?.[day] || []
+    let from = -1
+    for (let x = 0; x <= 24; x++) {
+      const on = x < 24 && row[x] >= 5
+      if (on && from < 0) from = x
+      if (!on && from >= 0) list.push({ name: p.name, from, to: x, m: sum(row.slice(from, x)) }), (from = -1)
+    }
+  }
+  list.sort((a, b) => a.from - b.from || b.m - a.m)
+  const lanes = []
+  for (const b of list) { let n = lanes.findIndex((end) => end <= b.from); if (n < 0) n = lanes.length; lanes[n] = b.to; b.lane = n }
+  for (const b of list) b.of = Math.max(...list.filter((o) => o.from < b.to && o.to > b.from).map((o) => o.lane)) + 1
+  return list
+}
+/** The hours that hold work, with one to spare on both sides. */
+const range = (all) => {
+  const b = all.flat()
+  if (!b.length) return [9, 19]
+  const from = Math.max(0, Math.min(...b.map((x) => x.from)) - 1), to = Math.min(24, Math.max(...b.map((x) => x.to)) + 1)
+  return to - from < 8 ? [Math.max(0, to - 8), Math.max(8, to)] : [from, to]
+}
+const put = (b, [from, to], tone, named) => h('i', { style: `--c:${tone.get(b.name)};top:${((b.from - from) / (to - from)) * 100}%;height:calc(${((b.to - b.from) / (to - from)) * 100}% - 2px);left:${(b.lane / b.of) * 100}%;right:${100 - ((b.lane + 1) / b.of) * 100}%`, title: `${b.name} ${b.from}:00–${b.to}:00` }, named && b.of < 3 && (b.to - b.from > 1 ? b.name : h('span', { className: 'cut' }, b.name)))
+start({
+  words: {
+    ko: { title: '이번 주 {t}', none: '이번 주에는 아직 기록이 없어요', lead: '최근 7일을 시간대로 펼쳤어요. 날짜를 누르면 그날 한 일이 나와요.', all: '모두', day: '{t} 일했어요', rest: '쉰 날이에요', open: '세션 열기', passed: '테스트 통과', failed: '테스트 실패', more: '그 밖의 세션은 날짜 기록에 없어요', keys: '프로젝트' },
+    en: { title: '{t} this week', none: 'Nothing recorded this week yet', lead: 'The last 7 days, hour by hour. Press a day to see what was done.', all: 'All', day: '{t} of work', rest: 'A day off', open: 'Open session', passed: 'tests passed', failed: 'tests failed', more: '', keys: 'Project' },
+  },
+  card() {
+    const tone = tones()
+    const all = data.days.map((_, i) => blocks(i))
+    const span = range(all)
+    return h('div', { className: 'card' }, h('div', { className: 'week' }, data.days.map((d, i) => h('div', { className: d.today ? 'today' : '' }, d.label, h('div', { className: 'col' }, all[i].map((b) => put(b, span, tone)))))))
+  },
+  full() {
+    const tone = tones()
+    const names = (data.projects || []).filter((p) => p.minutes > 0)
+    const only = names.some((p) => p.name === kept.only) ? kept.only : ''
+    const all = data.days.map((_, i) => blocks(i, only))
+    const span = range(all)
+    const day = data.days.find((d) => d.date === at) || data.days.findLast((d) => d.minutes) || data.days[6]
+    const rows = once((data.sessions || []).filter((s) => s.date === day.date && (!only || s.project === only)))
+    return h('div', { className: 'wrap' },
+      h('section', { className: 'left' }, h('h1', null, data.totalMinutes ? say(T.title, { t: data.totalText }) : T.none), h('p', null, T.lead),
+        h('div', { className: 'keys', role: 'group', 'aria-label': T.keys }, press('k', T.all, () => keep({ only: '' }), { className: 'all', 'aria-pressed': String(!only) }), names.slice(0, 12).map((p, i) => press('k' + i, h('span', { className: 'cut' }, p.name), () => keep({ only: only === p.name ? '' : p.name }), { style: `--c:${tone.get(p.name)}`, 'aria-pressed': String(only === p.name) }))),
+        h('div', { className: 'grid', style: `--h:${span[1] - span[0]}` }, h('div', { className: 'axis num', 'aria-hidden': 'true' }, Array.from({ length: span[1] - span[0] }, (_, i) => h('span', null, (span[0] + i) % 2 ? '' : innerWidth < 860 ? span[0] + i : ko ? `${span[0] + i}시` : `${(span[0] + i) % 12 || 12} ${span[0] + i < 12 ? 'AM' : 'PM'}`))),
+          data.days.map((d, i) => press('d' + d.date, h('div', { className: 'head' }, d.label, h('b', { className: 'num' }, Number(d.date.slice(8)))), () => ((at = d.date), draw()), { className: 'day' + (d.today ? ' today' : ''), 'aria-pressed': String(d === day), title: `${dateText(d.date)}, ${d.text}` }, h('div', { className: 'col' }, all[i].map((b) => put(b, span, tone, true))))))),
+      h('aside', null, h('h2', null, dateText(day.date)), h('p', null, day.minutes ? say(T.day, { t: day.text }) : T.rest), rows.length > 0 && h('ul', null, rows.map((s, i) => {
+        const inside = [h('b', null, s.title), h('small', null, [s.project, s.tool, s.text, s.tests === 'passed' ? T.passed : s.tests === 'failed' ? T.failed : ''].filter(Boolean).join(' · '))]
+        return h('li', { style: `--c:${tone.get(s.project) || '#57504a'}` }, s.open ? press('s' + i, inside[0], () => post('tile:open', { id: s.open }), { className: 'item' }, inside[1]) : h('div', { className: 'item' }, inside))
+      }))))
+  },
+})
+})()
+</script>
+</body>
+</html>

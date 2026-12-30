@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>A pet that grows as you work</title>
+<style>
+/*PAGE_CSS*/
+body{background:#bfe6d3;color:#14382b}
+.card .ground{position:absolute;left:0;right:0;bottom:0;height:30px;background:#7dbb9a}
+.card .pet{position:absolute;left:20px;bottom:7px;width:120px;height:137px}
+.card .pet svg{width:100%;height:100%}
+.card .tell{position:absolute;right:16px;top:13px;width:calc(100% - 172px);max-width:220px}
+.card .tell b{display:block;font-size:18px;letter-spacing:-.035em}
+.card .tell span{display:block;margin-top:7px;font-size:12px}
+.card .tell p{margin-top:9px;line-height:1.4}
+.bar{height:14px;background:#fff;padding:3px;margin-top:4px}.bar i{display:block;height:100%;background:#ff9f3d;min-width:3px}
+.scene{position:relative;height:min(56vh,470px);min-height:340px;overflow:hidden;background:#bfe6d3}
+.scene.night{background:#2f4a68}.scene.rain{background:#a9c7cc}
+.scene>svg{position:absolute;inset:0;width:100%;height:100%}
+.scene button.pet{all:unset;cursor:pointer;position:absolute;left:50%;bottom:52px;width:240px;height:274px;margin-left:-120px}
+.scene button.pet svg{width:100%;height:100%}
+.scene button.pet:focus-visible{outline:3px solid #14382b;outline-offset:4px}
+.pet .hop{animation:hop 2.4s steps(4) infinite}@keyframes hop{50%{transform:translateY(-.5px)}}
+.pet.up svg{animation:up .5s steps(5) 2}@keyframes up{50%{transform:translateY(-26px)}}
+.bub{position:absolute;left:50%;bottom:326px;transform:translateX(-50%);background:#fff;color:#14382b;padding:9px 15px;font-weight:620;max-width:86%;text-align:center}
+.bub:after{content:"";position:absolute;left:50%;bottom:-8px;width:12px;height:8px;margin-left:-6px;background:#fff}
+.head{position:absolute;left:28px;top:24px;z-index:2}
+.head h1{font-size:30px;letter-spacing:-.045em;line-height:1.15;font-weight:740}
+.head p{margin-top:4px;font-size:15px}
+.scene.night .head{color:#f3f7ff}
+.body{background:#fffdf8;padding:28px 30px 48px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:34px}
+h2{font-size:17px;letter-spacing:-.03em;margin-bottom:12px;font-weight:700}
+.body .bar{height:20px;background:#dfeee6;padding:4px}
+.body p{color:#45584f}
+.eat li{display:grid;grid-template-columns:20px minmax(0,1fr) auto;gap:9px;align-items:center;padding:6px 0}
+.eat i{width:16px;height:16px;border-radius:50% 50% 44% 44%}
+.wear{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px}
+.wear button{background:#eef5f0;padding:8px 2px 7px;min-height:96px;display:flex;flex-direction:column;align-items:center;justify-content:space-between;font-size:12px;font-weight:580}
+.wear button[aria-pressed=true]{background:#ffda61}
+.wear button:disabled{background:#f4f3ee;color:#5f655f;opacity:1}
+.wear button:disabled svg{opacity:.3}
+.wear svg{width:54px;height:52px}
+.tone{display:flex;gap:8px;margin-top:14px;flex-wrap:wrap}
+.tone button{width:40px;padding:0;min-height:40px}
+.tone button[aria-pressed=true]{box-shadow:0 0 0 3px #fffdf8,0 0 0 6px #14382b}
+.body input{background:#eef5f0;font-weight:620;font-size:16px;min-height:44px}
+.facts{margin-top:16px;display:grid;gap:7px}
+.facts div{display:flex;justify-content:space-between;gap:10px}
+.facts dd{font-weight:640}
+@media (max-width:859px){.body{grid-template-columns:minmax(0,1fr);padding:24px 18px 40px;gap:30px}.head{left:18px;right:18px;top:18px}.head h1{font-size:26px}.scene{height:460px}.scene button.pet{width:200px;height:228px;margin-left:-100px}.bub{bottom:284px}}
+</style>
+</head>
+<body>
+<main id="app"></main>
+<script>
+(() => {
+/*PAGE_JS*/
+let said = '', turn = 0
+// One level for every step of work: the first come quickly, later ones slowly.
+const need = (level) => Math.round(25 * (level - 1) * level)
+const levelOf = (m) => { let n = 1; while (need(n + 1) <= m) n++; return n }
+const WEAR = [
+  { id: 'none', at: 1, d: [] },
+  { id: 'leaf', at: 2, d: [[r(11, -3, 1, 4), '#26694f'], [r(12, -5, 4, 2) + r(12, -3, 3, 1), '#4fae7c'], [r(8, -4, 3, 2), '#4fae7c']] },
+  { id: 'cap', at: 4, d: [[r(4, 1, 14, 3), '#a93a1e'], [r(6, -1, 10, 2), '#d95f3b'], [r(16, 3, 6, 1), '#a93a1e']] },
+  { id: 'scarf', at: 6, d: [[r(2, 14, 19, 2), '#ff7a3d'], [r(15, 16, 3, 4), '#d95f3b']] },
+  { id: 'glasses', at: 8, d: [['M5 7h7v7H5zM6 8v5h5V8zM12 7h7v7h-7zM13 8v5h5V8z', '#211e19']] },
+  { id: 'crown', at: 11, d: [['M5 2h13V-3h-2v2h-2v-3h-1v-1h-3v1h-1v3H7v-2H5z', '#ffda61'], [r(11, -1, 1, 2), '#d95f3b']] },
+  { id: 'cape', at: 15, d: [['M2 6h19v3h2v4h1v4h1v3H-2v-3h1v-4h1V9h2z', '#603cab'], ['M7 18h2v2H7zM14 18h2v2h-2z', '#4b2d8c']] },
+  { id: 'star', at: 20, d: [['M10 -7h3v2h3v2h-2v3h-5v-3H7v-2h3z', '#ffda61', 'hop']] },
+]
+const TONES = ['#305b4c', '#35568b', '#603cab', '#a93a1e', '#8a5a12', '#211e19']
+const state = () => {
+  const list = daysOf(data.pastDays)
+  const fed = data.all?.minutes || sum(list, (d) => d.minutes)
+  const level = Math.max(levelOf(fed), Math.min(99, Number(kept.level) || 0))
+  const last = list.at(-1)
+  const rest = last ? gap(last.date) : 0
+  // Four hours over today and yesterday fill it up.
+  const lately = sum(list.filter((d) => gap(d.date) < 2), (d) => d.minutes)
+  const full = Math.min(100, Math.round(lately / 2.4))
+  const next = WEAR.find((w) => w.at > level)
+  const left = next && Math.max(0, need(next.at) - fed)
+  return { list, fed, level, rest, full, next, left, asleep: list.length > 0 && rest > 1, egg: !list.length }
+}
+const named = () => (kept.name || '').trim() || T.name
+const worn = (s) => {
+  const got = WEAR.filter((w) => w.at <= s.level)
+  return got.find((w) => w.id === kept.wear) || got.at(-1)
+}
+const drawn = (s) => {
+  if (s.egg) return pic('-3 -8 29 33', [['M9 1h5v2h2v3h2v4h1v6h-1v2h-2v2H7v-2H5v-2H4v-6h1V6h2V3h2z', '#fffef5'], [r(8, 7, 3, 3) + r(13, 12, 3, 3) + r(8, 15, 2, 2), '#7dbb9a']], { class: 'dots', preserveAspectRatio: 'xMidYMax meet' })
+  const wear = worn(s)
+  const behind = wear.id === 'cape'
+  return pic('-3 -8 29 33', [behind && [wear.d], [r(2, 20, 19, 1), '#00000022'], [bug(TONES.includes(kept.tone) ? kept.tone : TONES[0], s.asleep ? -1 : 0), '', 'hop'], !behind && [wear.d], s.asleep && ['M20 -4h4v1h-1v1h-1v1h2v1h-4v-1h1v-1h1v-1h-2z', '#14382b', 'hop']].map((x) => (x && Array.isArray(x[0]) && x.length === 1 ? [x[0], ''] : x)), { class: 'dots', preserveAspectRatio: 'xMidYMax meet' })
+}
+const mood = (s) => (s.egg ? T.egg : s.asleep ? say(T.asleep, { n: s.rest }) : s.next ? say(T.next, { time: hours(s.left), what: T.wear[s.next.id] }) : T.grown)
+const land = (night) => pic('0 0 1200 470', [
+  ...(night ? [[Array.from({ length: 26 }, (_, i) => r((i * 173) % 1190, (i * 67) % 200, 4, 4)).join(''), '#cfe0ff'], ['M980 50h36v8h8v8h8v36h-8v8h-8v8h-36v-8h-8v-8h-8V66h8v-8h8z', '#ffe897']] : [['M960 46h48v8h8v8h8v48h-8v8h-8v8h-48v-8h-8v-8h-8V62h8v-8h8z', '#ffda61'], [r(330, 96, 110, 16) + r(354, 80, 60, 16) + r(700, 140, 90, 14) + r(722, 126, 46, 14), '#e6f6ee']]),
+  [r(0, 290, 1200, 180), night ? '#3f6e58' : '#94cbae'], [r(80, 262, 200, 28) + r(120, 242, 110, 20) + r(860, 270, 260, 20) + r(920, 250, 120, 20), night ? '#3f6e58' : '#94cbae'],
+  [r(0, 360, 1200, 110), night ? '#2f5745' : '#7dbb9a'], [Array.from({ length: 22 }, (_, i) => r(20 + ((i * 211) % 1150), 380 + ((i * 37) % 80), 10, 4)).join(''), night ? '#3f6e58' : '#94cbae'],
+  [r(150, 330, 12, 34) + r(1010, 326, 12, 38), '#6a431d'], [r(126, 280, 60, 50) + r(138, 266, 36, 14) + r(982, 270, 68, 56) + r(996, 254, 40, 16), night ? '#26523f' : '#3f8d66'],
+], { class: 'dots land', preserveAspectRatio: 'xMidYMax slice' })
+start({
+  words: {
+    ko: { name: '뚝딱이', full: '배부름', egg: '작업을 시작하면 알을 깨고 나와요', asleep: '{n}일째 조용해서 졸고 있어요', next: '{time} 더 일하면 {what} 얻어요', grown: '다 자랐어요. 이제 같이 노는 일만 남았어요', since: '함께한 지 {n}일째', eat: '이번 주에 먹은 것', eat2: '일한 시간을 먹어요. 어제와 오늘 네 시간이면 배가 꽉 차요.', none: '이번 주에는 아직 먹은 것이 없어요.', closet: '옷장', closet2: '레벨이 오르면 하나씩 얻어요.', at: 'Lv.{n}에', me: '이름', tone: '몸 색', fed: '지금까지 먹은 시간', days: '일한 날', row: '이어서 일한 날', dayn: '{n}일', poke: ['{name} 맛있었어요', '오늘은 {time} 먹었어요', '쓰다듬어 줘서 좋아요', '다음 간식은 뭐예요?'], hush: '쿨쿨…',
+      wear: { none: '맨몸', leaf: '새싹을', cap: '모자를', scarf: '목도리를', glasses: '안경을', crown: '왕관을', cape: '망토를', star: '별을' }, short: { none: '맨몸', leaf: '새싹', cap: '모자', scarf: '목도리', glasses: '안경', crown: '왕관', cape: '망토', star: '별' } },
+    en: { name: 'Tinker', full: 'Fullness', egg: 'It hatches when you start working', asleep: 'Dozing after {n} quiet days', next: '{time} more work earns {what}', grown: 'All grown up. Only fun is left', since: 'Day {n} together', eat: 'What it ate this week', eat2: 'It eats the time you work. Four hours over two days fill it up.', none: 'Nothing to eat yet this week.', closet: 'Closet', closet2: 'A new one comes as it grows.', at: 'At Lv.{n}', me: 'Name', tone: 'Colour', fed: 'Time eaten so far', days: 'Days worked', row: 'Days in a row', dayn: '{n}', poke: ['{name} was tasty', 'I ate {time} today', 'That feels nice', 'What is the next snack?'], hush: 'Zzz…',
+      wear: { none: 'nothing', leaf: 'a sprout', cap: 'a cap', scarf: 'a scarf', glasses: 'glasses', crown: 'a crown', cape: 'a cape', star: 'a star' }, short: { none: 'Nothing', leaf: 'Sprout', cap: 'Cap', scarf: 'Scarf', glasses: 'Glasses', crown: 'Crown', cape: 'Cape', star: 'Star' } },
+  },
+  card() {
+    const s = state()
+    return h('div', { className: 'card' }, h('i', { className: 'ground' }), h('div', { className: 'pet' }, drawn(s)),
+      h('div', { className: 'tell' }, h('b', { className: 'cut' }, `Lv.${s.level} ${named()}`), h('span', null, T.full, h('div', { className: 'bar' }, h('i', { style: `width:${s.full}%` }))), h('p', null, mood(s))))
+  },
+  full() {
+    const s = state()
+    if (s.level > (Number(kept.level) || 1) && !s.egg) setTimeout(() => keep({ level: s.level }, true))
+    const hour = new Date().getHours()
+    const night = hour >= 19 || hour < 6
+    const ate = (data.projects || []).filter((p) => p.minutes)
+    const poke = () => {
+      const lines = T.poke
+      said = s.asleep ? T.hush : say(lines[turn++ % lines.length], { name: ate[0]?.name || T.name, time: (data.days || []).find((d) => d.today)?.text || long(0) })
+      draw()
+      const p = document.querySelector('.scene .pet')
+      p?.classList.add('up')
+      clearTimeout(poke.t)
+      poke.t = setTimeout(() => ((said = ''), draw()), 2600)
+    }
+    const first = data.all?.since || s.list[0]?.date
+    return [
+      h('section', { className: 'scene' + (night ? ' night' : '') }, land(night), h('div', { className: 'head' }, h('h1', { className: 'any' }, `Lv.${s.level} ${named()}`), h('p', null, mood(s))),
+        said && h('div', { className: 'bub', role: 'status' }, said), h('button', { type: 'button', className: 'pet', 'data-at': 'pet', 'aria-label': named(), on: { click: poke } }, drawn(s))),
+      h('div', { className: 'body' },
+        h('section', null, h('h2', null, T.full + ' ' + s.full + '%'), h('div', { className: 'bar' }, h('i', { style: `width:${s.full}%` })), h('p', { style: 'margin-top:10px' }, T.eat2),
+          h('dl', { className: 'facts' }, [[T.fed, long(s.fed)], [T.days, say(T.dayn, { n: num(data.all?.days || s.list.length) })], [T.row, say(T.dayn, { n: num(streak(s.list)) })], first && [ko ? '처음 만난 날' : 'First met', shortDate(first)]].filter(Boolean).map(([a, b]) => h('div', null, h('dt', null, a), h('dd', { className: 'num' }, b))))),
+        h('section', null, h('h2', null, T.eat), ate.length ? h('ul', { className: 'eat' }, ate.slice(0, 8).map((p, i) => h('li', null, h('i', { style: `background:${['#ff9f3d', '#d95f3b', '#4fae7c', '#ffda61', '#7fb0ea', '#b79af0'][i % 6]}` }), h('span', { className: 'cut' }, p.name), h('b', { className: 'num' }, p.text)))) : h('p', null, T.none)),
+        h('section', null, h('h2', null, T.closet), h('div', { className: 'wear' }, WEAR.map((w) => press('w-' + w.id, pic('-3 -8 29 30', [w.id === 'cape' && [w.d.map((x) => [x[0], x[1]])], [bug('#8dbba8')], w.d.length && w.id !== 'cape' && [w.d.map((x) => [x[0], x[1]])]], { class: 'dots' }), () => keep({ wear: w.id }), { disabled: w.at > s.level, 'aria-pressed': String(worn(s) === w), 'aria-label': T.short[w.id] + (w.at > s.level ? ', ' + say(T.at, { n: w.at }) : '') }, h('span', null, w.at > s.level ? say(T.at, { n: w.at }) : T.short[w.id])))),
+          h('label', { style: 'margin-top:20px' }, T.me, field('name', kept.name || '', (x) => keep({ name: x }, true), { placeholder: T.name, maxLength: 16 })),
+          h('div', { className: 'tone', role: 'group', 'aria-label': T.tone }, TONES.map((c, i) => press('t' + i, '', () => keep({ tone: c }), { style: `background:${c}`, 'aria-label': `${T.tone} ${i + 1}`, 'aria-pressed': String((kept.tone || TONES[0]) === c) }))))),
+    ]
+  },
+})
+})()
+</script>
+</body>
+</html>

@@ -1,0 +1,14 @@
+{
+  "identifier": "main",
+  "description": "Local work window, menu bar window and the windows of plugins only. No remote page or generic process, filesystem, network, updater, notification or clipboard capability.",
+  "windows": [
+    "main",
+    "pop",
+    "own-*"
+  ],
+  "permissions": [
+    "core:event:allow-listen",
+    "core:event:allow-unlisten",
+    "core:window:allow-start-dragging"
+  ]
+}

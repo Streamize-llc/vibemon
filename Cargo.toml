@@ -1,0 +1,42 @@
+[workspace]
+resolver = "2"
+members = ["crates/core", "crates/storage", "crates/platform", "crates/relay", "crates/providers", "crates/buddy", "src-tauri"]
+
+[workspace.package]
+version = "0.7.0"
+edition = "2021"
+rust-version = "1.94"
+publish = false
+license = "Apache-2.0"
+
+[workspace.dependencies]
+crew-core = { path = "crates/core" }
+crew-storage = { path = "crates/storage" }
+crew-platform = { path = "crates/platform" }
+crew-providers = { path = "crates/providers" }
+buddy = { path = "crates/buddy" }
+serde = { version="1.0", features = ["derive"] }
+serde_json = "1.0"
+sha2 = "0.10"
+hex = "0.4"
+rand = "0.8"
+regex = "1"
+jiff = {version="=1.1.1",default-features=false,features=["std"]}
+uuid = {version="1",features=["v4","serde"]}
+zeroize = {version="1", features=["derive"]}
+base64 = "0.22"
+tempfile="3"
+url = "2"
+libc="0.2"
+chacha20poly1305="0.10"
+tokio = { version="1", features=["rt-multi-thread", "macros","sync","time","io-util","net","process"] }
+reqwest = { version="0.12", default-features=false, features=["json","native-tls","multipart","blocking"] }
+
+[profile.dev]
+debug = 0
+
+[profile.release]
+strip = "symbols"
+codegen-units = 8
+lto = "thin"
+

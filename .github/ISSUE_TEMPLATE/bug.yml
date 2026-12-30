@@ -1,0 +1,34 @@
+name: Reproducible bug
+description: Report a bug with invented data only
+title: "[Desktop] "
+body:
+  - type: markdown
+    attributes:
+      value: "For private or security issues, use SECURITY.md. Never attach credentials, paths, real sessions, account names, screenshots or logs."
+  - type: dropdown
+    id: os
+    attributes:
+      label: System
+      options:
+        - macOS
+        - Windows
+    validations:
+      required: true
+  - type: input
+    attributes:
+      label: Desktop build number
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: Minimal steps in the offline demo
+      description: Include the expected and observed results using only synthetic names.
+    validations:
+      required: true
+  - type: checkboxes
+    attributes:
+      label: Privacy
+      options:
+        - label: I used only invented data and included no files or identifiers.
+          required: true
+

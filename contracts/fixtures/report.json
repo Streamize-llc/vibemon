@@ -1,0 +1,9 @@
+{
+  "schema": 1,
+  "commit": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "result": {
+    "kind": "timing",
+    "before": 1200,
+    "after": 380
+  }
+}

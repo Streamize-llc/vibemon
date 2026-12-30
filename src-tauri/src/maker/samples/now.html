@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Every AI at a glance</title>
+<style>
+/*PAGE_CSS*/
+body{background:#eef2f6;color:#1d2733}
+.card{padding:13px 16px}
+.card h1{font-size:15px;letter-spacing:-.035em;display:flex;gap:12px;line-height:20px}
+.card h1 span{font-weight:560;color:#4a5a6c}
+.card ul{display:grid;grid-template-columns:minmax(0,1fr);gap:6px;margin-top:9px}
+.card li{background:#fff;border-radius:8px;height:33px;padding:0 10px;display:flex;align-items:center;gap:9px}
+.card li svg{width:21px;flex:none}
+.card li b{margin-left:auto;white-space:nowrap;font-size:12.5px}
+.card li.waiting{background:#ffe3d2}
+.card li.waiting b{color:#97370c}.card li.working b{color:#1c6a4c}.card li.done b{color:#4a5a6c}
+.card .none{margin-top:12px;font-size:14px;max-width:15em}
+.card .none+svg{position:absolute;right:22px;bottom:20px;width:84px}
+.type{animation:type .6s steps(2) infinite}@keyframes type{50%{transform:translateY(1px)}}
+.hop{animation:hop .8s steps(2) infinite}@keyframes hop{50%{transform:translateY(-2px)}}
+.all{padding:34px 36px 60px}
+.all h1{font-size:33px;letter-spacing:-.055em;line-height:1.2;font-weight:750}
+.all>p{color:#4a5a6c;margin-top:4px;font-size:15px}
+.cols{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px;margin-top:26px;align-items:start}
+.col h2{font-size:16px;letter-spacing:-.03em;display:flex;justify-content:space-between;padding-bottom:9px;border-bottom:3px solid var(--c);margin-bottom:12px}
+.col ul{display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
+.one{all:unset;box-sizing:border-box;width:100%;display:block;background:#fff;border-radius:12px;padding:16px 18px}
+button.one{cursor:pointer}
+button.one:hover{background:#f8fafc}
+button.one:focus-visible{outline:2px solid #1d2733}
+.one .top{display:flex;gap:12px;align-items:center;margin-bottom:10px}
+.one .top svg{width:42px}
+.one .time{margin-left:auto;font-size:19px;font-weight:720;letter-spacing:-.04em;white-space:nowrap}
+.one h3{font-size:16px;letter-spacing:-.03em;line-height:1.35;overflow-wrap:anywhere}
+.one small{font-size:13px;color:#4a5a6c;display:block;margin-top:2px;overflow-wrap:anywhere}
+.one .kind{display:inline-block;background:#ffe3d2;color:#97370c;font-weight:620;font-size:12.5px;padding:3px 9px;border-radius:6px;margin-top:9px}
+.col p{color:#4a5a6c}
+@media (max-width:859px){.all{padding:22px 16px 40px}.all h1{font-size:26px}.cols{grid-template-columns:minmax(0,1fr);gap:26px;margin-top:20px}}
+</style>
+</head>
+<body>
+<main id="app"></main>
+<script>
+(() => {
+/*PAGE_JS*/
+const by = (s) => (data.now || []).filter((n) => n.state === s)
+const face = (n) => pic('0 -2 23 22', [[bug(tint(n.tool), n.state === 'waiting' ? 3 : n.state === 'working' ? 1 : 0), '', n.state === 'waiting' ? 'hop' : n.state === 'working' ? 'type' : '']], { class: 'dots' })
+start({
+  words: {
+    ko: { working: '일하는 중', waiting: '나를 기다림', done: '방금 끝남', n: '{t} {n}', none: '지금 켜져 있는 AI가 없어요', none2: 'Claude Code나 Codex에서 세션을 열면 여기에 보여요.', head: '{a}개가 일하고 {b}개가 기다려요', idle: '지금 일하는 AI가 없어요', lead: '누르면 그 세션이 열려요.', lead2: '{t}에 본 모습이에요.', empty: { working: '일하는 세션이 없어요.', waiting: '기다리는 세션이 없어요.', done: '방금 끝난 세션이 없어요.' } },
+    en: { working: 'Working', waiting: 'Needs you', done: 'Just finished', n: '{t} {n}', none: 'No AI is running right now', none2: 'Open a session in Claude Code or Codex and it shows up here.', head: '{a} working, {b} waiting for you', idle: 'No AI is working right now', lead: 'Press one to open its session.', lead2: 'As seen at {t}.', empty: { working: 'Nothing is working.', waiting: 'Nothing waits for you.', done: 'Nothing finished just now.' } },
+  },
+  card() {
+    const rows = [...by('working'), ...by('waiting'), ...by('done')]
+    if (!rows.length) return h('div', { className: 'card' }, h('h1', null, T.none), h('p', { className: 'none' }, T.none2), pic('0 0 23 20', bug('#7d90a5', -1), { class: 'dots' }))
+    // Both kinds are on the card, however many work.
+    const a = by('working').slice(0, by('waiting').length ? 2 : 3)
+    const show = [...a, ...by('waiting'), ...by('done')].slice(0, 3)
+    return h('div', { className: 'card' }, h('h1', { className: 'num' }, `${T.working} ${by('working').length}`, h('span', null, `${T.waiting} ${by('waiting').length}`), h('span', null, `${T.done} ${by('done').length}`)), h('ul', null, show.map((n) => h('li', { className: n.state }, face(n), h('span', { className: 'cut' }, n.title), h('b', { className: 'num' }, n.state === 'done' ? T.done : n.text)))))
+  },
+  full() {
+    const any = (data.now || []).length
+    const tap = (data.now || []).some((n) => n.open)
+    return h('div', { className: 'all' }, h('h1', null, any ? (by('working').length || by('waiting').length ? say(T.head, { a: by('working').length, b: by('waiting').length }) : T.idle) : T.none), h('p', null, any ? (tap ? T.lead : say(T.lead2, { t: data.readText })) : T.none2),
+      h('div', { className: 'cols' }, [['working', '#2f8f68'], ['waiting', '#f0702c'], ['done', '#8a9bae']].map(([k, c]) => h('section', { className: 'col', style: `--c:${c}` }, h('h2', null, T[k], h('span', { className: 'num' }, by(k).length)), by(k).length ? h('ul', null, by(k).slice(0, 60).map((n, i) => {
+        const inside = [h('div', { className: 'top' }, face(n), h('span', { className: 'time num' }, n.text)), h('h3', null, n.title), h('small', null, `${n.project} · ${n.tool}`), n.kindText && h('span', { className: 'kind' }, n.kindText)]
+        return h('li', null, n.open ? press(k + i, inside[0], () => post('tile:open', { id: n.open }), { className: 'one' }, ...inside.slice(1).filter(Boolean)) : h('div', { className: 'one' }, inside))
+      })) : h('p', null, T.empty[k])))))
+  },
+})
+})()
+</script>
+</body>
+</html>

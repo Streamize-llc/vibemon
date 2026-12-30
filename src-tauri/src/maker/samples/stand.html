@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Yesterday and today</title>
+<style>
+/*PAGE_CSS*/
+body{background:#fffdf8}
+.card{display:grid;grid-template-columns:1fr 1fr}
+.card section{padding:15px 16px;min-width:0}
+.card section:first-child{background:#e9e4d5}
+.card h2{font-size:15px;letter-spacing:-.03em;margin-bottom:7px}
+.card li{line-height:1.8;padding-left:13px;position:relative}
+.card li:before{content:"";position:absolute;left:0;top:10px;width:5px;height:5px;background:#e3a91c}
+.card p{line-height:1.55;color:#574f40}
+.day{display:grid;grid-template-columns:1fr 1fr;min-height:100vh;align-content:start;background:linear-gradient(90deg,#e9e4d5 50%,#fffdf8 50%)}
+.half{padding:34px 38px 30px;min-width:0}
+.half h1{font-size:28px;letter-spacing:-.05em;font-weight:740;line-height:1.2}
+.half>small{font-size:13.5px;color:#574f40}
+.half ul{margin-top:18px}
+.half li{border-bottom:1px solid #00000014}
+.half label{flex-direction:row;align-items:flex-start;gap:12px;font-weight:520;font-size:15px;padding:11px 0;cursor:pointer;line-height:1.45}
+.half input[type=checkbox]{width:20px;height:20px;min-height:0;accent-color:#211e19;flex:none;margin-top:1px;padding:0}
+.half label small{display:block;color:#5f5646;font-size:12.5px;font-weight:440}
+.half li.off span{opacity:.72;text-decoration:line-through}
+.half .none{margin-top:18px;color:#574f40}
+.half input.more{margin-top:14px;background:#00000009}
+.half .own{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center}
+.half .own button{background:none;padding:0 12px;font-size:18px;font-weight:450}
+.out{grid-column:1/-1;background:#211e19;color:#fffef5;padding:26px 38px 40px;display:grid;grid-template-columns:minmax(0,1fr) 250px;gap:30px;position:sticky;bottom:0}
+.out pre{margin:0;font:inherit;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.65;max-height:38vh;overflow:auto}
+.out .do{display:flex;flex-direction:column;gap:9px}
+.pick{display:flex;gap:5px}
+.pick button{flex:1;background:#3b372f;color:#fffef5;padding:0 6px;font-weight:540}
+.pick button[aria-pressed=true]{background:#fffef5;color:#211e19}
+.out .key{background:#ffda61;color:#211e19;min-height:48px;font-size:15px}
+@media (max-width:859px){.day{grid-template-columns:minmax(0,1fr);background:#fffdf8}.half{padding:24px 18px}.half:first-child{background:#e9e4d5}.out{grid-template-columns:minmax(0,1fr);padding:22px 18px 32px;position:static}.out pre{max-height:none}}
+</style>
+</head>
+<body>
+<main id="app"></main>
+<script>
+(() => {
+/*PAGE_JS*/
+let words = { did: '', plan: '' }
+const facts = () => {
+  const list = daysOf(data.pastDays)
+  const last = list.filter((d) => d.date < data.today).at(-1)
+  const tests = (w) => (data.sessions || []).find((s) => s.date === last.date && s.project === w.project && s.title === w.title)
+  const did = (last?.work || []).map((w) => {
+    const s = tests(w)
+    return { text: w.title, sub: [w.project, w.text, s?.tests === 'passed' && T.passed, s?.deployed && T.live].filter(Boolean).join(' · ') }
+  })
+  const seen = new Set()
+  const plan = (data.projects || []).filter((p) => p.nextText && !seen.has(p.nextText) && seen.add(p.nextText)).map((p) => ({ text: p.nextText, sub: p.name }))
+  const stuck = (data.waiting || []).map((w) => ({ text: w.title, sub: [w.project, w.text].filter(Boolean).join(' · ') }))
+  return { did, plan, stuck, date: last?.date }
+}
+// What was ticked or added belongs to that morning.
+const mine = () => (kept.date === data.today ? kept : { date: data.today, off: [], did: [], plan: [] })
+const put = (next) => { const m = mine(); keep({ date: data.today, off: m.off || [], did: m.did || [], plan: m.plan || [], ...next }) }
+const on = (k, x, i) => (mine().off || []).includes(k + x.text) ? false : k !== 'plan' || i < 5 || (mine().on || []).includes(k + x.text)
+start({
+  words: {
+    ko: { did: '어제 한 일', didOn: '{d}에 한 일', plan: '오늘 할 일', stuck: '막힌 것', none: '적힌 작업이 없어요', noplan: '정해 둔 다음 일이 없어요', more: '한 줄 더 적고 Enter', copy: '회의 글 복사', copied: '복사했어요', how: '모양', list: '목록', slack: '슬랙', text: '문장', passed: '테스트 통과', live: '배포함', del: '지우기', pick: '넣을 것만 남겨 주세요', dot: '.' },
+    en: { did: 'Yesterday', didOn: '{d}', plan: 'Today', stuck: 'Blocked', none: 'No work was recorded', noplan: 'No next step is set', more: 'Add a line and press Enter', copy: 'Copy the update', copied: 'Copied', how: 'Shape', list: 'List', slack: 'Slack', text: 'Prose', passed: 'tests passed', live: 'deployed', del: 'Remove', pick: 'Keep only what you want to say', dot: '.' },
+  },
+  card() {
+    const x = facts()
+    const side = (title, rows, none) => h('section', null, h('h2', { className: 'cut' }, title), rows.length ? h('ul', null, rows.slice(0, 4).map((w) => h('li', { className: 'cut' }, w.text))) : h('p', null, none))
+    return h('div', { className: 'card' }, side(x.date && gap(x.date) > 1 ? say(T.didOn, { d: shortDate(x.date) }) : T.did, x.did, T.none), side(T.plan, x.plan, T.noplan))
+  },
+  full() {
+    const x = facts()
+    const m = mine()
+    const head = x.date && gap(x.date) > 1 ? say(T.didOn, { d: shortDate(x.date) }) : T.did
+    const take = (k, rows) => [...rows.filter((r, i) => on(k, r, i)).map((r) => r.text), ...((k !== 'stuck' && m[k]) || [])]
+    const parts = [[head, take('did', x.did)], [T.plan, take('plan', x.plan)], [T.stuck, take('stuck', x.stuck)]].filter(([, l]) => l.length)
+    const how = ['list', 'slack', 'text'].includes(kept.how) ? kept.how : 'list'
+    const text = parts.map(([t, l]) => (how === 'text' ? `${t}: ${l.join(', ')}${T.dot}` : `${how === 'slack' ? `*${t}*` : t}\n${l.map((w) => (how === 'slack' ? '• ' : '- ') + w).join('\n')}`)).join(how === 'text' ? '\n' : '\n\n')
+    const rows = (k, list) => list.slice(0, 40).map((w, i) => h('li', { className: on(k, w, i) ? '' : 'off' }, h('label', null, h('input', { type: 'checkbox', checked: on(k, w, i), 'data-at': k + i, on: { change: () => { const was = on(k, w, i); put({ off: was ? [...(m.off || []), k + w.text] : (m.off || []).filter((z) => z !== k + w.text), on: was ? (m.on || []).filter((z) => z !== k + w.text) : [...(m.on || []), k + w.text] }) } } }), h('span', { className: 'any' }, w.text, h('small', null, w.sub)))))
+    const own = (k) => [...(m[k] || []).map((w, i) => h('li', { className: 'own' }, h('label', null, h('span', { className: 'any' }, w)), press(k + 'x' + i, '×', () => put({ [k]: m[k].filter((_, n) => n !== i) }), { 'aria-label': T.del }))),
+    ]
+    const add = (k) => field(k + 'more', words[k], (v) => (words[k] = v), { className: 'more', placeholder: T.more, 'aria-label': T.more, on: { keydown: (e) => { if (e.key !== 'Enter' || e.isComposing || !words[k].trim()) return; const w = words[k].trim(); words[k] = ''; put({ [k]: [...(m[k] || []), w].slice(-20) }) }, change: () => {} } })
+    return h('div', { className: 'day' },
+      h('section', { className: 'half' }, h('h1', null, head), h('small', null, T.pick), x.did.length || m.did?.length ? h('ul', null, rows('did', x.did), own('did')) : h('p', { className: 'none' }, T.none), add('did')),
+      h('section', { className: 'half' }, h('h1', null, T.plan), h('small', null, dateText(data.today)), x.plan.length || m.plan?.length ? h('ul', null, rows('plan', x.plan), own('plan')) : h('p', { className: 'none' }, T.noplan), add('plan'),
+        x.stuck.length > 0 && [h('h1', { style: 'font-size:19px;margin-top:28px' }, T.stuck), h('ul', { style: 'margin-top:8px' }, rows('stuck', x.stuck))]),
+      h('section', { className: 'out' }, h('pre', { 'data-slide': 'out' }, text || T.none), h('div', { className: 'do' }, pick('how', T.how, [['list', T.list], ['slack', T.slack], ['text', T.text]], how, (k) => keep({ how: k })), press('copy', copied ? T.copied : T.copy, () => copy(text), { className: 'key', disabled: !text }))))
+  },
+})
+})()
+</script>
+</body>
+</html>

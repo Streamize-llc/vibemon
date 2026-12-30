@@ -1,0 +1,21 @@
+{
+  "epoch": "2bb4acd5fff4a5e335c7efde987d6d13c61e6657b19d5b32b2fe4a7676da59fa",
+  "signal": {
+    "id": "b8e1f80bd70ae0784c7855a451731b745fddb67749d23f637be9082b75e9575b",
+    "project": "10718fa622e1b1bd9c9ef5f1ab5c96cae1daa6461d00b0e7d214780abf88429f",
+    "source": "codex",
+    "session": "3f3af1ecebbd1410ab417ec0d27bbfcb5d340e177ae159b59fc8626c2dfd9175",
+    "turn": "9b473845f684444f80a26586ae298d2ba491752cc70b893cc653d943b6fa2ac2",
+    "request": "1f58b9145b24d108d7ac38887338b3ea3229833b9c1e418250343f907bfd1047",
+    "at": 1800000000000,
+    "kind": "usage",
+    "usage": {
+      "basis": "request",
+      "measurement": "6c5a6990038d66c5ecddf6c983345ed18acc416e188ff1476e3cd7201699aaed",
+      "input": 81,
+      "output": 7,
+      "cache": 21,
+      "retry": false
+    }
+  }
+}

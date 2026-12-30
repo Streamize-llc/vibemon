@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Daily paper</title>
+<style>
+/*PAGE_CSS*/
+body{background:#f3f0e6;color:#1d1b16}
+.serif{word-spacing:-.14em;font-family:"Nanum Myeongjo","Noto Serif KR",AppleMyungjo,Batang,Georgia,serif;letter-spacing:-.03em}
+.card{padding:9px 18px}
+.card .mast{text-align:center;font-size:23px;font-weight:800;line-height:1.35}
+.card .line{display:flex;justify-content:space-between;gap:10px;border-top:2px solid #1d1b16;border-bottom:1px solid #1d1b16;font-size:11.5px;padding:2px 0;margin:3px 0 7px}
+.card h1{font-size:18px;font-weight:800;line-height:1.36}
+.card p{margin-top:4px;font-size:12.5px;line-height:1.45}
+.card .wide{display:none}
+@media (min-width:500px){.card .two-up{display:grid;grid-template-columns:minmax(0,1fr) 210px;gap:18px}.card .wide{display:block;height:88px;background:#dedacb;overflow:hidden}.card .wide svg{width:100%;height:100%}}
+.sheet{max-width:1100px;margin:0 auto;padding:26px 40px 60px}
+.mast{display:grid;grid-template-columns:150px minmax(0,1fr) 150px;align-items:center;gap:14px}
+.mast h1{text-align:center;font-size:58px;font-weight:800;line-height:1.2;overflow-wrap:anywhere}
+.ear{border:1px solid #1d1b16;padding:8px 10px;font-size:12px;line-height:1.45}
+.ear svg{width:30px;margin-bottom:3px}
+.ear b{display:block;font-size:13px}
+.strip{display:flex;justify-content:space-between;align-items:center;gap:14px;border-top:3px solid #1d1b16;border-bottom:1px solid #1d1b16;padding:5px 0;margin:12px 0 22px;font-size:13px}
+.strip button{background:none;padding:0 8px;min-height:32px;border-radius:0;text-decoration:underline;text-underline-offset:3px}
+.cols{display:grid;grid-template-columns:minmax(0,1.9fr) minmax(0,1fr);gap:0 30px}
+.main{border-right:1px solid #1d1b16;padding-right:30px;min-width:0}
+.main h2{font-size:46px;font-weight:800;line-height:1.22;overflow-wrap:anywhere}
+.main .sub{font-size:18px;margin-top:8px;border-left:3px solid #1d1b16;padding-left:12px}
+.photo{margin:20px 0 6px;background:#dedacb;height:210px;position:relative;overflow:hidden}
+.photo svg{position:absolute;left:0;bottom:0;width:100%;height:100%}
+.cap{font-size:12px;color:#565144;margin-bottom:16px}
+.body{font-size:15.5px;line-height:1.75;columns:2;column-gap:24px}
+.body p+p{text-indent:1em}
+.minor{margin-top:22px;border-top:1px solid #1d1b16;padding-top:16px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px 24px}
+.minor h3{font-size:20px;font-weight:800;line-height:1.35;overflow-wrap:anywhere}
+.minor p{font-size:13.5px;color:#3c382d;margin-top:3px}
+.right{min-width:0}
+.right section{border-bottom:1px solid #1d1b16;padding-bottom:16px;margin-bottom:16px}
+.right h3{font-size:18px;font-weight:800;margin-bottom:7px}
+.right dl div{display:flex;justify-content:space-between;gap:12px;padding:4px 0;border-bottom:1px dotted #9c9684}
+.right dd{white-space:nowrap}
+.ads{display:grid;gap:9px}
+.ads li{border:1px solid #1d1b16;padding:9px 12px;font-size:13.5px;overflow-wrap:anywhere}
+.ads b{display:block}
+.foot label{font-size:12.5px}
+.foot input{background:#e6e1d1;border-radius:0;font-size:15px}
+.foot .key{background:#1d1b16;color:#f3f0e6;width:100%;margin-top:10px;border-radius:0;min-height:44px}
+@media (max-width:859px){.sheet{padding:18px 18px 40px}.mast{grid-template-columns:minmax(0,1fr)}.mast h1{font-size:40px;order:-1}.mast .ear{display:none}.cols{grid-template-columns:minmax(0,1fr)}.main{border:0;padding:0}.main h2{font-size:32px}.body{columns:1}.minor{grid-template-columns:minmax(0,1fr);gap:14px}.right{border-top:3px solid #1d1b16;margin-top:22px;padding-top:16px}.photo{height:160px}.strip{font-size:12.5px;gap:4px}}
+@media (max-width:479px){.strip button{min-height:44px;padding:0 4px}}
+</style>
+</head>
+<body>
+<main id="app"></main>
+<script>
+(() => {
+/*PAGE_JS*/
+let at = ''
+/** The day the paper reports on: the last finished one, or a chosen one. */
+const issue = () => {
+  const list = daysOf(data.pastDays).filter((d) => d.work?.length)
+  const i = at ? list.findIndex((d) => d.date === at) : list.findLastIndex((d) => d.date < data.today)
+  const n = i < 0 ? list.length - 1 : i
+  return { d: list[n], before: list[n - 1]?.date, after: list[n + 1]?.date, no: Math.max(1, (data.all?.days || list.length) - (list.length - 1 - n)) }
+}
+const about = (d, w) => (data.sessions || []).find((s) => s.date === d.date && s.project === w.project && s.title === w.title)
+const lead = (d, w) => {
+  const s = about(d, w)
+  return [s?.summary, w.minutes ? say(T.took, { p: w.project, tool: w.tool, t: w.text }) : say(T.took0, { p: w.project, tool: w.tool }), s?.tests === 'passed' && T.passed, s?.tests === 'failed' && T.failed, s?.deployed && T.live].filter(Boolean)
+}
+const sky = (d) => (d.fails > 3 ? 'rain' : d.fails ? 'cloud' : 'sun')
+const SKY = { sun: [['M8 0h4v4H8zM8 16h4v4H8zM0 8h4v4H0zM16 8h4v4h-4zM6 6h8v8H6z', '#1d1b16']], cloud: [['M4 8h3V5h6v3h4v3h2v4H1v-4h3z', '#1d1b16']], rain: [['M4 4h3V1h6v3h4v3h2v4H1V7h3zM4 13h2v5H4zM9 14h2v5H9zM14 13h2v5h-2z', '#1d1b16']] }
+/** The photograph: that day's desks, one for each piece of work. */
+const photo = (d) => {
+  const n = Math.min(5, d.work.length)
+  return pic(`0 0 ${n * 74 + 40} 78`, [[r(-600, 56, 1600, 40), '#c3bda9'], ...d.work.slice(0, n).flatMap((w, i) => [[[[bug(/codex/i.test(w.tool) ? '#57523f' : '#312d22', i % 2 ? 1 : 0), '', '', 'translate(4 10) scale(1.4)']], '', '', `translate(${20 + i * 74} 8)`], [r(66 + i * 74, 24, 24, 18) + r(75 + i * 74, 42, 5, 4) + r(20 + i * 74, 46, 74, 6) + r(24 + i * 74, 52, 5, 16) + r(85 + i * 74, 52, 5, 16), '#1d1b16'], [r(69 + i * 74, 27, 18, 12), '#efeadb']])], { class: 'dots', preserveAspectRatio: 'xMidYMax meet' })
+}
+start({
+  words: {
+    ko: { name: '바이브 일보', no: '제{n}호', none: '아직 실을 소식이 없습니다', none2: '하루를 일하면 다음 날 첫 호가 나옵니다.', took: '{p}에서 {tool}와 함께 {t} 동안 진행됐다.', took0: '{p}에서 {tool}와 함께 진행됐다.', passed: '테스트는 통과한 것으로 확인됐다.', failed: '다만 마지막 테스트는 통과하지 못했다.', live: '결과는 바로 배포됐다.', day: '이날 하루 {t} 동안 세션 {n}개가 오갔다.', shot: '이날 일한 자리. 책상 하나가 작업 하나다.', prev: '‹ 지난 호', next: '다음 호 ›', weather: '날씨', sky: { sun: '맑음', cloud: '흐림', rain: '비' }, skyt: '테스트 실패 {n}번', market: '프로젝트 시세', ads: '구인', want: '구함', adsNone: '정해 둔 다음 일이 없습니다', run: '{n}일 연속 발행', rename: '신문 이름', copy: '기사 글 복사', copied: '복사했어요', more: '짧은 소식', total: '합계', since: '첫 호 {d}' },
+    en: { name: 'The Vibe Times', no: 'No. {n}', none: 'No news to print yet', none2: 'Work for a day and the first issue comes the next morning.', took: 'It took {t} in {p}, together with {tool}.', took0: 'It was done in {p}, together with {tool}.', passed: 'The tests passed.', failed: 'The last test run did not pass.', live: 'It went live the same day.', day: 'In all, {n} sessions ran for {t} that day.', shot: 'The room that day. Each desk is one piece of work.', prev: '‹ Older', next: 'Newer ›', weather: 'Weather', sky: { sun: 'Sunny', cloud: 'Cloudy', rain: 'Rain' }, skyt: '{n} failed tests', market: 'Project prices', ads: 'Wanted', want: 'Help wanted', adsNone: 'No next step is set', run: '{n} days in a row', rename: 'Name of the paper', copy: 'Copy the story', copied: 'Copied', more: 'In brief', total: 'Total', since: 'First issue {d}' },
+  },
+  card() {
+    const { d, no } = issue()
+    const name = (kept.name || '').trim() || T.name
+    if (!d) return h('div', { className: 'card' }, h('div', { className: 'mast serif cut' }, name), h('div', { className: 'line' }, h('span', null, shortDate(data.today))), h('h1', { className: 'serif' }, T.none), h('p', null, T.none2))
+    const [a, b] = d.work
+    return h('div', { className: 'card' }, h('div', { className: 'mast serif cut' }, name), h('div', { className: 'line num' }, h('span', { className: 'cut' }, dateText(d.date)), h('span', null, say(T.no, { n: num(no) }))), h('div', { className: 'two-up' }, h('div', { style: 'min-width:0' }, h('h1', { className: 'serif two' }, a.title), h('p', { className: a.title.length > 22 ? 'cut' : 'two' }, a.title.length > 22 && b ? b.title : lead(d, a).slice(0, 2).join(' '))), h('div', { className: 'wide' }, photo(d))))
+  },
+  full() {
+    const { d, no, before, after } = issue()
+    const name = (kept.name || '').trim() || T.name
+    if (!d) return h('div', { className: 'sheet' }, h('h1', { className: 'serif', style: 'text-align:center;font-size:44px' }, name), h('div', { className: 'strip' }, h('span', null, dateText(data.today))), h('h2', { className: 'serif', style: 'font-size:34px;line-height:1.3' }, T.none), h('p', { style: 'margin-top:8px;font-size:16px' }, T.none2))
+    const [a, ...rest] = d.work
+    const story = [...lead(d, a), say(T.day, { t: d.text, n: d.sessions })]
+    const want = [...new Map((data.projects || []).filter((p) => p.nextText).map((p) => [p.nextText, p])).values()].slice(0, 4)
+    const move = (x) => ((at = x), draw())
+    return h('div', { className: 'sheet' },
+      h('header', { className: 'mast' }, h('div', { className: 'ear' }, pic('0 0 20 20', SKY[sky(d)], { class: 'dots' }), h('b', null, `${T.weather} ${T.sky[sky(d)]}`), say(T.skyt, { n: d.fails })), h('h1', { className: 'serif' }, name), h('div', { className: 'ear' }, h('b', { className: 'num' }, say(T.no, { n: num(no) })), data.all?.since && say(T.since, { d: shortDate(data.all.since) }))),
+      h('div', { className: 'strip num' }, press('prev', T.prev, () => move(before), { disabled: !before }), h('span', { className: 'cut' }, dateText(d.date, { year: innerWidth < 480 ? undefined : 'numeric', month: 'long', day: 'numeric', weekday: 'long' })), press('next', T.next, () => move(after), { disabled: !after })),
+      h('div', { className: 'cols' },
+        h('div', { className: 'main' }, h('h2', { className: 'serif' }, a.title), h('p', { className: 'sub serif' }, rest[0] ? rest[0].title : a.project), h('div', { className: 'photo' }, photo(d)), h('p', { className: 'cap' }, T.shot), h('div', { className: 'body serif' }, story.map((t) => h('p', null, t))),
+          rest.length > 0 && h('div', { className: 'minor' }, rest.map((w) => h('article', null, h('h3', { className: 'serif' }, w.title), h('p', null, lead(d, w).slice(0, 2).join(' ')))))),
+        h('div', { className: 'right' },
+          h('section', null, h('h3', { className: 'serif' }, T.market), h('dl', { className: 'num' }, d.projects.slice(0, 12).map((p) => h('div', null, h('dt', { className: 'cut' }, p.name), h('dd', null, p.text))), h('div', null, h('dt', null, h('b', null, T.total)), h('dd', null, h('b', null, d.text))))),
+          h('section', null, h('h3', { className: 'serif' }, T.ads), want.length ? h('ul', { className: 'ads' }, want.map((p) => h('li', null, h('b', null, T.want), p.nextText, h('div', { style: 'color:#565144;font-size:12.5px' }, p.name)))) : h('p', null, T.adsNone)),
+          h('div', { className: 'foot' }, h('label', null, T.rename, field('name', kept.name || '', (v) => keep({ name: v }, true), { placeholder: T.name, maxLength: 20 })), press('copy', copied ? T.copied : T.copy, () => copy([`${name} ${say(T.no, { n: num(no) })}, ${dateText(d.date)}`, '', a.title, story.join(' '), ...rest.map((w) => '- ' + w.title)].join('\n')), { className: 'key' })))))
+  },
+})
+})()
+</script>
+</body>
+</html>

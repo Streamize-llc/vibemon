@@ -1,0 +1,400 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "VibeMon v1 response",
+  "oneOf": [
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "requestId": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "jobId": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "pending",
+            "confirmed",
+            "linkPending",
+            "failed",
+            "unknown",
+            "cancelled"
+          ]
+        },
+        "remoteId": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^[0-9]{1,32}$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "url": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^https://(x[.]com/[A-Za-z0-9_]{1,15}/status/[0-9]{1,19}|(www[.])?threads[.](net|com)/@[A-Za-z0-9_.]+/post/[a-zA-Z0-9_-]+)$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "publishedAt": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "metrics": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "views": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "likes": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "replies": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "shares": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "reposts": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "quotes": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            }
+          }
+        },
+        "snapshots": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "day": {
+                "enum": [
+                  1,
+                  7
+                ]
+              },
+              "checkedAt": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 9007199254740991
+              },
+              "values": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "views": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "likes": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "replies": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "shares": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "reposts": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "quotes": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  }
+                }
+              }
+            },
+            "required": [
+              "day",
+              "checkedAt",
+              "values"
+            ]
+          },
+          "maxItems": 2
+        }
+      },
+      "required": [
+        "requestId",
+        "jobId",
+        "status",
+        "remoteId",
+        "url",
+        "publishedAt",
+        "metrics",
+        "snapshots"
+      ]
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "connection": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "id": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            "channel": {
+              "type": "string",
+              "enum": [
+                "threads",
+                "x"
+              ]
+            },
+            "version": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            },
+            "display": {
+              "type": "string",
+              "pattern": "^@?[A-Za-z0-9_.-]{1,64}$"
+            },
+            "writable": {
+              "type": "boolean"
+            },
+            "media": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "id",
+            "channel",
+            "version",
+            "display",
+            "writable",
+            "media"
+          ]
+        }
+      },
+      "required": [
+        "connection"
+      ]
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "connections": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^[0-9a-f]{64}$"
+              },
+              "channel": {
+                "type": "string",
+                "enum": [
+                  "threads",
+                  "x"
+                ]
+              },
+              "version": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 9007199254740991
+              },
+              "display": {
+                "type": "string",
+                "pattern": "^@?[A-Za-z0-9_.-]{1,64}$"
+              },
+              "writable": {
+                "type": "boolean"
+              },
+              "media": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "id",
+              "channel",
+              "version",
+              "display",
+              "writable",
+              "media"
+            ]
+          },
+          "maxItems": 20
+        }
+      },
+      "required": [
+        "connections"
+      ]
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "registered": {
+          "const": true
+        }
+      },
+      "required": [
+        "registered"
+      ]
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "detached": {
+          "const": true
+        }
+      },
+      "required": [
+        "detached"
+      ]
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "cancelled": {
+          "const": true
+        }
+      },
+      "required": [
+        "cancelled"
+      ]
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "attemptId": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "consentUrl": {
+          "type": "string",
+          "pattern": "^https://[a-zA-Z0-9.-]+/vibemon/connect#[a-f0-9]{64}$"
+        },
+        "expiresAt": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        }
+      },
+      "required": [
+        "attemptId",
+        "consentUrl",
+        "expiresAt"
+      ]
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "state": {
+          "type": "string",
+          "enum": [
+            "waiting",
+            "review"
+          ]
+        },
+        "expiresAt": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        },
+        "binding": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "display": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^@?[A-Za-z0-9_.-]{1,64}$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "channel": {
+          "anyOf": [
+            {
+              "type": "string",
+              "enum": [
+                "threads",
+                "x"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "media": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "state",
+        "expiresAt",
+        "binding",
+        "display",
+        "channel",
+        "media"
+      ]
+    }
+  ]
+}

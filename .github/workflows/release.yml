@@ -1,0 +1,127 @@
+# Builds signed update packages for a version tag and leaves them in a draft
+# release of this repository. Nothing reaches users until someone runs
+# `node scripts/release.mjs publish X.Y.Z` (docs/releasing.md).
+# The signing keys live in one private repository, so it runs only there.
+name: Release build
+on:
+  push:
+    tags: ["v[0-9]+.[0-9]+.[0-9]+"]
+permissions:
+  contents: read
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  build:
+    if: github.repository == 'Streamize-llc/vibemon-desktop'
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          - os: macos-15
+            target: aarch64-apple-darwin
+            check: true
+          - os: macos-15
+            target: x86_64-apple-darwin
+            check: false
+          - os: windows-2025
+            target: x86_64-pc-windows-msvc
+            check: true
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 120
+    defaults:
+      run:
+        shell: bash
+    env:
+      CARGO_TERM_COLOR: never
+      CREW_RELEASE_TAG: ${{ github.ref_name }}
+      CREW_UPDATER_PUBKEY: ${{ vars.CREW_UPDATER_PUBKEY }}
+      CREW_UPDATER_ENDPOINT: ${{ vars.CREW_UPDATER_ENDPOINT }}
+      # The Vibemon account and SNS posting. Both are public values (the
+      # project address and its anon key); without them login shows "쓸 수 없음".
+      VIBEMON_SUPABASE_URL: ${{ vars.VIBEMON_SUPABASE_URL }}
+      VIBEMON_SUPABASE_ANON_KEY: ${{ vars.VIBEMON_SUPABASE_ANON_KEY }}
+      # Write-only DSN for official builds. Source builds run without it.
+      VIBEMON_ERRORS_DSN: ${{ vars.VIBEMON_ERRORS_DSN }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+          lfs: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version: "26.11.1"
+          package-manager-cache: false
+      - name: Verify the error reporting configuration
+        run: |
+          [[ "$VIBEMON_ERRORS_DSN" =~ ^https://[0-9a-f]{32}@events\.streamize\.net/v1/errors/[1-9][0-9]{0,8}$ ]] || { echo "Missing or invalid desktop error DSN"; exit 1; }
+      - name: Check the tag, the version files and the changelog
+        run: node scripts/release.mjs check --tag "$CREW_RELEASE_TAG"
+      - name: Install pinned compiler and dependencies
+        env:
+          TARGET: ${{ matrix.target }}
+        run: |
+          rustup toolchain install 1.94.1 --profile minimal --component rustfmt,clippy --target "$TARGET"
+          rustup override set 1.94.1
+          npm ci --ignore-scripts --no-audit --no-fund
+      - name: Run every check on this commit
+        if: matrix.check
+        run: npm run check
+      - name: Build and sign the update packages
+        env:
+          TARGET: ${{ matrix.target }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+          # Operating system signing is optional here and required to publish
+          # to stable. Unset secrets arrive empty and are ignored.
+          APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          # Or notarize with an App Store Connect key (Developer role).
+          APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
+          APPLE_API_KEY: ${{ secrets.APPLE_API_KEY }}
+          APPLE_API_PRIVATE_KEY: ${{ secrets.APPLE_API_PRIVATE_KEY }}
+          WINDOWS_SIGN_COMMAND: ${{ vars.WINDOWS_SIGN_COMMAND }}
+          AZURE_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
+          AZURE_CLIENT_SECRET: ${{ secrets.AZURE_CLIENT_SECRET }}
+          AZURE_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
+        run: node scripts/release.mjs build --target "$TARGET" --out artifacts/release
+      - name: Verify app and helper on macOS
+        if: matrix.target == 'aarch64-apple-darwin'
+        run: node tests/platform/smoke.mjs target/aarch64-apple-darwin/release/bundle/macos/VibeMon.app/Contents/MacOS/vibemon-desktop
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-${{ matrix.target }}
+          path: artifacts/release/
+          if-no-files-found: error
+          retention-days: 14
+  draft:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+          lfs: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version: "26.11.1"
+          package-manager-cache: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: release-*
+          merge-multiple: true
+          path: artifacts/release
+      - name: Verify every package and make the draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CREW_UPDATER_PUBKEY: ${{ vars.CREW_UPDATER_PUBKEY }}
+          TAG: ${{ github.ref_name }}
+        run: node scripts/release.mjs draft artifacts/release --tag "$TAG"

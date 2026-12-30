@@ -1,0 +1,237 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{background:#ffda61;color:#211e19;font:13px/1.45 Pretendard,-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Segoe UI","Malgun Gothic",sans-serif;letter-spacing:-.02em;word-break:keep-all;overflow:hidden}
+.full body{height:auto;min-height:100%;overflow:visible;background:#fffdf8;font-size:14px;line-height:1.5}
+button,input,textarea,select{font:inherit;letter-spacing:inherit;color:inherit}
+button{cursor:pointer;border:0;background:#f1ede1;border-radius:9px;min-height:36px;padding:0 13px;font-weight:600;font-size:13px;white-space:nowrap}
+button.key{background:#ffda61;font-weight:650}
+button:disabled{opacity:.6;cursor:default}
+:focus-visible{outline:2px solid #211e19;outline-offset:2px}
+h1,h2,h3,p{margin:0}
+.top{position:relative;background:#ffda61;overflow:hidden}
+.top .floor{position:absolute;left:0;right:0;bottom:0;height:29px;background:#f0bd2d}
+.top h1{font-weight:700;letter-spacing:-.045em}
+.crew{position:relative;display:grid;grid-template-columns:repeat(10,minmax(0,1fr))}
+.crew div{display:flex;flex-direction:column;align-items:center;min-width:0}
+.crew svg{display:block;width:72%;max-width:80px;height:auto;overflow:visible}
+.crew span{width:100%;padding:0 3px;text-align:center;font-weight:600;font-size:12px;line-height:29px;height:29px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.card{height:100vh;min-height:168px;padding:16px 16px 0;display:flex;flex-direction:column;justify-content:space-between}
+.card h1{font-size:21px;line-height:1.25}
+.card p{font-size:12.5px;color:#4d4326;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.card .crew{margin:0 -16px;padding:0 10px}
+.card .floor{height:23px}.card .crew span{height:23px;line-height:23px;font-size:11px;letter-spacing:-.04em}
+.full .top{padding:24px 26px 0}
+.full .top h1{font-size:28px;line-height:1.25;display:inline;margin-right:10px}
+.full .crew{margin:42px -14px 0}
+.body{display:grid;grid-template-columns:minmax(0,1fr) 316px;min-height:0}
+.list{padding:18px 22px 34px 26px;min-width:0}
+.tools{display:flex;align-items:center;gap:8px;margin-bottom:16px}
+.tools .grow{flex:1}
+.seg{display:inline-flex;gap:2px;background:#efebe0;border-radius:10px;padding:3px}
+.seg button{background:transparent;min-height:32px;border-radius:8px}
+.seg button[aria-pressed=true]{background:#fffdf8}
+.cols{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
+.col h2{font-size:14px;font-weight:660;display:flex;justify-content:space-between;gap:6px;padding-bottom:9px;border-bottom:2px solid #cbbfa9;white-space:nowrap}
+.col h2 small{font-weight:450;font-size:13px;color:#6a6459}
+.col.s1 h2{border-color:#e3a91c}.col.s2 h2{border-color:#84bfa2}.col.s3 h2{border-color:#26694f}
+.col ul{list-style:none;margin:0;padding:9px 0 26px;min-height:120px;display:flex;flex-direction:column;gap:9px;border-radius:12px}
+.col.over ul{background:#fff3c9}
+.one{width:100%;min-height:62px;padding:9px 12px;background:#f5f1e8;border-radius:12px;text-align:left;font-weight:400;display:block;white-space:normal}
+.one[aria-pressed=true]{background:#ffeeb5;box-shadow:0 0 0 1.5px #e3a91c}
+.one b{display:flex;align-items:center;gap:7px;font-size:14px;font-weight:650}
+.one b i{width:9px;height:9px;flex:none}
+.one b span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.one b small{font-size:12px;font-weight:450;color:#6a6459}
+.one p{font-size:12.5px;color:#5f594e;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.none{font-size:12.5px;color:#6a6459;padding:4px 2px}
+aside{border-left:1px solid #e9e5da;padding:22px 22px 26px;display:flex;flex-direction:column;gap:14px;min-width:0;background:#fffdf8}
+aside .who{display:flex;align-items:center;gap:13px}
+aside .who svg{width:46px;height:40px;flex:none}
+aside .who b{display:block;font-size:17px;line-height:1.35;font-weight:680;overflow-wrap:anywhere}
+aside .who small{font-size:13px;color:#5f594e}
+label{display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:640}
+input,textarea{width:100%;border:1px solid #cfc7b5;border-radius:11px;background:#fffdf8;padding:9px 12px;font-weight:400;font-size:14px;line-height:1.55}
+textarea{resize:vertical;min-height:116px}
+::placeholder{color:#6f685b;opacity:1}
+aside .ends{display:flex;gap:8px}
+aside .ends .key{flex:1;min-height:42px;font-size:14px}
+.story{border-top:1px solid #e9e5da;padding-top:14px;display:flex;flex-direction:column;gap:5px;font-size:13px}
+.story h3{font-size:13.5px;font-weight:650}
+.story div{display:flex;gap:12px}.story time{width:56px;flex:none;color:#5f594e}
+.nums{display:flex;flex-direction:column;gap:18px;max-width:620px;padding-top:6px}
+.nums div{display:grid;grid-template-columns:112px minmax(0,1fr) 64px;align-items:center;gap:14px}
+.nums i{display:block;height:24px;background:#ffda61;min-width:3px}
+.nums b{font-size:20px;font-weight:700;text-align:right}
+.quiet{background:transparent;color:#5f594e;font-weight:500;padding:0}
+.work{font-size:13px;color:#5f594e}
+.hop{animation:hop .9s steps(3) infinite}@keyframes hop{40%{transform:translateY(-1px)}}
+@media (max-width:859px){.body{grid-template-columns:minmax(0,1fr)}aside{border-left:0;border-top:1px solid #e9e5da}.cols{grid-template-columns:repeat(2,minmax(0,1fr))}.col ul{min-height:60px}.full .top{padding:20px 20px 0}.list{padding:16px 20px 24px}}
+@media (max-width:480px){.full button{min-height:44px}.full .seg button{min-height:44px}.full .top h1{display:block;font-size:26px;margin:0 0 4px}.full input,.full textarea{font-size:16px;min-height:44px}.cols{gap:18px 14px}}
+@media (prefers-reduced-motion:reduce){.hop{animation:none}}
+</style>
+</head>
+<body>
+<main id="app"></main>
+<script>
+(() => {
+  const WORDS = {
+    ko: {
+      more: '#명만 더 오면 열 명이에요', done: '첫 회원 열 명이 모였어요', none: '첫 회원 열 명을 찾아봐요', joined: '지금 #명 가입', start: '써 줄 것 같은 사람부터 한 명씩 적어요',
+      steps: ['찾은 사람', '말 건 사람', '써 본 사람', '가입한 사람'], next: ['말 걸었어요', '써 봤대요', '가입했어요'], count: '#명', people: '사람들', numbers: '숫자', add: '찾은 사람 적기',
+      name: '이름', from: '어디서 봤나요', note: '무슨 말을 했나요', fromHint: '예: Threads', noteHint: '예: 영상 내보내기가 느리다고 적음', save: '적어 두기', cancel: '그만두기',
+      say: '첫 마디', sayHint: '이 사람에게 보낼 말을 적어 두세요', ask: 'AI에게 써 달라고 하기', copy: '복사', story: '지난 이야기', del: '이 사람 지우기', sure: '정말 지울까요? 한 번 더 누르면 지워져요', empty: '아직 없어요',
+      today: '오늘', ago: '#일 전', yesterday: '어제', found: '찾았어요', all: '다음 단계로 끌어 옮겨도 돼요', pick: '사람을 누르면 여기서 할 말을 적고 다음 단계로 옮길 수 있어요.',
+      states: { sent: '세션에 보냈어요', working: 'AI가 쓰는 중이에요', waiting: '세션이 답을 기다려요', done: '다 썼어요. 세션에서 볼 수 있어요', failed: '보내지 못했어요' },
+      order: (p) => `우리 제품에 관심을 가질 만한 ${p.name}에게 처음 보낼 짧은 메시지를 써 줘.${p.from ? ` ${p.from}에서 찾았어.` : ''}${p.note ? ` 이 사람이 한 말: "${p.note}".` : ''} 광고처럼 들리지 않게, 세 문장 안으로. 최근에 실제로 바뀐 것만 근거로 쓰고 보내지는 말아 줘.`,
+    },
+    en: {
+      more: '# more and you have ten', done: 'You have your first ten members', none: 'Find your first ten members', joined: '# joined so far', start: 'Write down people who might use it, one by one',
+      steps: ['Found', 'Talked to', 'Tried it', 'Joined'], next: ['I said hello', 'They tried it', 'They joined'], count: '#', people: 'People', numbers: 'Numbers', add: 'Add someone',
+      name: 'Name', from: 'Where you saw them', note: 'What they said', fromHint: 'e.g. Threads', noteHint: 'e.g. says exporting video is slow', save: 'Add', cancel: 'Cancel',
+      say: 'First words', sayHint: 'Write what you will say to them', ask: 'Ask AI to write it', copy: 'Copy', story: 'So far', del: 'Remove this person', sure: 'Press once more to remove them', empty: 'Nobody yet',
+      today: 'Today', ago: '#d ago', yesterday: 'Yesterday', found: 'Found', all: 'You can drag people to the next step', pick: 'Press a person to write your first words and move them along.',
+      states: { sent: 'Sent to the session', working: 'AI is writing it', waiting: 'The session waits for you', done: 'Written. See it in the session', failed: "Couldn't send it" },
+      order: (p) => `Write a short first message to ${p.name}, who might like our product.${p.from ? ` I found them on ${p.from}.` : ''}${p.note ? ` What they said: "${p.note}".` : ''} Three sentences at most, nothing that sounds like an ad. Rely only on what really changed lately, and do not send it.`,
+    },
+  }
+  const BUG = 'M5 0h2v1h2v3h5V2h2V0h3v3h-2v2h2v2h2v2h2v7h-2v2h-2v2h-4v-2H8v2H4v-2H2v-2H0V9h2V7h2V5h3V3H5z'
+  const COLORS = ['#a93a1e', '#305b4c', '#603cab', '#35568b', '#8a5a12', '#7a2f55']
+  const NS = 'http://www.w3.org/2000/svg'
+  const app = document.getElementById('app')
+  let T = WORDS.en, kept = { people: [] }, work = [], began = false
+  let sel = '', view = 'people', adding = false, sure = false, form = {}
+  const post = (type, more) => parent.postMessage({ type, ...more }, '*')
+  const h = (tag, props, ...kids) => {
+    const n = document.createElement(tag)
+    for (const [k, v] of Object.entries(props || {})) {
+      if (k === 'on') for (const [e, f] of Object.entries(v)) n.addEventListener(e, f)
+      else if (k in n && k !== 'list') n[k] = v
+      else n.setAttribute(k, v)
+    }
+    n.append(...kids.filter((x) => x != null && x !== false))
+    return n
+  }
+  const bug = (color, look = 0, cl = '') => {
+    const s = document.createElementNS(NS, 'svg')
+    s.setAttribute('viewBox', '0 0 23 20')
+    s.setAttribute('aria-hidden', 'true')
+    s.setAttribute('shape-rendering', 'crispEdges')
+    const part = (d, more) => {
+      const p = document.createElementNS(NS, 'path')
+      p.setAttribute('d', d)
+      for (const [k, v] of Object.entries(more)) p.setAttribute(k, v)
+      s.append(p)
+    }
+    if (color) {
+      part(BUG, { fill: color })
+      part('M6 8h5v5H6zM13 8h5v5h-5z', { fill: '#fffef5' })
+      part(look ? 'M9 9.5h2v2H9zM16 9.5h2v2h-2z' : 'M8 9.5h2v2H8zM15 9.5h2v2h-2z', { fill: '#211e19' })
+    } else part(BUG, { fill: 'none', stroke: '#7d5f0a', 'stroke-width': '.7', 'stroke-dasharray': '1.4 1.4' })
+    if (cl) s.setAttribute('class', cl)
+    return s
+  }
+  const color = (p) => COLORS[[...String(p.id)].reduce((n, c) => n + c.charCodeAt(0), 0) % COLORS.length]
+  const iso = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+  const ago = (day) => {
+    const n = Math.round((Date.parse(iso()) - Date.parse(day)) / 864e5)
+    return !(n > 0) ? T.today : n === 1 ? T.yesterday : T.ago.replace('#', n)
+  }
+  const people = () => (Array.isArray(kept.people) ? kept.people : [])
+  const keep = () => {
+    // Counts sit beside the list, so an alert can look at one of them.
+    kept = { ...kept, joined: people().filter((p) => p.step === 3).length }
+    post('tile:keep', { kept })
+    draw()
+  }
+  const change = (id, next) => ((kept = { ...kept, people: people().map((p) => (p.id === id ? { ...p, ...next } : p)) }), keep())
+  const move = (id, step) => {
+    const p = people().find((x) => x.id === id)
+    if (!p || p.step === step) return
+    change(id, { step, at: iso(), story: [{ at: iso(), text: T.steps[step] }, ...(p.story || [])].slice(0, 12) })
+  }
+  const head = (full) => {
+    const joined = people().filter((p) => p.step === 3)
+    const left = Math.max(0, 10 - joined.length)
+    const title = !joined.length ? T.none : left ? T.more.replace('#', left) : T.done
+    const row = h('div', { className: 'crew' }, ...Array.from({ length: 10 }, (_, i) => h('div', null, bug(joined[i] && color(joined[i]), 1, joined[i] ? 'hop' : ''), h('span', null, joined[i]?.name || ''))))
+    const line = people().length ? T.joined.replace('#', joined.length) : T.start
+    return full
+      ? h('header', { className: 'top' }, h('i', { className: 'floor' }), h('h1', null, title), h('span', null, line), row)
+      : h('div', { className: 'top card' }, h('i', { className: 'floor' }), h('div', null, h('h1', null, title), h('p', null, line)), row)
+  }
+  const card = (p) =>
+    h('li', null, h('button', {
+      className: 'one', draggable: true, 'aria-pressed': String(sel === p.id),
+      on: { click: () => ((sel = sel === p.id ? '' : p.id), (adding = sure = false), draw()), dragstart: (e) => e.dataTransfer.setData('text/plain', p.id) },
+    }, h('b', null, h('i', { style: `background:${color(p)}` }), h('span', null, p.name), h('small', null, ago(p.at))), h('p', null, p.note || p.from || ' ')))
+  const column = (i) => {
+    const rows = people().filter((p) => p.step === i)
+    const c = h('section', { className: `col s${i}` }, h('h2', null, T.steps[i], h('small', null, T.count.replace('#', rows.length))), h('ul', null, ...(rows.length ? rows.map(card) : [h('li', { className: 'none' }, T.empty)])))
+    c.addEventListener('dragover', (e) => (e.preventDefault(), c.classList.add('over')))
+    c.addEventListener('dragleave', () => c.classList.remove('over'))
+    c.addEventListener('drop', (e) => (e.preventDefault(), move(e.dataTransfer.getData('text/plain'), i)))
+    return c
+  }
+  const field = (label, key, hint, more = {}) => h('label', null, label, h('input', { value: form[key] || '', placeholder: hint || '', maxLength: 120, 'data-at': 'new-' + key, on: { input: (e) => (form[key] = e.target.value), keydown: (e) => e.key === 'Enter' && !e.isComposing && add() }, ...more }))
+  const add = () => {
+    if (!form.name?.trim()) return document.querySelector('[data-at=new-name]')?.focus()
+    const id = Date.now().toString(36)
+    kept = { ...kept, people: [{ id, name: form.name.trim(), from: (form.from || '').trim(), note: (form.note || '').trim(), say: '', step: 0, at: iso(), story: [{ at: iso(), text: T.found }] }, ...people()].slice(0, 200) }
+    sel = id
+    adding = false
+    form = {}
+    keep()
+  }
+  const side = () => {
+    if (adding) return h('aside', null, h('h2', { style: 'font-size:17px' }, T.add), field(T.name, 'name'), field(T.from, 'from', T.fromHint), field(T.note, 'note', T.noteHint), h('div', { className: 'ends' }, h('button', { on: { click: () => ((adding = false), draw()) } }, T.cancel), h('button', { className: 'key', on: { click: add } }, T.save)))
+    const p = people().find((x) => x.id === sel)
+    if (!p) return h('aside', null, bugBig(), h('p', { style: 'color:#5f594e' }, T.pick))
+    const now = work.filter((w) => w.id === 'say-' + p.id).pop()
+    const busy = now && ['sent', 'working', 'waiting'].includes(now.state)
+    return h('aside', null,
+      h('div', { className: 'who' }, bug(color(p)), h('div', null, h('b', null, p.name), h('small', null, p.from || T.steps[p.step]))),
+      p.note && h('p', { style: 'overflow-wrap:anywhere' }, `“${p.note}”`),
+      h('label', null, T.say, h('textarea', { value: p.say || '', placeholder: T.sayHint, maxLength: 1000, 'data-at': 'say-' + p.id, on: { input: (e) => ((p.say = e.target.value), clearTimeout(wait), (wait = setTimeout(() => change(p.id, { say: p.say }), 500))) } })),
+      now && h('p', { className: 'work', role: 'status' }, T.states[now.state] || ''),
+      h('button', { disabled: !!busy, on: { click: () => post('tile:ask', { id: 'say-' + p.id, text: T.order(p), project: '' }) } }, T.ask),
+      h('div', { className: 'ends' }, h('button', { on: { click: () => p.say?.trim() && post('tile:copy', { text: p.say }) } }, T.copy), p.step < 3 && h('button', { className: 'key', on: { click: () => move(p.id, p.step + 1) } }, T.next[p.step])),
+      h('div', { className: 'story' }, h('h3', null, T.story), ...(p.story || []).slice(0, 6).map((s) => h('div', null, h('time', null, ago(s.at)), h('span', null, s.text)))),
+      h('button', { className: 'quiet', on: { click: () => (sure ? ((kept = { ...kept, people: people().filter((x) => x.id !== p.id) }), (sel = ''), (sure = false), keep()) : ((sure = true), draw())) } }, sure ? T.sure : T.del))
+  }
+  let wait = 0
+  const bugBig = () => h('div', { className: 'who' }, bug('#211e19'))
+  const numbers = () => {
+    // Someone who joined was also found, spoken to and tried it.
+    const n = [0, 1, 2, 3].map((i) => people().filter((p) => p.step >= i).length)
+    return h('div', { className: 'nums' }, ...n.map((x, i) => h('div', null, h('span', null, T.steps[i]), h('i', { style: `width:${n[0] ? (x / n[0]) * 100 : 0}%` }), h('b', null, T.count.replace('#', x)))))
+  }
+  function draw() {
+    const full = document.documentElement.classList.contains('full')
+    const at = document.activeElement?.dataset?.at
+    const [from, to] = at ? [document.activeElement.selectionStart, document.activeElement.selectionEnd] : []
+    const y = scrollY
+    if (!full) return app.replaceChildren(head(false))
+    const seg = (k, t) => h('button', { 'aria-pressed': String(view === k), on: { click: () => ((view = k), draw()) } }, t)
+    app.replaceChildren(head(true), h('div', { className: 'body' }, h('section', { className: 'list' }, h('div', { className: 'tools' }, h('div', { className: 'seg' }, seg('people', T.people), seg('numbers', T.numbers)), h('span', { className: 'grow' }), h('button', { on: { click: () => ((adding = true), (sure = false), draw(), document.querySelector('[data-at=new-name]')?.focus()) } }, '+ ' + T.add)), view === 'people' ? h('div', { className: 'cols' }, column(0), column(1), column(2), column(3)) : numbers()), side()))
+    const back = at && document.querySelector(`[data-at="${at}"]`)
+    if (back) back.focus({ preventScroll: true }), back.setSelectionRange?.(from, to)
+    scrollTo(0, y)
+  }
+  addEventListener('message', (e) => {
+    if (e.data?.type !== 'vibemon:data') return
+    T = WORDS[e.data.payload?.lang] || WORDS.en
+    kept = e.data.kept && typeof e.data.kept === 'object' ? e.data.kept : { people: [] }
+    work = Array.isArray(e.data.work) ? e.data.work : []
+    if (!began) (began = true), (sel = people().find((p) => p.step < 3)?.id || '')
+    draw()
+  })
+  post('tile:ready')
+})()
+</script>
+</body>
+</html>
