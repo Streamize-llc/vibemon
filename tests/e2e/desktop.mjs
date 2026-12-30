@@ -1254,6 +1254,10 @@ try {
     required: false,
     minimum: '',
     error: '',
+    going: false,
+    later: false,
+    after: false,
+    words: {},
     ...over,
   })
   const refresh = (page) =>
@@ -1308,36 +1312,125 @@ try {
   )
   await shot(main, 'main-update-available')
   check('the update page passes the accessibility rules', !(await inspect(main, 'update')).length)
+  const upAt = (kind) => main.waitForSelector('.up-' + kind, { timeout: 5000 })
+  // The app tells its windows after every step; the stand-in does not.
+  const upGone = async () => {
+    await main.waitForTimeout(80)
+    await refresh(main)
+    await main.waitForSelector('.up', { state: 'detached', timeout: 5000 })
+  }
+  const upSays = async (...lines) => {
+    const text = await main.textContent('.up')
+    return lines.every((l) => text.includes(l))
+  }
   await go(main, 'updateInstall')
   await refresh(main)
-  await main.waitForTimeout(120)
+  await upAt('loading')
+  check('asking for the update fills the window with its progress', await upSays('새 버전을 받고 있어요', '0%'))
+  await setUpdate({ phase: 'downloading', going: true, version: '0.3.0', progress: 46 }, main)
   check(
-    'starting the download shows progress and blocks a second click',
-    (await main.textContent('.page-update')).includes('받는 중') &&
-      (await main.isDisabled('.page-update .cta [data-do="updateInstall"]')),
+    'the progress is shown as a number and a bar',
+    (await upSays('46%')) &&
+      (await main.getAttribute('.upTrack', 'aria-valuenow')) === '46' &&
+      (await main.locator('.upTrack i.on').count()) === 19,
   )
-  await setUpdate({ phase: 'ready', version: '0.3.0', progress: 100, checked: at }, main)
+  await shot(main, 'main-update-loading')
+  check('the progress screen passes the accessibility rules', !(await inspect(main, 'update-loading')).length)
+  await go(main, 'upLater')
+  await upGone()
+  check('a person who asked can go back to work while it downloads', true)
+
+  const upWords = { ko: ['이제 할 수 있는 일 하나', '둘'], en: ['One new thing'] }
+  await setUpdate({ phase: 'ready', version: '0.3.0', progress: 100, checked: at, words: upWords }, main)
   check(
-    'a downloaded update shows a toolbar pill and a restart button',
+    'a downloaded update shows a toolbar pill and does not interrupt',
     (await main.textContent('.bHead .pill')).includes('업데이트 준비됨') &&
-      (await main.textContent('.page-update .cta')).includes('지금 다시 시작'),
+      (await main.textContent('.page-update .cta')).includes('지금 다시 시작') &&
+      !(await main.$('.up')),
   )
   check('the window still fits with the update pill', await fits(main))
   await shot(main, 'main-update-ready')
+  await main.evaluate(() => window.dispatchEvent(new Event('focus')))
+  await upAt('offer')
+  check(
+    'coming back to the window offers the update in the language of the app',
+    (await upSays('새 버전이 나왔어요', '이제 할 수 있는 일 하나')) &&
+      (await main.getAttribute('.mainHost, .boardHost', 'inert')) !== null &&
+      (await main.locator('.up button').count()) === 2,
+  )
+  check('the offer fits', await fits(main))
+  await shot(main, 'main-update-offer')
+  check('the offer passes the accessibility rules', !(await inspect(main, 'update-offer')).length)
+  await go(main, 'upLater')
+  await upGone()
+  const upPut = (over) => setUpdate({ phase: 'ready', version: '0.3.0', words: upWords, later: true, ...over }, main)
+  await upPut()
+  await main.evaluate(() => window.dispatchEvent(new Event('focus')))
+  await main.waitForTimeout(100)
+  check('a version put off is not offered again by itself', !(await main.$('.up')))
+  await main.click('.bHead .pill')
+  await upAt('offer')
+  await main.keyboard.press('Escape')
+  await upGone()
+  check('the pill brings the offer back and Escape closes it', true)
+  await main.click('.bHead .pill')
+  await go(main, 'updateInstall')
+  await refresh(main)
+  await upAt('switching')
+  check('switching says that the window closes for a moment', await upSays('새 버전으로 바꾸고 있어요', '거의 다 됐어요'))
+  await shot(main, 'main-update-switching')
+  await setUpdate({ phase: 'failed', version: '0.3.0', error: '업데이트 서버에 연결하지 못했어요.' }, main)
+  await upAt('failed')
+  check(
+    'a failure says why and offers another try or the website',
+    (await upSays('업데이트하지 못했어요', '서버에 연결하지 못했어요', '다시 시도')) &&
+      !!(await main.$('.up [data-do="upSite"]')),
+  )
+  await shot(main, 'main-update-failed')
+  check('the failure passes the accessibility rules', !(await inspect(main, 'update-failed')).length)
+  await go(main, 'updateInstall')
+  await refresh(main)
+  await upAt('loading')
+  await go(main, 'upLater')
+  const nowAt = JSON.parse(readFileSync('package.json', 'utf8')).version
+  await setUpdate({ phase: 'idle', current: nowAt, after: true }, main)
+  await upAt('done')
+  const upTold = JSON.parse(readFileSync('ui/src/whatsnew.json', 'utf8'))[nowAt].ko
+  check('the first run of a new version tells what changed', await upSays('새 버전으로 바뀌었어요', ...upTold))
+  await shot(main, 'main-update-done')
+  check('what changed passes the accessibility rules', !(await inspect(main, 'update-done')).length)
+  await main.setViewportSize({ width: 900, height: 600 })
+  const apart = () =>
+    main.evaluate(() => {
+      const box = (k) => document.querySelector('.up ' + k)?.getBoundingClientRect()
+      const [head, news, act] = [box('.upHead'), box('.upNews'), box('.upAct, .upNum')]
+      return news ? head.bottom <= news.top && news.bottom <= act.top : head.bottom <= act.top
+    })
+  check('what changed fits the smallest window', (await fits(main)) && (await apart()))
+  await shot(main, 'main-update-done-small')
+  await go(main, 'upSeen')
+  await refresh(main)
+  await upGone()
   await setUpdate(
     { phase: 'ready', version: '0.3.0', required: true, minimum: '0.3.0', checked: at },
     main,
   )
-  await main.waitForSelector('.updateSheet')
+  await upAt('required')
+  check('a required update fits the smallest window', (await fits(main)) && (await apart()))
+  await shot(main, 'main-update-required-small')
+  await main.setViewportSize({ width: 1230, height: 800 })
   check(
     'a required update covers the window and offers only quit or update',
-    (await main.getAttribute('.mainHost', 'inert')) !== null &&
-      (await main.locator('.updateSheet .cta button').count()) === 2 &&
-      (await main.textContent('.updateSheet')).includes('0.3.0 이상'),
+    (await main.getAttribute('.mainHost, .boardHost', 'inert')) !== null &&
+      (await main.locator('.up button').count()) === 2 &&
+      (await upSays('업데이트가 필요해요', '저장된 기록은 그대로')),
   )
+  await main.keyboard.press('Escape')
+  await main.waitForTimeout(80)
+  check('Escape does not close a required update', !!(await main.$('.up-required')))
   await shot(main, 'main-update-required')
   check(
-    'the required update sheet passes the accessibility rules',
+    'the required update passes the accessibility rules',
     !(await inspect(main, 'update-required')).length,
   )
   check(
@@ -1357,7 +1450,7 @@ try {
   await shot(held, 'pop-update-required')
   await held.context().close()
   await setUpdate({ channel: false, phase: 'off' }, main)
-  await main.waitForSelector('.updateSheet', { state: 'detached' })
+  await upGone()
 
   // ---- first run ---------------------------------------------------------
   await query({ op: 'act', action: { op: 'restart' } })

@@ -4,6 +4,7 @@ import { postUnits } from './buddy/postUnits'
 import { beforePaint, frame, bindMotion } from './buddy/motion'
 import { channelAction, forgetChannels } from './buddy/channels'
 import { login, onboarding, settings } from './buddy/start'
+import { cover, meet, up, updateCover } from './buddy/update'
 import { desk, primaryPages } from './buddy/work'
 import { dispatch, inputs, reviewKey } from './buddy/controls'
 import { tools, type Binding } from './buddy/tools'
@@ -55,7 +56,6 @@ import {
   showIdea,
   threadText,
   title,
-  updateSheet,
   usable,
   weeklyText,
   workspaceView,
@@ -226,13 +226,14 @@ function paint(keep = false) {
   const v = current()
   // A version that must update shows nothing else until it does.
   const mustUpdate = S.win === 'main' && S.R.live.update.required
+  const covered = S.win === 'main' ? cover() : ''
   const sheet = !mustUpdate && S.win === 'main' && S.overlay && (S.R.setup < S.R.done || S.sheet >= 0)
   const first = sheet && S.R.setup < S.R.done
   if (v.page === 'review' && v.key !== reviewKey(v.p, v.ch)) {
     v.show = false
     v.key = reviewKey(v.p, v.ch)
   }
-  const html = ownId()
+  const under = ownId()
     ? ownWindow(ownId())
     : mustSignIn() && !mustUpdate
       ? S.win === 'pop'
@@ -244,13 +245,15 @@ function paint(keep = false) {
           ? frame(onboarding())
           : !sheet && !mustUpdate && v.page === 'pref'
             ? frame(settings(v))
-            : (sheet || mustUpdate ? screen(v).replace('<div ', '<div inert ') : screen(v)) +
-              (mustUpdate
-                ? updateSheet()
-                : sheet
-                  ? B('', 'dismiss', 'mask setup', tr('Close setup')) + setupContent(v)
-                  : '')
-  draw(html)
+            : (sheet ? screen(v).replace('<div ', '<div inert ') : screen(v)) +
+              (sheet ? B('', 'dismiss', 'mask setup', tr('Close setup')) + setupContent(v) : '')
+  // The screen underneath stays drawn, so what was being typed is still there.
+  draw(
+    covered
+      ? under.replace(/<div (?!inert)/, '<div inert ') + `<div class="upHost">${frame(updateCover(covered))}</div>`
+      : under,
+  )
+  if (covered && !document.activeElement?.closest('.upHost')) $<HTMLElement>('.upHost .up')?.focus()
   fitText()
   after(v, first, keep)
   for (const [k, n] of offsets) {
@@ -581,7 +584,18 @@ export function route(command: string): unknown {
     case 'updateCheck':
       return void native('updateCheck')
     case 'updateInstall':
-      return void native('updateInstall')
+      up.asked = true
+      return void native('updateInstall').then(() => paint(true))
+    case 'upOffer':
+      up.offer = true
+      return paint(true)
+    case 'upLater':
+      up.offer = up.asked = false
+      return void native('updateLater').then(() => paint(true))
+    case 'upSeen':
+      return void native('updateSeen')
+    case 'upSite':
+      return void native('download')
     case 'markall':
       return void send({ op: 'seen', ids: alerts().map((a) => a[0]) }, { msg: tr('Marked all as read.') })
     case 'read': {
@@ -1140,6 +1154,7 @@ export async function start() {
     watchNear(controller)
     // Coming back from asking on the phone or in the browser.
     window.addEventListener('focus', () => {
+      if (!typing() && meet()) paint(true)
       if (current().page === 'mcp') loadAssistant(controller)
     })
   }
@@ -1198,6 +1213,10 @@ export async function start() {
   })
   document.addEventListener('keydown', (e) => {
     if (dialog().open || e.isComposing) return
+    if (S.win === 'main' && cover()) {
+      if (e.key === 'Escape' && cover() === 'offer') route('upLater')
+      return
+    }
     if (e.key === 'Enter' && !e.shiftKey && (e.target as HTMLElement)?.matches?.('textarea[data-say]')) {
       e.preventDefault()
       return route('bSay')

@@ -47,7 +47,7 @@ The report and the pictures hold real project names and masked session text. Kee
 - Real VoiceOver and Narrator, reduced motion, high contrast and 100 to 200 percent scaling.
 - Several monitors, a screen with a cutout, a hidden tray and a restart of Explorer.
 - Sleep and resume, launch at login, a second user on the same computer, and removal of the app.
-- An update from the previous release: found, downloaded, put in place on quit and on "Restart now", with the store kept.
+- An update from the previous release: found, downloaded, put in place on Cmd+Q, on quitting from the Dock and the tray, and on "Update now", with the store kept.
 - Closing either window with a typed draft in it.
 
 The browser suite runs axe with the WCAG 2.2 AA rule set on every screen and one dark palette. The other palettes, focus order and assistive technology are checked by hand.

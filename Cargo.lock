@@ -371,7 +371,7 @@ dependencies = [
 
 [[package]]
 name = "buddy"
-version = "0.8.0"
+version = "0.9.0"
 dependencies = [
  "hex",
  "icu_normalizer",
@@ -730,7 +730,7 @@ dependencies = [
 
 [[package]]
 name = "crew-core"
-version = "0.8.0"
+version = "0.9.0"
 dependencies = [
  "hex",
  "jiff 1.1.1",
@@ -742,7 +742,7 @@ dependencies = [
 
 [[package]]
 name = "crew-platform"
-version = "0.8.0"
+version = "0.9.0"
 dependencies = [
  "crew-core",
  "directories",
@@ -763,7 +763,7 @@ dependencies = [
 
 [[package]]
 name = "crew-providers"
-version = "0.8.0"
+version = "0.9.0"
 dependencies = [
  "base64 0.22.1",
  "crew-core",
@@ -788,7 +788,7 @@ dependencies = [
 
 [[package]]
 name = "crew-storage"
-version = "0.8.0"
+version = "0.9.0"
 dependencies = [
  "chacha20poly1305",
  "crew-core",
@@ -5530,7 +5530,7 @@ checksum = "0b928f33d975fc6ad9f86c8f283853ad26bdd5b10b7f1542aa2fa15e2289105a"
 
 [[package]]
 name = "vibemon-desktop"
-version = "0.8.0"
+version = "0.9.0"
 dependencies = [
  "base64 0.22.1",
  "block2",
@@ -5572,7 +5572,7 @@ dependencies = [
 
 [[package]]
 name = "vibemon-relay"
-version = "0.8.0"
+version = "0.9.0"
 dependencies = [
  "crew-core",
  "crew-platform",

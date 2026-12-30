@@ -9,6 +9,7 @@ import {
   check,
   endpoint,
   notes,
+  words,
   promote,
   publicKey,
   renote,
@@ -66,6 +67,18 @@ test('notes come from the dated changelog entry', () => {
   assert.equal(notes('1.1.0', log).body, '- 옛날')
   assert.throws(() => notes('1.3.0', log), /no "## 1.3.0"/)
   assert.throws(() => check('v0.0.1'), /Date the changelog|does not match/)
+})
+
+test('a version carries a few short lines in each language of the app', () => {
+  const some = { en: ['One'], ko: ['하나'] }
+  assert.deepEqual(words('1.2.0', JSON.stringify({ '1.2.0': some })), some)
+  assert.throws(() => words('1.2.0', '{"1.2.0":{"en":["One"]}}'), /"ko"/)
+  assert.ok(words(version()))
+  const s = validate(promote(empty, { ...entry('0.3.0'), words: some }, 10))
+  assert.deepEqual(feed(s).words, some)
+  const bad = structuredClone(s)
+  bad.current.words = { ko: ['x'.repeat(161)] }
+  assert.throws(() => validate(bad), /words for ko/)
 })
 
 test('the feed address is plain https and names the channel', () => {

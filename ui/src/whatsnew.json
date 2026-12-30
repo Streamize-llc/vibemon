@@ -1,0 +1,14 @@
+{
+  "0.9.0": {
+    "en": [
+      "Quitting any way you like now puts the new version in place",
+      "Update screens fill the window and show how far along it is",
+      "What changed is told in your language"
+    ],
+    "ko": [
+      "어떻게 종료해도 새 버전으로 바뀌어요",
+      "업데이트 화면이 창을 꽉 채우고, 얼마나 받았는지 보여 줘요",
+      "바뀐 점을 한국어로 읽을 수 있어요"
+    ]
+  }
+}

@@ -21,9 +21,10 @@ How a version reaches people, how the app updates itself, and when an update is 
 
 | Situation | Behaviour |
 | --- | --- |
-| Setting "Check and download automatically" on (default) | Checks 20 seconds after start, then every 6 hours (1 hour after a failure). If this computer is due for the new version, downloads it in the background and verifies it. The toolbar shows "Update ready". The update is put in place on "Restart now", or when Vibemon quits (menu, tray, Dock, Cmd+Q), and opens next time. |
+| Setting "Check and download automatically" on (default) | Checks 20 seconds after start, then every 6 hours (1 hour after a failure). If this computer is due for the new version, downloads it in the background and verifies it. The toolbar shows "Update ready", and the next time the window comes to the front a yellow screen offers the version once, with the first line of its `whatsnew.json` entry. "Maybe later" puts that version off; the toolbar button brings the screen back. The update is put in place on "Update now", or when Vibemon quits (menu, tray, Dock, Cmd+Q, shutting down), and opens next time. |
 | Setting off | No automatic network request. Settings → Update → "Check now" checks once and offers "Download and restart". |
-| Required update (this version is below the minimum) | One notification. The work window and the menu bar window show only "You need to update" with quit and update. Every change, every reading of session files, reminders and posting wait. Signing out and disconnecting an SNS account still work. The check runs even with the setting off, and the last minimum is remembered offline. |
+| Required update (this version is below the minimum) | One notification. The work window and the menu bar window show only the yellow "You need to update" screen with quit and update. Every change, every reading of session files, reminders and posting wait. Signing out and disconnecting an SNS account still work. The check runs even with the setting off, and the last minimum is remembered offline. |
+| First run of a newer version | One screen with the lines `ui/src/whatsnew.json` has for it, in the language of the app, until "Continue to Vibemon". |
 | Version withdrawn | A downloaded copy that is not installed yet is discarded at the next check. Installed copies stay until the next patch. |
 | Draft being written by Claude Code or Codex | Installing waits until it is done. |
 | `--smoke`, `--memory` and builds without a signed channel | Updates are off and the page says so. |
@@ -48,7 +49,7 @@ Each package is verified before it is installed: the minisign signature must com
 ## Each release
 
 1. `node scripts/release.mjs version X.Y.Z` sets `package.json`, `package-lock.json`, `tauri.conf.json`, `Cargo.toml` and `Cargo.lock`, and opens a changelog entry.
-2. Write the entry in plain English for the person using the app; the app shows it as the release notes. To correct it after the version is out, edit it here and run `node scripts/release.mjs notes`. Date the heading: `## X.Y.Z · 2026-12-20`.
+2. Write the entry in plain English for the person using the app; the app shows it as the release notes. To correct it after the version is out, edit it here and run `node scripts/release.mjs notes`. Date the heading: `## X.Y.Z · 2026-12-20`. Then write one to four short lines for the version in `ui/src/whatsnew.json`, in English and Korean: the update screens show them, the first line before the update and all of them after it. They travel in the feed as `words`, which versions before 0.9.0 ignore.
 3. `npm run check` and `node scripts/release.mjs check`. Commit, `git tag vX.Y.Z`, push the branch and the tag.
 4. The `Release build` workflow runs every check, builds Apple Silicon, Intel Mac and Windows x64, signs the update packages and leaves them, with one manifest per target, in a draft release.
 5. `CREW_UPDATER_PUBKEY="$(cat <key folder>/updater.key.pub)" node scripts/release.mjs publish X.Y.Z` downloads the draft, checks every hash, signature and signed version again, copies the files to the public repository and offers the version to 10 %. It refuses builds that are not signed for the operating system unless `--allow-unsigned` is given.

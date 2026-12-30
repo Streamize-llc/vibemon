@@ -1608,27 +1608,3 @@ function updatePage() {
     foot: updateButton() || undefined,
   }
 }
-/// Covers the work window while this version must update.
-export function updateSheet() {
-  const u = S.R.live.update
-  const [title, detail] = updateStatus()
-  const content =
-    `<p>${tr('The version you have, {version}, is no longer supported. Update to keep using it.', { version: E(u.current) })}</p>` +
-    strip(tr('Your version'), E(u.current)) +
-    strip(tr('Required version'), tr('{version} or later', { version: E(u.minimum) })) +
-    (u.version ? strip(tr('New version'), E(u.version)) : '') +
-    note(`${title}. ${detail}`, u.phase === 'failed' ? 'info' : 'download') +
-    (u.phase === 'failed'
-      ? note(
-          tr("If it still doesn't work, quit Vibemon and install the new version from the download page."),
-          'info',
-        )
-      : '') +
-    note(
-      tr('Summaries, drafts and settings saved on this {machine} stay as they are.', {
-        machine: machine(),
-      }),
-      'lock',
-    )
-  return `<div class="mask setup"></div><section class="setupPane updateSheet" data-pane="1" role="alertdialog" aria-modal="true" aria-label="${tr('You need to update')}"><header class="between"><span></span><small>${tr('Update')}</small><span></span></header><div class="scroll"><h1>${tr('You need to update')}</h1>${content}</div><div class="cta">${duo(btn(tr('Quit Vibemon'), 'quit', '', 'pale'), updateButton())}</div></section>`
-}

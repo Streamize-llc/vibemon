@@ -34,6 +34,8 @@ try {
   report = JSON.parse(readFileSync(resultPath, 'utf8'))
   assert.equal(report.platform, win ? 'windows' : 'macos')
   assert.equal(report.app, JSON.parse(readFileSync('package.json', 'utf8')).version)
+  // It ends as Cmd+Q ends it, and must still save (and install an update).
+  if (!win) assert.match(smoke.stdout, /CREW_SAVED/, 'Quitting from the Mac menu must save first')
   if (!win) assert.deepEqual(report, JSON.parse(smoke.stdout.match(/CREW_SMOKE (\{.*\})/)[1]))
   // The real webview drew the invented projects, both drafts and a card image,
   // with the tray item and both windows present and no stored data or history.

@@ -30,12 +30,13 @@ const NOTHING: &Text = &Text(|| tr("There's no update to install. Check for upda
 const FAILED: &Text = &Text(|| {
     tr("Couldn't install the update. Make sure Vibemon is in your Applications folder, then try again.")
 });
+const PAUSE: std::time::Duration = std::time::Duration::from_millis(1400);
 const FILE: &str = "update.json";
 const REFRESH: &str = "buddy-refresh";
 
 /// Window commands that still work while an update is required. Signing out
 /// and disconnecting an account stay possible; posting does not.
-pub const WHILE_HELD: [&str; 11] = [
+pub const WHILE_HELD: [&str; 14] = [
     "ready",
     "hide",
     "minimize",
@@ -45,6 +46,9 @@ pub const WHILE_HELD: [&str; 11] = [
     "quit",
     "updateCheck",
     "updateInstall",
+    "updateLater",
+    "updateSeen",
+    "download",
     "logout",
     "snsUnlink",
 ];
@@ -89,12 +93,19 @@ impl Phase {
     }
 }
 
-/// Kept beside the encrypted store as plain JSON. Neither value is personal:
-/// a random number for the staged rollout and the last minimum the feed named.
+/// Kept beside the encrypted store as plain JSON. Nothing in it is personal: a
+/// random number for the staged rollout, the last minimum the feed named, and
+/// which versions were seen or put off.
 #[derive(Serialize, Deserialize, Default)]
 struct Saved {
     seed: u64,
     minimum: Option<String>,
+    /// The last version whose first run was acknowledged.
+    #[serde(default)]
+    version: Option<String>,
+    /// The version the person put off.
+    #[serde(default)]
+    later: Option<String>,
 }
 
 /// What the native shell does around an installation.
@@ -121,6 +132,10 @@ struct Inner {
     minimum: Option<Version>,
     seed: u64,
     told: Option<Version>,
+    seen: Option<String>,
+    later: Option<String>,
+    /// The first run of a newer version.
+    after: bool,
 }
 
 pub struct Upgrades {
@@ -158,6 +173,19 @@ impl Upgrades {
             .and_then(|f| std::fs::read(f).ok())
             .and_then(|b| serde_json::from_slice(&b).ok())
             .unwrap_or_default();
+        // 0.8.0 and older saved a number and no version.
+        let after = source.is_some()
+            && saved.seed != 0
+            && saved
+                .version
+                .as_deref()
+                .and_then(updates::plain)
+                .is_none_or(|v| v < current);
+        let seen = if after {
+            saved.version
+        } else {
+            Some(current.to_string())
+        };
         let this = Self {
             source,
             current,
@@ -177,6 +205,9 @@ impl Upgrades {
                 minimum: saved.minimum.as_deref().and_then(updates::plain),
                 seed: if saved.seed == 0 { seed() } else { saved.seed },
                 told: None,
+                seen,
+                later: saved.later,
+                after,
             }),
         };
         {
@@ -200,6 +231,8 @@ impl Upgrades {
         let saved = Saved {
             seed: i.seed,
             minimum: i.minimum.as_ref().map(|m| m.to_string()),
+            version: i.seen.clone(),
+            later: i.later.clone(),
         };
         if let Ok(bytes) = serde_json::to_vec(&saved) {
             let temp = file.with_extension("json.tmp");
@@ -230,8 +263,6 @@ impl Upgrades {
             channel: self.source.is_some(),
             phase: i.phase.name().into(),
             current: self.current.to_string(),
-            version: offer.0,
-            notes: offer.1,
             progress: i.progress,
             checked: i.checked,
             required: self.held(&i),
@@ -241,7 +272,35 @@ impl Upgrades {
                 .map(|m| m.to_string())
                 .unwrap_or_default(),
             error: i.error.clone(),
+            going: i.install_after || i.phase == Phase::Installing,
+            later: !offer.0.is_empty() && i.later.as_deref() == Some(offer.0.as_str()),
+            after: i.after,
+            words: i
+                .pending
+                .as_ref()
+                .filter(|p| p.offer.version == offer.0)
+                .map(|p| p.offer.words.clone())
+                .unwrap_or_default(),
+            version: offer.0,
+            notes: offer.1,
         }
+    }
+    /// The person puts the version on offer off. It still switches on quit.
+    fn put_off(&self) {
+        let version = self.view().version;
+        let mut i = self.lock();
+        if !version.is_empty() && !self.held(&i) {
+            i.later = Some(version);
+            i.install_after = false;
+            self.save(&i)
+        }
+    }
+    /// The person has read what changed in the version that is running.
+    fn acknowledge(&self) {
+        let mut i = self.lock();
+        i.after = false;
+        i.seen = Some(self.current.to_string());
+        self.save(&i)
     }
 }
 
@@ -255,6 +314,15 @@ pub fn required(app: &AppHandle) -> bool {
 }
 pub fn view(app: &AppHandle) -> UpdateView {
     app.state::<Upgrades>().view()
+}
+
+pub fn later(app: &AppHandle) {
+    app.state::<Upgrades>().put_off();
+    emit(app)
+}
+pub fn seen(app: &AppHandle) {
+    app.state::<Upgrades>().acknowledge();
+    emit(app)
 }
 
 /// Called every minute or two. Checks when the setting is on, or when this
@@ -435,7 +503,7 @@ fn fetch(app: &AppHandle) {
                 return;
             };
             let pct = ((got as u64).saturating_mul(100) / total).min(100) as u8;
-            if pct >= last.saturating_add(5) || (pct == 100 && last != 100) {
+            if pct >= last.saturating_add(2) || (pct == 100 && last != 100) {
                 last = pct;
                 shown.state::<Upgrades>().lock().progress = pct;
                 emit(&shown)
@@ -501,6 +569,13 @@ pub fn install(app: &AppHandle) -> Result<()> {
                 fetch(app);
                 return Ok(());
             }
+            // A version that must update may have been offline until now.
+            _ if u.held(&i) => {
+                i.install_after = true;
+                drop(i);
+                check(app, true, true);
+                return Ok(());
+            }
             _ => return Err(NOTHING.into()),
         }
     }
@@ -515,12 +590,15 @@ fn install_now(app: &AppHandle) -> Result<()> {
             None
         } else {
             i.phase = Phase::Installing;
+            i.error.clear();
             i.ready.clone()
         }
     }) else {
         return Err(NOTHING.into());
     };
     emit(app);
+    // Long enough to read that the window is about to close.
+    std::thread::sleep(PAUSE);
     let fail = |message: String| {
         crate::diagnostics::handled(crate::diagnostics::Operation::InstallUpdate);
         let mut i = u.lock();
@@ -784,6 +862,45 @@ mod tests {
             assert!(!["write", "erase", "export", "addFolder", "publish", "login"].contains(&op));
         }
         assert!(WHILE_HELD.contains(&"updateInstall") && WHILE_HELD.contains(&"quit"));
+    }
+
+    #[test]
+    fn the_first_run_of_a_newer_version_is_told_once() {
+        let dir = tempfile::tempdir().unwrap();
+        let at = || Some(PathBuf::from(dir.path()));
+        assert!(!open("0.8.0", at()).view().after, "a new installation");
+        // What 0.8.0 left behind.
+        std::fs::write(dir.path().join(FILE), r#"{"seed":9,"minimum":null}"#).unwrap();
+        let u = open("0.9.0", at());
+        assert!(u.view().after);
+        assert!(open("0.9.0", at()).view().after, "until it is read");
+        u.acknowledge();
+        assert!(!u.view().after);
+        assert!(!open("0.9.0", at()).view().after);
+        assert!(open("0.10.0", at()).view().after);
+        assert!(!open("0.8.0", at()).view().after, "an older version");
+    }
+
+    #[test]
+    fn a_version_can_be_put_off_unless_it_is_required() {
+        let dir = tempfile::tempdir().unwrap();
+        let u = open("0.9.0", Some(dir.path().into()));
+        settle(&u, found("0.10.0", None, 100), Phase::Idle, true, false);
+        assert!(!u.view().later);
+        u.lock().install_after = true;
+        assert!(u.view().going);
+        u.put_off();
+        assert!(u.view().later && !u.view().going);
+        // Kept over a restart, for that version only.
+        let u = open("0.9.0", Some(dir.path().into()));
+        settle(&u, found("0.10.0", None, 100), Phase::Idle, true, false);
+        assert!(u.view().later);
+        settle(&u, found("0.11.0", None, 100), Phase::Idle, true, false);
+        assert!(!u.view().later);
+        let must = found("0.11.0", Some("0.11.0"), 100);
+        settle(&u, must, Phase::Idle, true, false);
+        u.put_off();
+        assert!(!u.view().later);
     }
 
     #[test]

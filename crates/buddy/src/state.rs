@@ -530,6 +530,14 @@ pub struct UpdateView {
     pub minimum: String,
     /// Why the last step failed, for the person to read.
     pub error: String,
+    /// The person asked to switch, and it happens as soon as it can.
+    pub going: bool,
+    /// The person put `version` off.
+    pub later: bool,
+    /// This is the first run of a newer version, not yet acknowledged.
+    pub after: bool,
+    /// A few short lines about `version` for each language of the app.
+    pub words: BTreeMap<String, Vec<String>>,
 }
 
 /// The coding tools that were given the command for making plugins, so that

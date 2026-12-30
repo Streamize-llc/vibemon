@@ -31,8 +31,6 @@ dialog{overflow:auto}
 /* The app's own update: a toolbar pill once a package is ready or required. */
 .updatePill{display:inline-flex;align-items:center;gap:6px;margin-right:8px;padding:5px 10px;border-radius:999px;background:var(--select);color:var(--onmark);font-size:12.5px;font-weight:600;white-space:nowrap}
 .updatePill .ic{width:14px;height:14px}
-.updateSheet h1{margin-bottom:8px}
-.updateSheet .strip{margin-top:4px}
 
 /* SNS 연결 and 발행 내역: a status line that carries its own small button. */
 .snsRow .btn,.snsPost .btn{width:auto;flex:0 0 auto;min-height:36px;padding:7px 14px;font-size:14px}

@@ -589,6 +589,15 @@ fn dispatch(store: &mut Store, update: &mut UpdateView, query: Value) -> Result<
                 }
                 Ok(Value::Null)
             }
+            "updateLater" => {
+                (update.later, update.going) = (true, false);
+                Ok(Value::Null)
+            }
+            "updateSeen" => {
+                update.after = false;
+                Ok(Value::Null)
+            }
+            "download" => Ok(Value::Null),
             "updateInstall" => match update.phase.as_str() {
                 "ready" => {
                     update.phase = "installing".into();
@@ -596,6 +605,8 @@ fn dispatch(store: &mut Store, update: &mut UpdateView, query: Value) -> Result<
                 }
                 "available" | "failed" if !update.version.is_empty() => {
                     update.phase = "downloading".into();
+                    update.going = true;
+                    update.error.clear();
                     update.progress = 0;
                     Ok(Value::Null)
                 }

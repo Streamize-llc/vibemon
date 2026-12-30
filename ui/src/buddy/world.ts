@@ -307,7 +307,7 @@ function beams() {
     .map(([x, y, z], i) => `<i class="ray" style="left:${x}%;top:${y}%;--i:${i};width:${z}px"></i>`)
     .join('')
 }
-const checkpoint = `<svg class="flagpole" aria-hidden="true" viewBox="0 0 42 42" shape-rendering="crispEdges"><path d="M9 3h3v36H9z" fill="#3b2731"/><path fill="#ef462d" d="M12 5h13v2h10v15H23v-2H12z"/><path fill="#fffae9" d="M15 11h3v3h3v-3h3V8h3v5h-2v3h-3v2h-4v-2h-3Z"/></svg>`
+export const checkpoint = `<svg class="flagpole" aria-hidden="true" viewBox="0 0 42 42" shape-rendering="crispEdges"><path d="M9 3h3v36H9z" fill="#3b2731"/><path fill="#ef462d" d="M12 5h13v2h10v15H23v-2H12z"/><path fill="#fffae9" d="M15 11h3v3h3v-3h3V8h3v5h-2v3h-3v2h-4v-2h-3Z"/></svg>`
 const letter = `<svg class="envelope" aria-hidden="true" viewBox="0 0 36 26"><path d="M2 2h32v22H2z" stroke="#2c2347" stroke-width="3" fill="#fffef9"/><path d="m3 5 15 11L33 5" fill="#eee9ff" stroke="#302749" stroke-width="2.5"/><path fill="#ff6963" d="M14 10h3v2h2v-2h3v5h-2v2h-4v-2h-2z"/></svg>`
 export function world(scene = 0, mini = false) {
   return `<div class="world${mini ? ' compactWorld' : ''}" data-scene="${scene}" style="${worldStyle(scene)}"><div class="daylight"></div><div class="backdropMove">${valley}</div>

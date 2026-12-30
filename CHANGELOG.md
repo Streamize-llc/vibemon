@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.9.0 · 2026-12-31
+
+Updates have their own full-window screens, and a downloaded update is put in place however you quit.
+
+**Updates**
+
+- When a new version is downloaded, the window shows it once with one line on what is better. "Maybe later" puts it off, and "Update ready" at the top brings it back.
+- If you choose to update, you see how far the download is. The app closes and opens again by itself.
+- If a version can no longer connect, the app says so and asks for the update before anything else. What you saved stays.
+- After an update you read what changed, in the language of the app.
+- If an update fails, the app says why and offers another try or the website.
+
+**Fixed**
+
+- On a Mac, quitting with Cmd+Q, from the menu or the Dock, or by shutting down did not put a downloaded update in place. Now it does.
+
 ## 0.8.0 · 2026-12-30
 
 Connect your Threads account, and post from the app once you have looked it over. Live coders is now in the menu on the left.

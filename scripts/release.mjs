@@ -138,6 +138,16 @@ export function notes(v, text = read('CHANGELOG.md')) {
   return { heading: lines[start], body: body.slice(0, 4000) }
 }
 
+/// A few short lines about a version in each language of the app. The update
+/// screens show them; the changelog stays the full story.
+export function words(v, text = read('ui/src/whatsnew.json')) {
+  const all = JSON.parse(text)[v]
+  for (const lang of ['en', 'ko'])
+    if (!Array.isArray(all?.[lang]) || !all[lang].length || all[lang].length > 4)
+      fail(`ui/src/whatsnew.json needs one to four lines for ${v} in "${lang}"`)
+  return all
+}
+
 /// Fails unless this tree can be released as `tag`. A local test build may
 /// skip the date.
 export function check(tag, undated = false) {
@@ -145,6 +155,7 @@ export function check(tag, undated = false) {
   const n = notes(v)
   if (!undated && (/unreleased/i.test(n.heading) || !/\d{4}-\d{2}-\d{2}/.test(n.heading)))
     fail(`Date the changelog entry first, for example "## ${v} · 2026-12-20"`)
+  words(v)
   if (tag !== undefined && tag !== 'v' + v) fail(`The tag ${tag} does not match the version ${v}`)
   return { version: v, notes: n.body }
 }
@@ -176,7 +187,9 @@ function bump(next) {
       log.replace('# Changelog\n', `# Changelog\n\n## ${next} · unreleased\n\n- \n`),
     )
   version()
-  console.log(`VERSION ${now} -> ${next}. Write the changelog entry, date it, then run check.`)
+  console.log(
+    `VERSION ${now} -> ${next}. Write the changelog entry and its lines in ui/src/whatsnew.json, date it, then run check.`,
+  )
 }
 
 // ---- building -----------------------------------------------------------------
@@ -503,6 +516,7 @@ function publish(v, rollout, allowUnsigned) {
     const entry = {
       version: v,
       notes: (info.body || '').trim().slice(0, 4000),
+      words: words(v),
       pub_date: new Date().toISOString().replace(/\.\d{3}Z$/, 'Z'),
       platforms: Object.fromEntries(
         PLATFORMS.map((p) => [

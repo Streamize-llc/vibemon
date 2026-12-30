@@ -212,7 +212,7 @@ function header(v: View, name: string) {
         ? ['busy', tr('Reading your records')]
         : ['', trn(n, 'Reading {n} session', 'Reading {n} sessions')]
   const u = S.R.live.update
-  const pill = u.phase === 'ready' ? B(I('download') + tr('Update ready'), 'update', 'pill') : ''
+  const pill = u.phase === 'ready' ? B(I('download') + tr('Update ready'), 'upOffer', 'pill') : ''
   const sub = !!from[v.page] || !['', 'promo', 'log', 'team', 'mcp'].includes(g) || (!g && !main.includes(v.page))
   const space = spaceName(g, v.page)
   return `<header class="bHead" data-drag>${B(I('sidebar'), 'collapse', 'tool', tr('Toggle sidebar'))}${sub && S.pane.stack.length ? B(icon('prev', 15, 2), 'back', 'tool', tr('Back')) : ''}<span class="oneLine">${E(space)}</span>${space === name ? '' : `${icon('go', 13, 2)}<b class="oneLine">${name}</b>`}

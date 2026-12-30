@@ -723,18 +723,30 @@ fn toggle_pop(app: &AppHandle, anchor: Option<PhysicalPosition<f64>>) {
         show_main(app, None)
     }
 }
-fn finish(app: &AppHandle) {
-    let shell = app.state::<Shell>();
-    shell.exiting.store(true, Ordering::Release);
-    let _ = access(app, |rt| {
-        persist(rt);
-        if let Some(v) = &rt.vault {
-            let _ = v.checkpoint();
+/// The last thing before the process ends, however it ends: save, then put a
+/// downloaded update in place, which opens next time. Safe to call twice.
+fn wrap_up(app: &AppHandle) {
+    let Some(shell) = app.try_state::<Shell>() else {
+        return;
+    };
+    if !shell.exiting.swap(true, Ordering::AcqRel) {
+        let _ = access(app, |rt| {
+            persist(rt);
+            if let Some(v) = &rt.vault {
+                let _ = v.checkpoint();
+            }
+            Ok(())
+        });
+        if shell.smoke {
+            println!("CREW_SAVED")
         }
-        Ok(())
-    });
-    // A downloaded update is put in place now and opens next time.
-    upgrade::quit(app);
+    }
+    if app.try_state::<upgrade::Upgrades>().is_some() {
+        upgrade::quit(app)
+    }
+}
+fn finish(app: &AppHandle) {
+    wrap_up(app);
     app.exit(0)
 }
 /// Saves everything before an update replaces the app. Waits for a coding
@@ -1033,6 +1045,9 @@ async fn shell_action(
                 | "quit"
                 | "updateCheck"
                 | "updateInstall"
+                | "updateLater"
+                | "updateSeen"
+                | "download"
         ) || online::unlocked(&app),
         tr("Sign in to open your workspace."),
     )?;
@@ -1113,12 +1128,12 @@ async fn shell_action(
             start_tools(&app);
             out = serde_json::to_value(items).map_err(|_| tr("Couldn't read what was stored."))?;
         }
-        "terms" | "policy" => {
+        "terms" | "policy" | "download" => {
             if !smoke {
-                let url = if operation == "terms" {
-                    "https://streamize.notion.site/vibemon-terms"
-                } else {
-                    "https://streamize.notion.site/vibemon-privacy"
+                let url = match operation.as_str() {
+                    "terms" => "https://streamize.notion.site/vibemon-terms",
+                    "policy" => "https://streamize.notion.site/vibemon-privacy",
+                    _ => "https://vibemon.dev/download",
                 };
                 open::that_detached(url)
                     .inspect_err(|_| handled(Operation::OpenBrowser))
@@ -1178,6 +1193,8 @@ async fn shell_action(
             upgrade::check(&app, true, auto)
         }
         "updateInstall" => upgrade::install(&app)?,
+        "updateLater" => upgrade::later(&app),
+        "updateSeen" => upgrade::seen(&app),
         "pluginRing" => {
             let app = app.clone();
             out = tauri::async_runtime::spawn_blocking(move || {
@@ -1481,6 +1498,17 @@ async fn smoke_verified(window: WebviewWindow, app: AppHandle, value: Render) ->
             show_pop(&app, None);
         }
         return Ok(());
+    }
+    // The Mac run ends the way Cmd+Q does, so the test sees that it saves.
+    #[cfg(target_os = "macos")]
+    if passed {
+        return app
+            .run_on_main_thread(|| {
+                if let Some(main) = objc2::MainThreadMarker::new() {
+                    objc2_app_kit::NSApplication::sharedApplication(main).terminate(None)
+                }
+            })
+            .map_err(|e| e.to_string());
     }
     app.exit(if passed { 0 } else { 2 });
     Ok(())
@@ -1802,8 +1830,9 @@ pub fn launch(smoke: bool, memory: bool, demo: bool) -> tauri::Result<()> {
             // Clicking the Dock icon brings the work window back.
             #[cfg(target_os = "macos")]
             tauri::RunEvent::Reopen { .. } => show_main(app, None),
-            // Quit from the Dock or the app menu takes the same path as the
-            // menu bar item: save, then put a downloaded update in place.
+            // Cmd+Q, the Dock, logging out and shutting down end a Mac app
+            // without asking first: this is the only event they send.
+            tauri::RunEvent::Exit => wrap_up(app),
             tauri::RunEvent::ExitRequested {
                 code: None, api, ..
             } => {

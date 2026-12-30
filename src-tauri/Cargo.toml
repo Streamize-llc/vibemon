@@ -50,6 +50,6 @@ tempfile.workspace = true
 block2 = "=0.6.2"
 objc2 = "=0.6.5"
 objc2-foundation = {version = "=0.3.2",default-features = false,features= ["NSString", "NSBundle", "NSURL", "NSGeometry", "NSLocale", "NSUserDefaults", "NSDictionary", "NSArray", "NSNotification", "NSOperation", "block2"] }
-objc2-app-kit = {version = "=0.3.2",default-features = false,features= ["NSAccessibility", "NSAccessibilityProtocols", "NSButton", "NSCell", "NSControl", "NSImage", "NSStatusBarButton", "NSStatusItem", "NSResponder", "NSView", "NSWindow", "NSWorkspace", "objc2-core-foundation"] }
+objc2-app-kit = {version = "=0.3.2",default-features = false,features= ["NSAccessibility", "NSAccessibilityProtocols", "NSApplication", "NSButton", "NSCell", "NSControl", "NSImage", "NSStatusBarButton", "NSStatusItem", "NSResponder", "NSView", "NSWindow", "NSWorkspace", "objc2-core-foundation"] }
 [target.'cfg(windows)'.dependencies]
 windows-sys = { version = "0.61", features = ["Win32_Globalization"] }

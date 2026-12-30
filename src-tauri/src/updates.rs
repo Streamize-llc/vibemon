@@ -14,7 +14,7 @@ use semver::Version;
 use serde::Serialize;
 use serde_json::Value;
 use sha2::{Digest, Sha256};
-use std::time::Duration;
+use std::{collections::BTreeMap, time::Duration};
 use tauri_plugin_updater::{Update, UpdaterExt};
 use url::Url;
 
@@ -47,7 +47,10 @@ const NOTES_LIMIT: usize = 4_000;
 pub struct Offer {
     pub version: String,
     pub notes: String,
+    /// A few short lines for each language, when the feed has them.
+    pub words: Words,
 }
+pub type Words = BTreeMap<String, Vec<String>>;
 /// A newer version the feed announced for this platform, not yet downloaded.
 #[derive(Clone)]
 pub struct Pending {
@@ -145,6 +148,29 @@ pub fn notes(text: Option<&str>) -> String {
         .collect::<String>()
         .trim()
         .to_owned()
+}
+
+/// The optional `words` object: up to four short lines for each language.
+/// They are only shown, so a malformed part is left out and not refused.
+pub fn words(feed: &Value) -> Words {
+    let Some(all) = feed.get("words").and_then(Value::as_object) else {
+        return Words::new();
+    };
+    all.iter()
+        .filter(|(lang, _)| lang.len() == 2 && lang.bytes().all(|b| b.is_ascii_lowercase()))
+        .take(8)
+        .filter_map(|(lang, lines)| {
+            let lines: Vec<String> = lines
+                .as_array()?
+                .iter()
+                .filter_map(Value::as_str)
+                .map(|l| l.chars().filter(|c| !c.is_control()).take(160).collect())
+                .filter(|l: &String| !l.trim().is_empty())
+                .take(4)
+                .collect();
+            (!lines.is_empty()).then(|| (lang.clone(), lines))
+        })
+        .collect()
 }
 
 fn safe(url: &Url) -> bool {
@@ -260,6 +286,7 @@ impl Source {
             offer: Offer {
                 version: u.version.clone(),
                 notes: notes(u.body.as_deref()),
+                words: words(&json),
             },
             metadata: json,
         });
@@ -290,6 +317,7 @@ impl Pending {
             offer: Offer {
                 version: version.into(),
                 notes: String::new(),
+                words: Words::new(),
             },
             metadata: Value::Null,
         }
@@ -313,6 +341,19 @@ mod tests {
 
     fn v(s: &str) -> Version {
         plain(s).unwrap()
+    }
+
+    #[test]
+    fn words_are_short_lines_and_never_refuse_a_feed() {
+        let got = words(&json!({"words": {
+            "ko": ["하나", "둘\u{7}", "", 3, "셋", "넷", "다섯"],
+            "en": "not a list",
+            "../x": ["no"],
+        }}));
+        assert_eq!(got.len(), 1);
+        assert_eq!(got["ko"], ["하나", "둘", "셋", "넷"]);
+        assert!(words(&json!({"words": []})).is_empty());
+        assert!(words(&json!({})).is_empty());
     }
 
     #[test]

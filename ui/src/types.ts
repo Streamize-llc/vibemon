@@ -388,6 +388,10 @@ export type UpdateView = {
   required: boolean
   minimum: string
   error: string
+  going: boolean
+  later: boolean
+  after: boolean
+  words: Record<string, string[]>
 }
 /** One of the four ways of working, as counted from the sessions. */
 export type PersonaAxis = {

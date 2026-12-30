@@ -1,4 +1,5 @@
 // The small window under the menu bar mark.
+import { cover, updateCover } from './buddy/update'
 import { I, inlineMark, lockup } from './art'
 import { icon } from './board/art'
 import { fullPage } from './board/board'
@@ -35,7 +36,6 @@ import {
   postFooter,
   proj,
   projects,
-  updateButton,
   updateStatus,
   usable,
 } from './views'
@@ -102,7 +102,7 @@ function board() {
   const act = (p: Project) =>
     p.week.posted && !p.week.replied && !p.week.skipped && !p.week.launch ? tr('Answer') : tr('See')
   return `<section class="popover boardHost popBoard pop-menu" data-pane="1"><header data-drag>${bug}<h1>vibemon</h1><span>${paused ? tr('Paused') : ''}</span>${ic('gear', 'pop:prefs', tr('Settings'))}</header>
- <div class="scroll">${paused ? `<div class="noticeBox slim"><div><b>${tr('Collecting is paused')}</b></div>${B(tr('Resume collecting'), 'resume', 'gold sm')}</div>` : ''}${['ready', 'available'].includes(u.phase) ? `<div class="noticeBox slim"><div><b>${updateStatus()[0]}</b></div>${B(tr('See'), 'main:update', 'pale sm')}</div>` : ''}${now?.html ?? ''}${
+ <div class="scroll">${paused ? `<div class="noticeBox slim"><div><b>${tr('Collecting is paused')}</b></div>${B(tr('Resume collecting'), 'resume', 'gold sm')}</div>` : ''}${['ready', 'available'].includes(u.phase) ? `<div class="noticeBox slim"><div><b>${updateStatus()[0]}</b></div>${B(tr('See'), 'main:upOffer', 'pale sm')}</div>` : ''}${now?.html ?? ''}${
    rows.length
      ? `<div class="popWeek">${rows
          .slice(0, 5)
@@ -129,23 +129,7 @@ export function popContent(v: View) {
     `<div class="row">${ic('left', 'back', tr('Previous'))}<b>${popTitles()[r]}</b></div>` +
     `<div class="row">${ic(set.paused ? 'play' : 'pause', set.paused ? 'resume' : 'pauseMac', set.paused ? tr('Resume collecting') : tr('Stop collecting'))}${ic('gear', 'pop:prefs', tr('Settings'))}${ic('expand2', 'expandMac', tr('Open in main window'))}</div>`
   const u = S.R.live.update
-  if (u.required) {
-    const [title, detail] = updateStatus()
-    return shellFrame(
-      r,
-      lockup,
-      '',
-      empty(
-        tr('You need to update'),
-        tr('This version ({version}) is no longer supported. {title}. {detail}', {
-          version: E(u.current),
-          title,
-          detail,
-        }),
-      ),
-      duo(btn(tr('Quit Vibemon'), 'quit', '', 'pale'), updateButton()),
-    )
-  }
+  if (u.required) return `<div class="butterHost popover upPop">${updateCover(cover())}</div>`
   if (S.R.setup < S.R.done)
     return shellFrame(
       r,

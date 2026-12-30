@@ -1,0 +1,280 @@
+.upHost {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+}
+.upHost > .butterHost {
+  height: 100%;
+}
+.butterHost .up {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  container: up / size;
+  background: #ffd446;
+  color: #271f18;
+  text-align: center;
+  outline: none;
+}
+.butterHost .up .world {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border-radius: 0;
+}
+.butterHost .up .horizon {
+  top: 13%;
+  height: 100%;
+}
+.butterHost .up :is(.wake, .landmark) {
+  display: none;
+}
+.butterHost .up .jumper {
+  width: auto;
+  height: 25%;
+  aspect-ratio: 23/21;
+  left: 50%;
+  top: 55%;
+  transform: translate(-50%, -50%);
+}
+.butterHost .up .jumper .buddySprite {
+  width: 100%;
+  height: 100%;
+}
+.butterHost :is(.up-loading, .up-switching) .jumper {
+  display: none;
+}
+.up .upDrag {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 52px;
+}
+.up .upHead {
+  position: absolute;
+  inset: 8.4% 6% auto;
+}
+.butterHost .up .upHead .type {
+  display: block;
+  width: auto;
+  height: 23px;
+  margin: 0 auto 26px;
+}
+.butterHost .up h1 {
+  margin: 0;
+  color: #271f18;
+  font-size: 46px;
+  font-weight: 770;
+  line-height: 1.2;
+  letter-spacing: -0.045em;
+}
+.butterHost .up .upHead p {
+  max-width: 760px;
+  margin: 12px auto 0;
+  color: #3c301f;
+  font-size: 18px;
+  font-weight: 540;
+  line-height: 1.5;
+  text-wrap: balance;
+}
+.up .upAct {
+  position: absolute;
+  inset: auto 0 7.2%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+}
+.butterHost .up .upMain {
+  width: 340px;
+  max-width: 88%;
+  height: 58px;
+  border: 0;
+  border-radius: 18px;
+  background: #231d1b;
+  color: #fffaf0;
+  font-size: 18px;
+  font-weight: 720;
+  letter-spacing: -0.02em;
+}
+.butterHost .up .upMain:hover {
+  background: #3a302b;
+}
+.butterHost .up .upOther {
+  height: 34px;
+  min-height: 34px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 11px;
+  background: #ffe88a;
+  color: #271f18;
+  font-size: 16px;
+  font-weight: 650;
+}
+.butterHost .up .upOther:hover {
+  background: #fff1b0;
+}
+.butterHost .up button:focus-visible {
+  outline: 3px solid #271f18;
+  outline-offset: 3px;
+}
+.butterHost .up .upClose {
+  position: absolute;
+  top: 16px;
+  right: 18px;
+  z-index: 1;
+  width: 38px;
+  height: 38px;
+  border: 0;
+  border-radius: 12px;
+  background: #ffe88a;
+  color: #271f18;
+  font-size: 22px;
+  line-height: 1;
+}
+.up .upTrack {
+  position: absolute;
+  inset: 73% 16% auto;
+  height: 22px;
+  display: flex;
+  gap: 4px;
+  padding: 4px;
+  background: #743c25;
+}
+.up .upTrack i {
+  flex: 1;
+  background: #a5673a;
+}
+.up .upTrack i.on {
+  background: #fff8bb;
+}
+.up .upRun {
+  position: absolute;
+  top: 73%;
+  left: calc(16% + 68% * var(--at, 0));
+  width: 150px;
+  transform: translate(-50%, -97%);
+  transition: left 0.5s linear;
+}
+.butterHost .up .upRun .buddySprite {
+  width: 150px;
+  transform: rotate(-4deg);
+  animation: upStep 0.7s infinite ease-in-out;
+}
+.up .upFlag {
+  position: absolute;
+  top: 73%;
+  left: 84%;
+  width: 96px;
+  transform: translate(-20%, -93%);
+}
+.up-switching .upFlag {
+  left: 92%;
+}
+.butterHost .up .upFlag .flagpole {
+  position: static;
+  display: block;
+  width: 96px;
+  opacity: 1;
+  transform: none;
+}
+.up .upNum {
+  position: absolute;
+  inset: auto 0 8.5%;
+}
+.up .upNum strong {
+  display: block;
+  font-size: 42px;
+  font-weight: 760;
+  line-height: 1.1;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+}
+.up .upNum small {
+  display: block;
+  margin-top: 7px;
+  color: #3c301f;
+  font-size: 16px;
+  font-weight: 600;
+}
+.up .upNews {
+  position: absolute;
+  top: 62%;
+  left: 50%;
+  width: 570px;
+  max-width: 88%;
+  padding: 9px 28px;
+  border-radius: 22px;
+  background: #fffdf8;
+  text-align: left;
+  transform: translateX(-50%);
+}
+.butterHost .up .upNews p {
+  margin: 0;
+  padding: 11px 0;
+  color: #271f18;
+  font-size: 16px;
+  font-weight: 560;
+  line-height: 1.45;
+}
+.up .upNews p + p {
+  border-top: 1px solid #eee5cf;
+}
+.butterHost .up-done .jumper {
+  top: 47%;
+  height: 23%;
+}
+.up-done .upAct {
+  bottom: 4.4%;
+}
+.butterHost .up-failed .cheeks {
+  display: none;
+}
+@keyframes upStep {
+  50% {
+    transform: translateY(-7px) rotate(3deg);
+  }
+}
+@container up (max-height: 730px) {
+  .butterHost .up-done .jumper {
+    display: none;
+  }
+  .up-done .upNews {
+    top: 42%;
+  }
+}
+/* The menu bar window. */
+@container up (max-width: 520px) {
+  .butterHost .up h1 {
+    font-size: 30px;
+  }
+  .butterHost .up .upHead p {
+    font-size: 15.5px;
+  }
+  .butterHost .up .jumper {
+    height: auto;
+    width: 38%;
+  }
+  .butterHost .up .upMain {
+    height: 52px;
+    font-size: 17px;
+  }
+  .up .upTrack {
+    inset-inline: 8%;
+    gap: 2px;
+  }
+  .up .upRun {
+    left: calc(14% + 66% * var(--at, 0));
+    width: 92px;
+  }
+  .butterHost .up .upRun .buddySprite {
+    width: 92px;
+  }
+  .up .upFlag {
+    left: 82%;
+    width: 60px;
+  }
+  .butterHost .up .upFlag .flagpole {
+    width: 60px;
+  }
+}
