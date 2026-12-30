@@ -308,10 +308,11 @@ fn dispatch(store: &mut Store, update: &mut UpdateView, query: Value) -> Result<
                 let place = ask["channel"].as_str().unwrap_or_default();
                 let id = ask["project"].as_u64();
                 if let Some(f) = store.folders.iter_mut().find(|f| Some(f.id) == id) {
-                    if let (true, Some(idea)) =
-                        (ask["at"].is_null(), f.at_hand().map(|i| i.id.clone()))
+                    let now = ask["at"].is_null();
+                    if let (true, Some(post), Some(idea)) =
+                        (now, social::taken(), f.at_hand().map(|i| i.id.clone()))
                     {
-                        f.sent(&idea, place, NOW);
+                        f.sent_as(&idea, place, &post, NOW);
                     }
                 }
             }

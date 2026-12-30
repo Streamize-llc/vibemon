@@ -58,7 +58,9 @@ const query = (object) =>
 /** While this is set, a picture for the phone stays on its way. */
 let underway = null
 const pictures = []
+let looked = 0
 const told = async (object) => {
+  if (object.operation === 'near' && JSON.parse(object.value).do === 'list') looked++
   if (object.operation === 'phoneBoard') {
     pictures.push(object.value)
     await underway
@@ -842,7 +844,12 @@ try {
   check(
     'after login each network shows its own state',
     (await rowText('threads')).includes('연결 안 됨') &&
-      (await rowText('x')).includes('심사 전이라 테스터만'),
+      (await rowText('x')).includes('아직 연결할 수 없어요'),
+  )
+  check(
+    'a network that is not open yet is not offered for connecting',
+    (await main.locator('[data-net="x"] button').count()) === 0 &&
+      (await main.locator('[data-net="threads"] [data-do="snsLink:threads"]').count()) === 1,
   )
   await visit(main, 'home')
   check(
@@ -850,6 +857,18 @@ try {
     (await main.textContent(post)).includes('Threads에서 열기'),
   )
   await visit(main, 'channels')
+  await query({ op: 'shell', operation: 'snsLink', value: 'threads:open' })
+  await social()
+  await main.waitForSelector('[data-net="threads"] [data-do="snsLinkStop"]')
+  check(
+    'while the browser is open the page says what to do when Instagram comes up',
+    (await words(main, 'channels')).includes('Threads 대신 인스타그램이 열리면'),
+  )
+  await shot(main, 'main-channels-linking')
+  await main.click('[data-do="snsLinkStop"]')
+  await social()
+  await main.waitForSelector('[data-do="snsLink:threads"]')
+  check('that word goes away with the wait', !(await words(main, 'channels')).includes('인스타그램'))
   await main.click('[data-do="snsLink:threads"]')
   await social()
   await main.waitForFunction(() =>
@@ -866,6 +885,24 @@ try {
   )
   await visit(main, 'home')
   check('linked, the main button posts from here', (await main.textContent(post)).includes('Threads에 올리기'))
+  await main.fill('.postInput', '거절될 글이에요. 렌더링 시간을 줄였어요.')
+  await main.waitForTimeout(500)
+  await main.click(post)
+  await main.waitForSelector(pane('review'))
+  await main.click(pane('review') + ' [data-do="pubOk"]')
+  await main.click('.postFoot [data-do="publish"]')
+  await main.waitForSelector(pane('home'))
+  await social()
+  await main.waitForSelector('.wkHint.bad')
+  check(
+    'a refused post is not counted as posted, and the reason stands beside it',
+    !(await query({ op: 'load' })).projects[0].week.posted &&
+      (await main.textContent('.wkHint.bad')).includes('네트워크가 글을 받지 않았어요') &&
+      !(await main.isDisabled(post)),
+  )
+  await shot(main, 'main-home-refused')
+  await main.fill('.postInput', '구독자 1,200명 기념으로 렌더링 시간을 줄였어요.')
+  await main.waitForTimeout(500)
   await main.click(post)
   await main.waitForSelector(pane('review'))
   check(
@@ -886,13 +923,48 @@ try {
   await wrote(main, 'change')
   await main.waitForSelector('.wkSteps li:first-child .done')
   check(
-    'an approved post counts for the week, and answering someone comes next',
+    'an approved post counts for the week, and the address for the first reply is offered',
     (await query({ op: 'load' })).projects[0].week.posted &&
-      (await main.textContent('.wkSteps [aria-current="step"]')).includes('한 사람에게 답하기'),
+      (await words(main, 'home')).includes('첫 답글에') &&
+      (await main.textContent('.wkOut')).includes('게시됨'),
+  )
+  await shot(main, 'main-home-posted')
+  await main.click('[data-do="wkGo"]')
+  check(
+    'answering someone comes next',
+    (await main.textContent('.wkSteps [aria-current="step"]')).includes('한 사람에게 답하기'),
   )
   await main.click('[data-do="wkStep:post"]')
   await main.click('[data-do="networkTab:0"]')
-  await route(main, `review:${(await query({ op: 'load' })).projects[0].id}:1`)
+  // The title picture goes along only on an account that takes one.
+  const reviewed = `review:${(await query({ op: 'load' })).projects[0].id}:1`
+  const accounts = async (change) => {
+    const view = await query({ op: 'shell', operation: 'account' })
+    await query({ op: 'social', view: { ...view, ...change(view) } })
+    await social()
+  }
+  const posted = (await query({ op: 'load' })).projects[0]
+  const attached = posted.drafts[1].media
+  if (!attached) {
+    await query({ op: 'act', action: { op: 'media', id: posted.id, channel: 1 } })
+    await wrote(main, 'change')
+  }
+  await route(main, reviewed)
+  check(
+    'an account that takes no picture says only the text goes up',
+    (await words(main, 'review')).includes('본문만 공개돼요') &&
+      !(await main.locator(pane('review') + ' .finalPicture').count()),
+  )
+  await accounts((v) => ({ accounts: v.accounts.map((a) => ({ ...a, media: a.channel === 'threads' })) }))
+  await route(main, reviewed)
+  await main.waitForSelector(pane('review') + ' .finalPicture svg')
+  check(
+    'the picture that goes up is on the review page and in what is agreed to',
+    (await words(main, 'review')).includes('글과 그림이 함께 공개돼요') &&
+      (await words(main, 'review')).includes('계정, 글, 그림, 시간을 확인했어요'),
+  )
+  await shot(main, 'main-review-picture')
+  check('the review page with a picture passes the accessibility rules', !(await inspect(main, 'review-picture')).length)
   await main.click(pane('review') + ' [data-do="schedule:1"]')
   await main.waitForSelector(pane('review') + ' input[type=datetime-local]')
   check(
@@ -910,6 +982,10 @@ try {
   await social()
   await main.waitForSelector(pane('queue') + ' [data-do^="snsCancel:"]')
   check(
+    'the picture is drawn here and goes with the post',
+    (await query({ op: 'shell', operation: 'account' })).posts[0].picture === true,
+  )
+  check(
     'a scheduled post can be cancelled from 올린 글, beside what went out',
     (await words(main, 'queue')).includes('올라갈 글') || (await main.locator(pane('queue') + ' .wkRow').count()) > 1,
   )
@@ -918,6 +994,22 @@ try {
   await social()
   await main.waitForSelector(pane('queue') + ' [data-post]', { state: 'detached' })
   check('a cancelled post leaves the list', true)
+  check(
+    'before the first numbers come, none are shown',
+    (await words(main, 'queue')).includes('하루 뒤와 7일 뒤에 한 번씩') && !(await words(main, 'queue')).includes('하루 뒤 ·'),
+  )
+  await accounts((v) => ({
+    posts: v.posts.map((x) =>
+      x.state === 'published' ? { ...x, results: [{ day: 1, checkedAt: 1, values: { views: 1204, likes: 0, shares: 2 } }] } : x,
+    ),
+  }))
+  await until(async () => (await words(main, 'queue')).includes('조회 '))
+  check(
+    'what the network reported stands under the post, and what it did not is left out',
+    (await words(main, 'queue')).includes('하루 뒤 · 조회 1,204 · 좋아요 0 · 공유 2'),
+  )
+  await shot(main, 'main-queue-numbers')
+  if (!attached) await query({ op: 'act', action: { op: 'media', id: posted.id, channel: 1 } })
   await query({ op: 'act', action: { op: 'promo', id: 1, change: { do: 'unsent', idea: (await query({ op: 'load' })).projects[0].idea, place: 'threads' } } })
   await visit(main, 'channels')
   await main.click('[data-do="logoutAsk"]')
@@ -2582,8 +2674,10 @@ try {
     await near.waitForTimeout(250)
   }
   const box = (n) => `textarea[data-near="${who(n)}"]`
-  await route(near, 'near')
+  check('people who code now are in the main menu without adding anything', (await near.innerText('.bNav nav [data-do="near"]')).trim() === '라이브 코더')
+  await near.click('.bNav nav [data-do="near"]')
   await near.waitForSelector('.nEmpty')
+  check('the menu shows which page is open', (await near.getAttribute('.bNav nav [data-do="near"]', 'aria-current')) === 'page')
   check('meeting people asks for a Vibemon account first', !!(await near.$('.nEmpty [data-do="pref:account"]')))
   await query({ op: 'shell', operation: 'login', value: 'google' })
   await tell(near, 'social')
@@ -2739,6 +2833,7 @@ try {
   const fresh = await known()
   const waiting = fresh.greetings.length + fresh.talks.filter((t) => t.unread).length
   check('the sidebar counts hellos and talks with something new', waiting === 2 && /\D2$/.test((await near.innerText('.bNav [data-do="near"]')).trim()))
+  check('it stands in the menu once, also with its card on the board', (await near.$$('.bNav [data-do*="near"]')).length === 1)
   await near.click('.bNav [data-do="near"]')
   await near.waitForSelector('.near')
   check('the sidebar opens the people', (await near.innerText('.near h1')).includes('같이 코딩 중'))
@@ -2762,6 +2857,33 @@ try {
   const cut = await near.$$eval('.nHalf', (all) => all.some((h) => h.querySelector('.nStand .nSlime').getBoundingClientRect().width > h.getBoundingClientRect().width))
   check('both slimes fit under their skies', !cut && (await fits(near)))
   await shot(near, 'near-small-hello')
+
+  // Away from the page, without its card on the board.
+  await near.setViewportSize({ width: 1230, height: 800 })
+  await query({ op: 'reset', lang: 'ko' })
+  await query({ op: 'shell', operation: 'login', value: 'google' })
+  await ask({ do: 'test' })
+  await query({ op: 'stage', view: { real: true } })
+  looked = 0
+  await near.reload()
+  await near.waitForSelector(pane('board'))
+  check('after the start it asks once whether I am seen', await until(async () => looked === 1))
+  const back = async () => {
+    await near.evaluate(() => window.dispatchEvent(new Event('focus')))
+    await near.waitForTimeout(300)
+  }
+  await back()
+  await back()
+  check('someone who is not seen and has no card is not asked about again', looked === 1)
+  await ask({ do: 'show', shown: 'city', zone: 'Asia/Seoul', country: 'KR' })
+  await tell(near, 'social')
+  await back()
+  check(
+    'someone who is seen hears of a hello from the menu',
+    looked === 2 && (await until(async () => /\D\d+$/.test((await near.innerText('.bNav nav [data-do="near"]')).trim()))),
+  )
+  await shot(near, 'near-menu')
+  await near.setViewportSize({ width: 900, height: 600 })
 
   // In English, on a dark palette.
   await query({ op: 'reset', lang: 'en' })

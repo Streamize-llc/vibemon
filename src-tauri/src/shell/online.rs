@@ -20,7 +20,7 @@ use vibemon_desktop::{
     account::{self, Config, Failure, Provider, Secrets, Taken},
     browser,
     diagnostics::{handled, Operation},
-    social::{self, Api, Channel, Publish, SignNumber, SocialView},
+    social::{self, Api, Channel, Post, Publish, SignNumber, SocialView},
 };
 
 /// How often the service is asked whether the phone took the number.
@@ -340,11 +340,37 @@ fn refresh_lists(app: &AppHandle, api: &Api) -> std::result::Result<(), Failure>
     {
         return Err(Failure::Offline);
     }
+    came_back(app, &posts);
     changed(app, |v| {
         v.accounts = accounts;
         v.posts = posts;
     });
     Ok(())
+}
+
+/// A post counted as out when the service took it. One it could not put out
+/// after all, or that was called off elsewhere, goes back to waiting.
+fn came_back(app: &AppHandle, posts: &[Post]) {
+    let gone: Vec<&str> = posts
+        .iter()
+        .filter(|p| !p.counts())
+        .map(|p| p.id.as_str())
+        .collect();
+    let mut found = false;
+    let _ = access(app, |rt| {
+        for folder in rt.store.folders.iter_mut() {
+            for id in &gone {
+                found |= folder.came_back(id)
+            }
+        }
+        if found {
+            persist(rt)
+        }
+        Ok(())
+    });
+    if found {
+        let _ = app.emit(REFRESH, "change");
+    }
 }
 
 /// What the screens show. The one-time message is handed over once.
@@ -445,9 +471,9 @@ fn channel(value: &serde_json::Value) -> Result<Channel> {
         .ok_or_else(|| tr("Choose where to post.").into())
 }
 
-/// Takes an idea off the waiting list once it is out, and puts it back when
-/// a scheduled post is called off.
-fn sent(app: &AppHandle, reference: &str, out: bool) {
+/// Takes an idea off the waiting list once the service has the post, and puts
+/// it back (`post` is None) when a scheduled post is called off.
+fn sent(app: &AppHandle, reference: &str, post: Option<&str>) {
     let mut parts = reference.split(':');
     let (Some(project), Some(slot), Some(idea)) = (
         parts.next().and_then(|p| p.parse::<u64>().ok()),
@@ -459,11 +485,10 @@ fn sent(app: &AppHandle, reference: &str, out: bool) {
     let place = if slot == "0" { "x" } else { "threads" };
     let _ = access(app, |rt| {
         if let Some(f) = rt.store.folders.iter_mut().find(|f| f.id == project) {
-            if out {
-                f.sent(idea, place, clock().0);
-            } else {
-                f.unsent(idea, place);
-            }
+            match post {
+                Some(post) => f.sent_as(idea, place, post, clock().0),
+                None => f.unsent(idea, place),
+            };
             persist(rt)
         }
         Ok(())
@@ -494,8 +519,12 @@ fn draft(app: &AppHandle, value: &serde_json::Value) -> Result<(u64, Channel, St
 }
 
 fn parse(value: Option<&str>) -> Result<serde_json::Value> {
+    parse_within(value, 16_384)
+}
+
+fn parse_within(value: Option<&str>, most: usize) -> Result<serde_json::Value> {
     let raw = value
-        .filter(|v| v.len() <= 16_384)
+        .filter(|v| v.len() <= most)
         .ok_or(tr("That request isn't valid."))?;
     serde_json::from_str(raw).map_err(|_| tr("That request isn't valid.").into())
 }
@@ -660,9 +689,23 @@ pub async fn act(
         })(),
         "snsPublish" => (|| {
             blocked()?;
-            let request = parse(value.as_deref())?;
+            let request = parse_within(value.as_deref(), 16_384 + social::Picture::MOST)?;
             require(request["approved"] == true, tr("Review the post first."))?;
             let (project, channel, text, idea) = draft(app, &request)?;
+            let picture = match request.get("picture").filter(|p| !p.is_null()) {
+                Some(p) => Some(social::Picture::new(
+                    p["png"].as_str().unwrap_or_default(),
+                    p["alt"].as_str().unwrap_or_default(),
+                )?),
+                None => None,
+            };
+            // The words on the picture are public too.
+            if picture
+                .as_ref()
+                .is_some_and(|p| buddy::rules::problem(&p.alt, channel.slot()).is_some())
+            {
+                return Err(tr("Remove private paths and sensitive details.").into());
+            }
             let reference = format!("{project}:{}:{idea}", channel.slot());
             let at = request["at"].as_i64().filter(|t| *t > 0);
             if let Some(t) = at {
@@ -673,10 +716,11 @@ pub async fn act(
                 )?;
             }
             let key = format!(
-                "{reference}:{}:{}:{}",
+                "{reference}:{}:{}:{}:{}",
                 channel.name(),
                 hex::encode(Sha256::digest(text.as_bytes())),
-                at.unwrap_or(0)
+                at.unwrap_or(0),
+                picture.as_ref().map(|p| p.alt.as_str()).unwrap_or_default()
             );
             let post = {
                 let o = online(app);
@@ -684,7 +728,7 @@ pub async fn act(
                 match pending.iter().find(|(k, _)| *k == key) {
                     Some((_, p)) => p.clone(),
                     None => {
-                        let p = Publish::new(channel, &text, &reference, at);
+                        let p = Publish::new(channel, &text, &reference, at).with(picture);
                         pending.push((key.clone(), p.clone()));
                         if pending.len() > 20 {
                             pending.remove(0);
@@ -696,13 +740,19 @@ pub async fn act(
             changed(app, |v| v.sending = format!("{project}:{}", channel.slot()));
             spawn(app, move |app, api| {
                 let done = api.publish(&post)?;
-                sent(app, &post.draft_ref, true);
+                // The network turned it down: the idea keeps waiting, and the
+                // next approval is a new request.
+                if done.counts() {
+                    sent(app, &post.draft_ref, Some(&done.id));
+                }
                 if let Ok(mut p) = app.state::<Online>().pending.lock() {
                     p.retain(|(_, q)| q.request_id != post.request_id)
                 }
                 changed(app, |v| {
                     v.sending.clear();
-                    v.message = if done.state == "scheduled" {
+                    v.message = if !done.counts() {
+                        tr("It wasn't posted. This week shows why.").into()
+                    } else if done.state == "scheduled" {
                         tr("Scheduled. You can see it in “What went out”.").into()
                     } else {
                         tr("Post requested. You can see the result in “What went out”.").into()
@@ -724,7 +774,7 @@ pub async fn act(
                 .ok_or(tr("Choose a scheduled post."))?;
             spawn(app, move |app, api| {
                 let post = api.cancel(&id)?;
-                sent(app, &post.draft_ref, false);
+                sent(app, &post.draft_ref, None);
                 changed(app, |v| {
                     v.message = tr("Scheduled post canceled.").into();
                     if let Some(p) = v.posts.iter_mut().find(|p| p.id == post.id) {
@@ -1209,6 +1259,7 @@ mod tests {
             binding: String::new(),
             daily_limit: 0,
             used_today: 0,
+            media: false,
         };
         assert_eq!(scope_key(&account), None);
         account.linked_at = 1;

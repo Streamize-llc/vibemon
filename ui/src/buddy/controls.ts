@@ -1,7 +1,7 @@
 import { I, inlineMark } from '../art'
 import { $, E, S, channels, type View } from '../kit'
 import { tr } from '../i18n'
-import { accountOf, linked, net, signedIn } from '../social'
+import { accountOf, linked, net, signedIn, withPicture } from '../social'
 import { storyFacts, proj, projects } from '../views'
 import type { Action } from '../types'
 import { badge, cta, group, icon, ink, notice, profileName, row, time } from './kit'
@@ -251,6 +251,10 @@ export function dispatch(cmd: string, c: Controller): boolean {
         go('channels')
         break
       }
+      if (accountOf(n)?.state === 'unavailable') {
+        toast(tr("{channel} can't be connected yet.", { channel: channels[n] }))
+        break
+      }
       modal(
         tr('Connect {channel}', { channel: channels[n] }),
         `<div class="connection">${I('link')} Vibemon ${I('forward')} Tellscene ${I('forward')} ${I(n ? 'threads' : 'twitter')}</div>` +
@@ -395,6 +399,7 @@ export function reviewKey(id: number, ch: number) {
     id,
     ch,
     p?.drafts[ch]?.rev,
+    p ? withPicture(p, ch) : false,
     p?.story.source,
     accountOf(ch)?.binding,
     accountOf(ch)?.linkedAt,

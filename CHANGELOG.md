@@ -1,5 +1,27 @@
 # Changelog
 
+## 0.8.0 · 2026-12-30
+
+Connect your Threads account, and post from the app once you have looked it over. Live coders is now in the menu on the left.
+
+**Posting to Threads**
+
+- Connect your account under Marketing, "Social accounts". You sign in to Threads in your browser, and the sign-in never reaches VibeMon.
+- Nothing goes out by itself. For every post you approve the account, the text and the time.
+- The title picture can go up with the text. If the picture can't be made, nothing is posted.
+- One day and seven days after a post went up, its views, likes and replies stand under it.
+- If Instagram opens instead of Threads while you connect, the app now says what to do.
+- X can't be connected yet. "Open in X" works as before.
+
+**Live coders**
+
+- It is in the menu on the left from the start. You no longer add it from the market first.
+- A number beside it says that someone waved at you or wrote to you, also without the card on your board.
+
+**Fixed**
+
+- A post the network refused no longer counts as posted for the week, and the reason stands beside it.
+
 ## 0.7.0 · 2026-12-30
 
 You can now make a plugin right from the Claude Code or Codex you already use.

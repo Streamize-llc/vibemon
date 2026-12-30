@@ -37,11 +37,12 @@ import { aboutOf, choosing, joining, productAt } from './board/week'
 import { fitText, openComposer, weekAction, weekTyped } from './board/weekActions'
 import { readAgain, takeReadings } from './board/widget'
 import type { Action, Project, Social } from './types'
-import { epochOf, net, signedIn } from './social'
+import { epochOf, net, signedIn, withPicture } from './social'
 import {
   alerts,
   cardText,
   colorDialog,
+  coverAlt,
   coverSVG,
   diagnostic,
   openIdeas,
@@ -891,19 +892,28 @@ export function route(command: string): unknown {
         if (!v.show || (v.page === 'review' && v.key !== reviewKey(p.id, ch)))
           return fall(tr('Check the post first.'))
         if (v.filter && at < S.R.now + 120) return fall(tr('Pick a time at least 2 minutes from now.'))
-        return void shell(
-          'snsPublish',
-          JSON.stringify({
-            project: p.id,
-            channel: net[ch],
-            rev: d.rev,
-            approved: true,
-            at: at || undefined,
-          }),
-        )
+        // Without its picture an approved post is a different post, so it waits.
+        const drawn = withPicture(p, ch)
+          ? toPng(coverSVG(p), 1200, 504).then((png) => ({ png, alt: coverAlt(p) }))
+          : Promise.resolve(undefined)
+        return void drawn
+          .then((picture) =>
+            shell(
+              'snsPublish',
+              JSON.stringify({
+                project: p.id,
+                channel: net[ch],
+                rev: d.rev,
+                approved: true,
+                at: at || undefined,
+                picture,
+              }),
+            ),
+          )
           .then(() => {
             v.show = false
-            go(v.filter ? 'queue' : 'home', { p: p.id })
+            // The first reply with the address comes next, so the page stays on this post.
+            go(v.filter ? 'queue' : 'home', { p: p.id, idx: v.filter ? '' : 'post' })
           })
           .catch((e) => fall(reason(e)))
       }

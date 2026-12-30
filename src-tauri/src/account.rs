@@ -369,6 +369,12 @@ impl Failure {
             (409, "connection_changed") => refused(tr(
                 "Your X or Threads connection changed. Check it, then approve again.",
             )),
+            (409, "picture_unavailable") => refused(tr(
+                "This account can't take a picture right now. Remove the picture, or try again later.",
+            )),
+            (422, "invalid_picture") => refused(tr(
+                "The picture didn't come out right, so nothing was posted. Try again.",
+            )),
             (409, "conflict") => refused(tr(
                 "This approval was already used for another post. Approve again.",
             )),

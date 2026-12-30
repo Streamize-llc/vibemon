@@ -1497,6 +1497,17 @@ mod tests {
         store.folders[0].fade(NOW + 5 * DAY, NOW - DAY, 540);
         assert_eq!(at(&store), None);
         assert!(store.folders[0].unsent(&first, "threads"));
+        // The service took it and could not put it out: it is waiting again.
+        assert!(store.folders[0].sent_as(&first, "threads", "post-1", NOW));
+        assert!(!store.folders[0].came_back("post-2"));
+        assert!(!store.folders[0].came_back(""));
+        assert!(store.folders[0].came_back("post-1"));
+        assert!(!store.folders[0].came_back("post-1"));
+        // Posted by hand after that: an old refusal does not take it back.
+        assert!(store.folders[0].sent_as(&first, "threads", "post-1", NOW));
+        assert!(store.folders[0].sent(&first, "threads", NOW + 1));
+        assert!(!store.folders[0].came_back("post-1"));
+        assert!(store.folders[0].unsent(&first, "threads"));
         assert_eq!(at(&store).as_deref(), Some("첫째"), "called off");
     }
 

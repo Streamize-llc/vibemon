@@ -54,6 +54,7 @@ fn account(channel: Channel, state: &str, handle: &str) -> SnsAccount {
         handle: handle.into(),
         used_today: if handle.is_empty() { 0 } else { 2 },
         daily_limit: if state == "linked" { 10 } else { 0 },
+        media: false,
     }
 }
 
@@ -321,6 +322,13 @@ fn draft(report: &Value, query: &Value) -> Result<(Channel, String), String> {
     Ok((channel, text))
 }
 
+/// The name of the post just sent, or None when the network turned it down.
+pub fn taken() -> Option<String> {
+    let guard = VIEW.lock().ok()?;
+    let post = guard.as_ref()?.posts.first()?;
+    post.counts().then(|| post.id.clone())
+}
+
 pub fn act(report: Value, query: &Value) -> Result<Value, String> {
     let mut guard = VIEW.lock().map_err(|_| "잠겨 있어요.")?;
     let view = guard.get_or_insert_with(signed_out);
@@ -377,7 +385,7 @@ pub fn act(report: Value, query: &Value) -> Result<Value, String> {
             };
             view.accounts = vec![
                 account(Channel::Threads, "none", ""),
-                account(Channel::X, "testers_only", ""),
+                account(Channel::X, "unavailable", ""),
             ];
             view.message = "로그인했어요.".into();
             view.number = None;
@@ -399,6 +407,11 @@ pub fn act(report: Value, query: &Value) -> Result<Value, String> {
         }
         "logout" => *view = signed_out(),
         "loginStop" | "snsLinkStop" | "snsRefresh" => view.linking.clear(),
+        // Only here: the browser is open and nothing has come back yet.
+        "snsLink" if value.ends_with(":open") => {
+            need(signed)?;
+            view.linking = value.trim_end_matches(":open").into()
+        }
         "snsLink" => {
             need(signed)?;
             let channel = Channel::parse(value).ok_or("연결할 곳을 확인해 주세요.")?;
@@ -423,30 +436,65 @@ pub fn act(report: Value, query: &Value) -> Result<Value, String> {
         }
         "snsPublish" => {
             need(signed)?;
-            let (channel, _) = draft(&report, query)?;
-            let at = serde_json::from_str::<Value>(value).unwrap_or_default()["at"]
-                .as_i64()
-                .unwrap_or(0);
+            let (channel, text) = draft(&report, query)?;
+            let ask = serde_json::from_str::<Value>(value).unwrap_or_default();
+            let at = ask["at"].as_i64().unwrap_or(0);
             let n = view.posts.len() + 1;
+            let idea = report["projects"]
+                .as_array()
+                .and_then(|l| l.iter().find(|p| p["id"] == ask["project"]))
+                .and_then(|p| p["idea"].as_str())
+                .unwrap_or_default();
+            // A post that says so is turned down by the network.
+            let refused = text.contains("거절될 글");
+            // The same checks as the app, and an account that takes none says so.
+            let picture = match ask.get("picture").filter(|p| !p.is_null()) {
+                Some(p) => {
+                    if !view
+                        .accounts
+                        .iter()
+                        .any(|a| a.channel == channel && a.media)
+                    {
+                        return Err("그림을 받지 않는 계정이에요.".into());
+                    }
+                    social::Picture::new(
+                        p["png"].as_str().unwrap_or_default(),
+                        p["alt"].as_str().unwrap_or_default(),
+                    )?;
+                    true
+                }
+                None => false,
+            };
             view.posts.insert(
                 0,
                 Post {
-                    draft_ref: String::new(),
+                    draft_ref: format!("{}:{}:{idea}", ask["project"], channel.slot()),
                     id: format!("post-{n}"),
                     request_id: format!("00000000-0000-4000-8000-{n:012}"),
                     channel,
-                    state: if at > 0 { "scheduled" } else { "published" }.into(),
-                    url: if at > 0 {
+                    state: if refused {
+                        "failed"
+                    } else if at > 0 {
+                        "scheduled"
+                    } else {
+                        "published"
+                    }
+                    .into(),
+                    url: if refused || at > 0 {
                         String::new()
                     } else {
                         format!("https://www.threads.net/@sample_dev/post/{n}")
                     },
-                    error: String::new(),
+                    error: if refused { "provider_failed" } else { "" }.into(),
                     scheduled_at: at,
-                    published_at: if at > 0 { 0 } else { 1_797_570_000 },
+                    published_at: if refused || at > 0 { 0 } else { 1_797_570_000 },
+                    picture,
+                    results: vec![],
                 },
             );
-            view.message = if at > 0 {
+            view.message = if refused {
+                "올리지 못했어요. 이번 주에서 이유를 볼 수 있어요."
+            } else if at > 0 {
                 "예약했어요. \"올린 글\"에서 볼 수 있어요."
             } else {
                 "게시를 요청했어요. \"올린 글\"에서 결과를 볼 수 있어요."

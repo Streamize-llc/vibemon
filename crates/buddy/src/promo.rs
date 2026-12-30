@@ -53,6 +53,9 @@ pub struct Sent {
     pub place: String,
     pub at: i64,
     pub text: String,
+    /// The service's name for the post, when the service took it. Empty when a
+    /// person said it went out.
+    pub post: String,
 }
 /// A composer was opened with a post, and nobody said yet whether it went out.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -266,6 +269,10 @@ impl Promo {
 impl Folder {
     /// Notes that a post went out somewhere.
     pub fn sent(&mut self, id: &str, to: &str, now: i64) -> bool {
+        self.sent_as(id, to, "", now)
+    }
+    /// The same, for a post the service took: `post` is its name there.
+    pub fn sent_as(&mut self, id: &str, to: &str, post: &str, now: i64) -> bool {
         let Some(i) = self.ideas.iter_mut().find(|i| i.id == id) else {
             return false;
         };
@@ -293,12 +300,27 @@ impl Folder {
             place: to.into(),
             at: now,
             text,
+            post: post.into(),
         });
         if self.promo.sent.len() > KEEP {
             let extra = self.promo.sent.len() - KEEP;
             self.promo.sent.drain(..extra);
         }
         true
+    }
+    /// The service took this post and could not put it out, or called it off.
+    /// What a person marked by hand stays.
+    pub fn came_back(&mut self, post: &str) -> bool {
+        let Some(s) = self
+            .promo
+            .sent
+            .iter()
+            .find(|s| !post.is_empty() && s.post == post)
+        else {
+            return false;
+        };
+        let (idea, place) = (s.idea.clone(), s.place.clone());
+        self.unsent(&idea, &place)
     }
     /// It did not go out after all.
     pub fn unsent(&mut self, id: &str, to: &str) -> bool {

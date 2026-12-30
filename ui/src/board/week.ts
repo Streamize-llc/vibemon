@@ -6,7 +6,7 @@ import { hiddenCandidate } from '../buddy/start'
 import { postUnits } from '../buddy/postUnits'
 import { lang, tr, trn } from '../i18n'
 import { B, E, S, channels, dayOf, logoNet, machine, stamp, toneOptions, weekday, when, type View } from '../kit'
-import { accountOf, linked, signedIn, stateNames } from '../social'
+import { accountOf, lastPost, linked, postWhy, readingLine, refusedPosts, signedIn, stateNames } from '../social'
 import type { Idea, Project, Stand } from '../types'
 import { coverSVG, handOf, proj, ringState } from '../views'
 import { critter, icon } from './art'
@@ -184,7 +184,9 @@ const sentRow = (p: Project, s: Project['week']['sent'][number], undo = false) =
   row(
     placeArt(s.place),
     E(s.title || tr('Untitled')),
-    `${when(s.at)} · ${placeNames()[s.place] ?? E(s.place)}`,
+    [`${when(s.at)} · ${placeNames()[s.place] ?? E(s.place)}`, readingLine(p.id, channelOf(s.place), s.idea)]
+      .filter(Boolean)
+      .join('<br>'),
     undo ? small(tr('Not posted'), `wkUnsent:${p.id}:${s.idea}:${s.place}`, tr('Take back “I posted it”')) : '',
   )
 const soFar = (p: Project) =>
@@ -253,9 +255,17 @@ function writing(v: View, p: Project, idea: Idea) {
   const place = placeOf(v.ch)
   const out = p.week.sent.some((s) => s.idea === idea.id && s.place === place)
   const direct = linked(v.ch)
+  const last = lastPost(p.id, v.ch, idea.id)
+  const booked = last?.state === 'scheduled'
+  // Nobody was sent to the composer, so the address is offered here.
+  const reply = out && !booked && !!last && !['failed', 'cancelled'].includes(last.state)
   const extra = p.week.places.filter((x) => channelOf(x) < 0)
   return frame(v, p, {
-    body: `<div class="wkWhy">${tint(own ? tr('My own post') : E(idea.label), 'quiet')}${idea.why ? `<span>${E(idea.why)}</span>` : ''}</div>${composer(v, p, idea)}${ask(p)}${extras(v, p, idea)}<div class="wkMore">${
+    body: `<div class="wkWhy">${tint(own ? tr('My own post') : E(idea.label), 'quiet')}${idea.why ? `<span>${E(idea.why)}</span>` : ''}</div>${composer(v, p, idea)}${
+      !out && last?.state === 'failed'
+        ? `<p class="wkHint bad" role="status">${I('info')}<span>${tr('It wasn’t posted')} · ${postWhy(last.error)}</span></p>`
+        : ''
+    }${reply ? address(p, false) : ''}${ask(p)}${extras(v, p, idea)}<div class="wkMore">${
       idea.posted ? '' : text(own ? tr('Delete') : tr('Not this story'), 'passIdea')
     }${more ? text(trn(more, 'See the other story', 'See the other stories'), 'wkNext') : ''}${own ? '' : text(tr('Write my own'), 'blankPost')}</div>`,
     side:
@@ -266,7 +276,7 @@ function writing(v: View, p: Project, idea: Idea) {
     left: p.week.posted ? '' : skipIt(),
     right: `${pale(v.ch ? tr('See the X version') : tr('See the Threads version'), 'networkTab:' + (1 - v.ch), false, 'md')}${
       out
-        ? `<span class="wkOut">${icon('yes', 15, 2.4)}${tr('Posted')}</span>`
+        ? `<span class="wkOut">${icon('yes', 15, 2.4)}${booked ? tr('Scheduled') : tr('Posted')}</span>${v.idx === 'post' && stepOf(p) !== 'post' ? gold(tr('Next'), 'wkGo', false, 'md') : ''}`
         : direct
           ? B(tr('Post to {place}', { place: channels[v.ch] }), `review:${p.id}:${v.ch}`, 'gold gate', '', !!d.problem)
           : B(icon('out', 15) + tr('Open in {channel}', { channel: channels[v.ch] }), 'intent', 'gold gate', '', !!d.problem)
@@ -740,23 +750,25 @@ export function finding(v: View) {
 /** Everything that went out, with what is still on its way. */
 export function sentPage(v: View) {
   const p = productAt(v.p)
-  const list = S.social.posts.filter((x) => ['queued', 'scheduled', 'publishing', 'failed'].includes(x.state))
-  const coming = list
+  const list = S.social.posts.filter((x) => ['queued', 'scheduled', 'publishing'].includes(x.state))
+  const rows = (posts: typeof list) => posts
     .map((x) => {
       const ch = x.channel === 'x' ? 0 : 1
       const [name, tone] = stateNames()[x.state] || [tr('Needs a look'), '']
       const at = x.scheduledAt
-      return `<div class="wkRow" data-post="${E(x.id)}">${placeArt(x.channel)}<div class="grow"><b>${channels[ch]}</b><small>${[at ? stamp(at) : '', E(x.error)].filter(Boolean).join(' · ')}</small></div>${tint(name, tone === 'red' ? 'bad' : 'wait')}${x.state === 'scheduled' ? small(tr('Cancel'), 'snsCancel:' + x.id, tr('Cancel post')) : ''}</div>`
+      return `<div class="wkRow" data-post="${E(x.id)}">${placeArt(x.channel)}<div class="grow"><b>${channels[ch]}</b><small>${[at ? stamp(at) : '', x.state === 'failed' ? postWhy(x.error) : ''].filter(Boolean).join(' · ')}</small></div>${tint(name, tone === 'red' ? 'bad' : 'wait')}${x.state === 'scheduled' ? small(tr('Cancel'), 'snsCancel:' + x.id, tr('Cancel post')) : ''}</div>`
     })
     .join('')
+  const coming = rows(list)
+  const refused = rows(refusedPosts())
   const sent = p?.week.sent ?? []
   return boardShell(
     v,
-    `<section class="page tab weekly">${p ? text(icon('prev', 14, 2) + tr('Back to this week'), 'home:' + p.id) : ''}<h1>${tr('What went out')}</h1><div class="setSheet">${coming ? h2(tr('On its way')) + `<div>${coming}</div>` : ''}${
+    `<section class="page tab weekly">${p ? text(icon('prev', 14, 2) + tr('Back to this week'), 'home:' + p.id) : ''}<h1>${tr('What went out')}</h1><div class="setSheet">${refused ? h2(tr('Couldn’t be posted')) + `<div>${refused}</div>` : ''}${coming ? h2(tr('On its way')) + `<div>${coming}</div>` : ''}${
       sent.length
         ? `${h2(p ? E(p.name) : '')}<div>${sent.map((s) => sentRow(p!, s, true)).join('')}</div>`
         : `<div class="infoBox none">${tr('Nothing posted yet.')}</div>`
-    }${info(tr('Views and likes aren’t collected, so none are shown.'))}</div></section>`,
+    }${info(tr('For posts sent from here to a connected account, views and likes are shown once after a day and once after 7 days.'))}</div></section>`,
     { name: tr('What went out') },
   )
 }

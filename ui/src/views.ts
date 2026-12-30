@@ -412,8 +412,11 @@ function coverInner(p: Project) {
  <text x="26" y="100" font-size="19" font-weight="550" letter-spacing="-.6">${E(p.name)}</text>
  ${rows.map((r, i) => `<text x="25" y="${rows.length === 1 ? 160 : 142 + i * 38}" font-size="${rows.length === 1 ? 38 : 30}" font-weight="700" letter-spacing="-1.4">${E(r)}</text>`).join('')}</g>`
 }
+/** What the title picture says, for people who cannot see it. */
+export const coverAlt = (p: Project) =>
+  [p.name, (p.comparison && p.story.metric?.quote) || p.story.title].filter(Boolean).join(' · ')
 export const coverSVG = (p: Project) =>
-  `<svg xmlns="http://www.w3.org/2000/svg" class="coverSvg" width="1200" height="504" viewBox="0 0 600 252" role="img" aria-label="${E(p.name)} · ${E((p.comparison && p.story.metric?.quote) || p.story.title)}">${coverInner(p).replaceAll('currentColor', '#211E19')}</svg>`
+  `<svg xmlns="http://www.w3.org/2000/svg" class="coverSvg" width="1200" height="504" viewBox="0 0 600 252" role="img" aria-label="${E(coverAlt(p))}">${coverInner(p).replaceAll('currentColor', '#211E19')}</svg>`
 const networkTabs = (ch: number) =>
   `<div class="netSwitch">${[1, 0]
     .map((i) =>

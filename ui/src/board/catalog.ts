@@ -342,7 +342,7 @@ export function catalog(): Plugin[] {
     line: tr('Say hi to people who are coding right now, and talk.'),
     goal: 'fun',
     fresh: 'now',
-    why: tr('It asks who is there every few seconds while you look, and now and then while it is on your board.'),
+    why: tr('It asks who is there every few seconds while you look, and now and then while it is on your board or others can see you.'),
     opens: 'near',
     look: 2,
     g: '#d5e6fa',

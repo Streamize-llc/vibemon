@@ -2,7 +2,7 @@
   "$schema": "../node_modules/@tauri-apps/cli/config.schema.json",
   "productName": "VibeMon",
   "identifier": "com.vibemon.crew",
-  "version": "0.7.0",
+  "version": "0.8.0",
   "build": {
     "beforeDevCommand": "npm run dev",
     "devUrl": "http://127.0.0.1:1420",

@@ -1,9 +1,9 @@
 import { I } from '../art'
 import { B, E, S, channels, type View } from '../kit'
 import { tr } from '../i18n'
-import { accountLabel, accountOf, caution, linked, localOf, sendingNow, signedIn, zone } from '../social'
+import { accountLabel, accountOf, caution, linked, localOf, sendingNow, signedIn, withPicture, zone } from '../social'
 import { character, kindOf } from '../persona'
-import { handOf, proj } from '../views'
+import { coverSVG, handOf, proj } from '../views'
 import {
   badge,
   blank,
@@ -34,7 +34,7 @@ export const personaTile = () => {
   )
 }
 export const channelGrid = () =>
-  `<div class="channelGrid">${[1, 0].map((c) => B(I(c ? 'threads' : 'twitter') + channels[c] + I(linked(c) ? 'ok' : 'plus'), 'connect:' + c, linked(c) ? 'linkedNet' : '')).join('')}</div>`
+  `<div class="channelGrid">${[1, 0].filter((c) => accountOf(c)?.state !== 'unavailable').map((c) => B(I(c ? 'threads' : 'twitter') + channels[c] + I(linked(c) ? 'ok' : 'plus'), 'connect:' + c, linked(c) ? 'linkedNet' : '')).join('')}</div>`
 /** The last look at a post before it goes up or gets a time. */
 export function review(v: View) {
   const p = proj(v.p)
@@ -57,9 +57,10 @@ export function review(v: View) {
     net = ch ? 'threads' : 'twitter',
     name = channels[ch]
   const handle = connected && a?.handle ? '@' + E(a.handle) : accountLabel(ch)
+  const along = withPicture(p, ch)
   const author = `<div class="authorRow">${profile(38)}<span><b>${signedIn() ? profileName() : tr('You')}</b><small>${handle} · ${name}</small></span>${I(net)}</div>`
   const left = `<section class="editorLeft"><div class="between srcName"><div class="rowline">${badge(p, ink(p))}${E(p.name)}</div>${link('proof', tr('Work evidence'), 'code')}</div>
- <div class="writingCard">${author}<div class="finalCopy">${E(d.text)}</div></div><small class="problem" role="status" data-warning>${E(d.problem)}</small></section>`
+ <div class="writingCard">${author}<div class="finalCopy">${E(d.text)}</div>${along ? `<div class="finalPicture">${coverSVG(p)}</div>` : ''}</div><small class="problem" role="status" data-warning>${E(d.problem)}</small></section>`
   const disabled = !valid || !connected || sendingNow(p.id, ch)
   const schedule = v.filter
     ? `<label class="timePicker">${tr('Date and time · {zone}', { zone: zone() })}<input type="datetime-local" data-bind="text" value="${E(v.text || localOf(S.R.now + 3600))}" min="${localOf(S.R.now + 120)}"></label>`
@@ -73,13 +74,15 @@ export function review(v: View) {
         schedule,
     ) +
     notice(
-      tr('Only the text shown here will be published. Save the cover separately to use it elsewhere.'),
+      along
+        ? tr('The text and the picture shown here will be published.')
+        : tr('Only the text shown here will be published. Save the cover separately to use it elsewhere.'),
       'lock',
     ) +
     (caution(d.text)
       ? notice(tr('Check the numbers and any private information before publishing.'), 'shield')
       : '') +
-    toggle('pubOk', '', tr('I reviewed the account, text and time.'), '', !!v.show, false, disabled)
+    toggle('pubOk', '', along ? tr('I reviewed the account, text, picture and time.') : tr('I reviewed the account, text and time.'), '', !!v.show, false, disabled)
   const foot =
     cta('back', tr('Edit'), false, 'pale') +
     cta('publish', v.filter ? tr('Approve schedule') : tr('Approve post'), disabled || !v.show)

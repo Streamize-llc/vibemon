@@ -5,7 +5,7 @@ import { I } from '../art'
 import { tr, trn } from '../i18n'
 import { B, E, S, channels, dayOf, logoNet, machine, monthDay, opt, options as pick, range, span, weekday, when, type View } from '../kit'
 import { axisNames, effectRows, peaks, character, hueOf, kindOf, personaPage, portrait, shiftBlock, sides, strengthWord } from '../persona'
-import { accountLabel, accountOf, accountRow, net, usage } from '../social'
+import { accountLabel, accountOf, accountRow, linkHelp, net, usage } from '../social'
 import type { Now, Persona, Project } from '../types'
 import {
   allEvents,
@@ -84,6 +84,7 @@ function sns(v: View) {
     v,
     tr('Social accounts'),
     `<div class="wide"><div>${row(1)}${row(0)}</div>
+ ${linkHelp() ? info(linkHelp()) : ''}
  <div class="acct">${accountRow()}</div>
  ${s.server === 'offline' ? info(tr("The server isn't connected yet. Connecting and posting work once it's up.")) : ''}
  <div class="lrow"><div class="grow"><b>${tr('Direction by account')}</b><small>${tr('Only when an account needs its own direction')}</small></div>${small(tr('See'), 'direction', tr('Open direction by account'))}</div>

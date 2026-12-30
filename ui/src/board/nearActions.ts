@@ -70,14 +70,15 @@ const STEP = 5000
 let steps = 0
 let busy = false
 /** The talk every few seconds, everyone now and then, and off the page only
- * enough to notice a hello. */
+ * enough to notice a hello: that takes the card on the board or being seen by
+ * others, and whether I am seen is asked once after the start. */
 async function step(c: C, now = false) {
   if (busy || document.hidden || S.R.live.sample || !signedIn() || S.social.locked) return
   steps++
   const calm = near().state === 'none'
   const onPage = here() && !calm
   const used = tilesOn(MINE).some((t) => t.plugin === 'near')
-  if (!here() && !used) return
+  if (!here() && !used && !near().me.on && ['ok', 'none'].includes(near().state)) return
   busy = true
   try {
     if (now || steps % (onPage ? 4 : 12) === 0) await people(c)
@@ -107,7 +108,8 @@ export function watchNear(c: C) {
         c.paint(true)
       }, 0)
   })
-  if (tilesOn(MINE).some((t) => t.plugin === 'near')) void step(c, true)
+  // The first page is not there yet while the app starts.
+  window.setTimeout(() => void step(c, true), 0)
 }
 
 // ---- words -------------------------------------------------------------------------

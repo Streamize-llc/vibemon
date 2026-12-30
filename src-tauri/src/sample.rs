@@ -312,6 +312,7 @@ pub fn weeks(store: &mut Store, now: i64) {
         place: place.into(),
         at: now - weeks * 7 * 24 * 3_600,
         text: title.into(),
+        post: String::new(),
     };
     store.folders[2].promo.sent = vec![
         sent(tr("Why the jump felt late"), "x", 3),

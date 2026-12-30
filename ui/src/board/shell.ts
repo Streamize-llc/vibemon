@@ -127,19 +127,20 @@ function sidebar(v: View) {
         .join('')}${B(icon('add', 14, 2) + `<span>${tr('Create a team')}</span>`, 'tForm:new', 'nav small quiet')}</div>`
     : ''
   const own = tilesOn(MINE)
+  // A plugin that opens a page of the app has that page in the list above.
   const mine = own
     .map((t) => ({ t, p: plugin(t.plugin) }))
-    .filter((x) => x.p)
+    .filter((x) => x.p && !x.p.opens)
     .map(({ p }) =>
       lit(
         B(
           mascot(p!, 21) +
             `<span class="oneLine">${E(p!.name)}</span>` +
-            count(p!.kind === 'wait' ? S.R.live.now.rows.filter((r) => r.waits && r.status !== 'done').length : p!.id === 'near' ? newOnes() : 0, true),
-          p!.opens || `plugin:${p!.id}:${MINE}`,
+            count(p!.kind === 'wait' ? S.R.live.now.rows.filter((r) => r.waits && r.status !== 'done').length : 0, true),
+          `plugin:${p!.id}:${MINE}`,
           'nav plug',
         ),
-        (['plugin', 'full'].includes(v.page) && v.idx === p!.id) || (!!p!.opens && v.page === p!.opens),
+        ['plugin', 'full'].includes(v.page) && v.idx === p!.id,
       ),
     )
     .join('')
@@ -174,6 +175,7 @@ function sidebar(v: View) {
  ${nav('board', icon('tiles', 17), tr('My board'), v.page === 'board')}
  ${nav('home', I('pen'), tr('Marketing'), g === 'promo', count(products().filter((p) => p.week.left).length))}
  ${nav('sessions', I('code'), tr('Work records'), g === 'log', count(personaBadge() ? tr('New') : 0))}
+ ${nav('near', icon('talk', 17), tr('Live coders'), v.page === 'near', count(newOnes(), true))}
  <div class="teamNav ${inTeams && !(U.tree && g === 'team') ? 'on' : ''}">${nav('teams', I('team'), tr('Team space'), v.page === 'teams', count(guest ? tr('Invite') : 0, true))}${B(icon('go', 14, 2), 'bTree', 'fold', U.tree ? tr('Hide my teams') : tr('Show my teams')).replace('<button', `<button aria-expanded="${U.tree}"`)}</div>
  ${tree}
  ${nav('mcp', icon('socket', 17), tr('MCP connection'), g === 'mcp')}
@@ -195,7 +197,7 @@ function slimSide(v: View) {
     .map((p) => lit(go('full:' + p!.id, mascot(p!, 34), E(p!.name)), v.page === 'full' && v.idx === p!.id))
     .join('')
   return `<aside class="bSide slim" data-drag><div class="traffic" aria-hidden="true"></div>${B(`<svg class="bug" viewBox="0 0 23 20" aria-hidden="true"><path d="${bugPath}" fill="currentColor"/><path d="M6 8h5v5H6zM13 8h5v5h-5z" fill="#fffef5"/><path d="M8 9.5h2v2H8zM15 9.5h2v2h-2z" fill="#211e19"/></svg>`, 'board', 'bLogo', tr('Vibemon home'))}
- <div class="bNav"><nav aria-label="${tr('Screens')}">${go('board', icon('tiles', 19), tr('My board'))}${go('home', I('pen'), tr('Marketing'))}${go('sessions', I('code'), tr('Work records'))}${go('teams', I('team'), tr('Team space'))}<i class="rule"></i>${apps}${lit(go('make:', icon('add', 18, 2), tr('Make your own')), v.page === 'make')}</nav></div>
+ <div class="bNav"><nav aria-label="${tr('Screens')}">${go('board', icon('tiles', 19), tr('My board'))}${go('home', I('pen'), tr('Marketing'))}${go('sessions', I('code'), tr('Work records'))}${go('near', icon('talk', 19), tr('Live coders'))}${go('teams', I('team'), tr('Team space'))}<i class="rule"></i>${apps}${lit(go('make:', icon('add', 18, 2), tr('Make your own')), v.page === 'make')}</nav></div>
  ${B(avatar(30), 'pref:account', 'me', tr('Me'))}</aside>`
 }
 function header(v: View, name: string) {

@@ -49,7 +49,7 @@ Your agents already wrote it all down. Vibemon has it read, tells you when there
 - **Only what a stranger would read.** Something people can now do, a problem they have too, or a number that surprises. Moved buttons and tidied code are left out, and on a day with nothing it says so.
 - **It starts from what happened.** Every draft names the work it was written from, and a number that is not in that work is thrown away. Change the tone or have it written again.
 - **A little each week.** One post, one answer to somebody who has the problem, one look at the replies. Then the product is done for the week, and a quiet week is fine.
-- **You stay in charge.** Nothing is posted without you. One click opens X or Threads with the text filled in, and you press Post there.
+- **You stay in charge.** Nothing is posted without you. One click opens X or Threads with the text filled in, and you press Post there. Or connect your Threads account and post from the app, after you approve the text, the account and the time.
 - **No new habit.** No hook to install and no prompt to remember. Keep coding the way you do.
 
 ## Your board
@@ -67,7 +67,7 @@ The first screen is a board of boxes that you choose, and every number on it is 
 
 <img src="docs/readme/near.png" width="100%" alt="Live coders: people who are coding now, with the city they chose to show, and a talk with one of them">
 
-**Live coders** shows who is coding right now. Wave at somebody, and once they wave back you can talk, on the computer or on the phone. You choose whether others see your city, only your country or nothing. Nobody ever sees a project, a session or any code.
+**Live coders**, in the menu on the left, shows who is coding right now. Wave at somebody, and once they wave back you can talk, on the computer or on the phone. You choose whether others see your city, only your country or nothing. Nobody ever sees a project, a session or any code.
 
 ## From session to post
 
@@ -105,7 +105,7 @@ flowchart LR
 <td width="50%" valign="top">
 
 ### ✍️ X and Threads drafts from your sessions
-Ready to post on X (280 characters) and Threads (500), with a suggestion for the picture. A title card or a before-and-after card can be saved as a PNG. Only text goes to the composer.
+Ready to post on X (280 characters) and Threads (500), with a suggestion for the picture. A title card or a before-and-after card can be saved as a PNG. Only text goes to the site's own compose page.
 
 </td>
 <td width="50%" valign="top">
@@ -168,7 +168,7 @@ On a Mac, `curl -fsSL https://vibemon.dev/desktop.sh | bash` does the same from 
 <details>
 <summary><b>Does it post by itself?</b></summary>
 
-No. Nothing is posted without you. **Open in X** and **Open in Threads** open that site's own compose page in your browser with the text filled in, and you press Post there. Posting and scheduling from inside the app are not open to everyone yet.
+No. Nothing is posted without you. **Open in X** and **Open in Threads** open that site's own compose page in your browser with the text filled in, and you press Post there. If you connect your Threads account under **Social accounts**, you can also post or schedule from the app: for every post you approve the account, the text, the picture and the time. Connecting an X account is not open yet.
 </details>
 
 <details>
@@ -228,7 +228,7 @@ The whole desktop app is, under the Apache License 2.0, at [Streamize-llc/vibemo
 <details>
 <summary><b>What is not finished yet?</b></summary>
 
-Post statistics, image posts and uploading a plugin to the market appear in the app marked as not connected. They do nothing until they are ready.
+Connecting an X account, and uploading a plugin to the market. Both appear in the app marked as not available and do nothing until they are ready.
 </details>
 
 <!-- source-only:start -->

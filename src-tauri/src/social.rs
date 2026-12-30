@@ -16,6 +16,8 @@ pub const BASE: &str = "/functions/v1/api/buddy/v1";
 /// How often a pending link is asked about, and for how long.
 pub const POLL: Duration = Duration::from_secs(2);
 pub const LINK_WAIT: Duration = Duration::from_secs(600);
+/// A post with a picture is uploaded and checked before the answer comes.
+const PICTURE_WAIT: Duration = Duration::from_secs(60);
 /// Hosts that may serve the partner consent page.
 const CONSENT_HOSTS: [&str; 2] = ["tellscene.com", "www.tellscene.com"];
 
@@ -168,6 +170,9 @@ pub struct SnsAccount {
     pub used_today: u32,
     #[serde(default)]
     pub daily_limit: u32,
+    /// The account takes a picture with a post.
+    #[serde(default)]
+    pub media: bool,
 }
 
 #[derive(Deserialize)]
@@ -184,6 +189,8 @@ struct WireAccount {
     used_today: u32,
     #[serde(default)]
     daily_limit: u32,
+    #[serde(default)]
+    media: bool,
 }
 
 fn handle(raw: Option<String>) -> String {
@@ -212,8 +219,45 @@ impl WireAccount {
             handle: handle(self.handle),
             used_today: self.used_today.min(10_000),
             daily_limit: self.daily_limit.min(10_000),
+            media: self.media,
         })
     }
+}
+
+/// What the network said about a post one day or seven days after it went up.
+/// A number it did not give is absent, never zero.
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct Reading {
+    pub day: u8,
+    pub checked_at: i64,
+    pub values: std::collections::BTreeMap<String, u64>,
+}
+const METRICS: [&str; 6] = ["views", "likes", "replies", "reposts", "quotes", "shares"];
+
+/// Only the readings this app understands; anything else is left out, so a
+/// newer server never hides the list of posts.
+fn readings(value: &Value) -> Vec<Reading> {
+    let mut all: Vec<Reading> = value
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|r| {
+            let day = r["day"].as_u64().filter(|d| matches!(d, 1 | 7))? as u8;
+            let values: std::collections::BTreeMap<String, u64> = METRICS
+                .iter()
+                .filter_map(|m| Some((m.to_string(), r["values"][*m].as_u64()?)))
+                .collect();
+            (!values.is_empty()).then(|| Reading {
+                day,
+                checked_at: r["checked_at"].as_i64().unwrap_or_default().max(0),
+                values,
+            })
+        })
+        .collect();
+    all.sort_by_key(|r| r.day);
+    all.dedup_by_key(|r| r.day);
+    all
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
@@ -233,6 +277,18 @@ pub struct Post {
     pub scheduled_at: i64,
     #[serde(default)]
     pub published_at: i64,
+    /// The title picture went up with the words.
+    #[serde(default)]
+    pub picture: bool,
+    #[serde(default)]
+    pub results: Vec<Reading>,
+}
+
+impl Post {
+    /// Out, or on its way out. One that was refused or called off is neither.
+    pub fn counts(&self) -> bool {
+        !matches!(self.state.as_str(), "failed" | "cancelled")
+    }
 }
 
 #[derive(Deserialize)]
@@ -251,6 +307,10 @@ struct WirePost {
     scheduled_at: Option<i64>,
     #[serde(default)]
     published_at: Option<i64>,
+    #[serde(default)]
+    picture: bool,
+    #[serde(default)]
+    results: Value,
 }
 
 fn post_link(channel: Channel, url: Option<String>) -> String {
@@ -294,6 +354,8 @@ impl WirePost {
                 .unwrap_or_default(),
             scheduled_at: self.scheduled_at.unwrap_or_default().max(0),
             published_at: self.published_at.unwrap_or_default().max(0),
+            picture: self.picture,
+            results: readings(&self.results),
             id: self.id,
             request_id: self.request_id,
             channel: self.channel,
@@ -317,6 +379,48 @@ impl std::fmt::Debug for Link {
     }
 }
 
+/// The title picture of a post, drawn on this computer: a PNG in base64 and
+/// what it says, for people who cannot see it.
+#[derive(Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct Picture {
+    pub png: String,
+    pub alt: String,
+}
+
+impl std::fmt::Debug for Picture {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "Picture({} characters)", self.png.len())
+    }
+}
+
+impl Picture {
+    /// The largest picture the server takes, in base64.
+    pub const MOST: usize = 1_700_000 / 3 * 4 + 4;
+
+    /// Refuses what the server would refuse, before anything is sent.
+    pub fn new(png: &str, alt: &str) -> Result<Self, String> {
+        use base64::{engine::general_purpose::STANDARD, Engine};
+        let bad = || {
+            String::from(tr(
+                "The picture didn't come out right, so nothing was posted. Try again.",
+            ))
+        };
+        let alt: String = alt.split_whitespace().collect::<Vec<_>>().join(" ");
+        let alt: String = alt.chars().take(120).collect();
+        if png.len() > Self::MOST || alt.is_empty() {
+            return Err(bad());
+        }
+        let bytes = STANDARD.decode(png).map_err(|_| bad())?;
+        if !bytes.starts_with(b"\x89PNG\r\n\x1a\n") {
+            return Err(bad());
+        }
+        Ok(Self {
+            png: png.into(),
+            alt,
+        })
+    }
+}
+
 /// One approved post. The request id is made once, when the person approves,
 /// and sent again unchanged on every retry so the server posts it once.
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
@@ -328,6 +432,8 @@ pub struct Publish {
     pub draft_ref: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub scheduled_at: Option<i64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub picture: Option<Picture>,
 }
 
 impl Publish {
@@ -338,7 +444,12 @@ impl Publish {
             text: text.into(),
             draft_ref: draft_ref.into(),
             scheduled_at,
+            picture: None,
         }
+    }
+    pub fn with(mut self, picture: Option<Picture>) -> Self {
+        self.picture = picture;
+        self
     }
 }
 
@@ -347,6 +458,15 @@ impl Publish {
 pub struct Claim {
     pub code: String,
     pub expires_at: i64,
+}
+
+/// What a refused call means. Status 0 is no usable answer at all.
+fn refusal((status, code): (u16, String)) -> Failure {
+    if status == 0 {
+        Failure::Offline
+    } else {
+        Failure::from_reply(status, Some(&code))
+    }
 }
 
 /// Calls to the Vibemon server as the signed-in person.
@@ -372,13 +492,7 @@ impl<'a> Api<'a> {
         path: &str,
         body: Option<Value>,
     ) -> Result<Value, Failure> {
-        self.ask(method, path, body).map_err(|(status, code)| {
-            if status == 0 {
-                Failure::Offline
-            } else {
-                Failure::from_reply(status, Some(&code))
-            }
-        })
+        self.ask(method, path, body).map_err(refusal)
     }
     /// One call. A refusal is its status and the short code the service gave
     /// with it; status 0 means there was no usable answer at all.
@@ -388,13 +502,13 @@ impl<'a> Api<'a> {
         path: &str,
         body: Option<Value>,
     ) -> Result<Value, (u16, String)> {
-        self.send(method, &format!("{BASE}{path}"), body, "error")
+        self.send(method, &format!("{BASE}{path}"), body, "error", None)
     }
     /// One function of the database, as the signed-in person. A refusal is its
     /// status and the word the function stopped with.
     pub(crate) fn rpc(&self, name: &str, args: Value) -> Result<Value, (u16, String)> {
         let path = format!("/rest/v1/rpc/{name}");
-        self.send(reqwest::Method::POST, &path, Some(args), "message")
+        self.send(reqwest::Method::POST, &path, Some(args), "message", None)
     }
     fn send(
         &self,
@@ -402,6 +516,7 @@ impl<'a> Api<'a> {
         path: &str,
         body: Option<Value>,
         word: &str,
+        wait: Option<Duration>,
     ) -> Result<Value, (u16, String)> {
         let none = || (0, String::new());
         let mut request = self
@@ -414,6 +529,9 @@ impl<'a> Api<'a> {
         }
         if let Some(body) = body {
             request = request.json(&body);
+        }
+        if let Some(wait) = wait {
+            request = request.timeout(wait);
         }
         let reply = request.send().map_err(|_| none())?;
         let status = reply.status().as_u16();
@@ -507,7 +625,12 @@ impl<'a> Api<'a> {
     /// before reporting a failure, and never makes a new request id.
     pub fn publish(&self, post: &Publish) -> Result<Post, Failure> {
         let body = serde_json::to_value(post).map_err(|_| Failure::Offline)?;
-        match self.call(reqwest::Method::POST, "/sns/posts", Some(body)) {
+        let wait = post.picture.is_some().then_some(PICTURE_WAIT);
+        let path = format!("{BASE}/sns/posts");
+        match self
+            .send(reqwest::Method::POST, &path, Some(body), "error", wait)
+            .map_err(refusal)
+        {
             Ok(reply) => Self::take::<WirePost>(&reply, "post")?.check(),
             Err(Failure::Offline) => self.find(&post.request_id)?.ok_or(Failure::Offline),
             Err(other) => Err(other),
@@ -731,6 +854,7 @@ pub fn follow(
                             handle,
                             used_today: 0,
                             daily_limit: 0,
+                            media: false,
                         })
                     }
                     "failed" => {
@@ -1264,6 +1388,82 @@ mod tests {
             ("scheduled", 1_800_000_000)
         );
         assert_eq!(api.posts().unwrap().len(), 2);
+    }
+
+    #[test]
+    fn a_picture_goes_with_the_words_and_a_broken_one_stops_the_post() {
+        use base64::{engine::general_purpose::STANDARD, Engine};
+        let png = STANDARD.encode(b"\x89PNG\r\n\x1a\nthe rest");
+        let picture = Picture::new(&png, "  한 글자 고치고\n100초를 기다리던 문제 ").unwrap();
+        assert_eq!(picture.alt, "한 글자 고치고 100초를 기다리던 문제");
+        assert_eq!(
+            Picture::new(&png, &"가".repeat(300))
+                .unwrap()
+                .alt
+                .chars()
+                .count(),
+            120
+        );
+        assert!(
+            !format!("{picture:?}").contains(&png),
+            "the picture stays out of messages"
+        );
+        for (bad, alt) in [
+            ("", "a"),
+            ("not base64!", "a"),
+            (STANDARD.encode(b"GIF89a").as_str(), "a"),
+            (png.as_str(), "  "),
+            ("A".repeat(Picture::MOST + 4).as_str(), "a"),
+        ] {
+            assert!(Picture::new(bad, alt).is_err());
+        }
+        let (fake, config) = setup();
+        let api = Api::new(&config, "access-1", "dev-1");
+        let words = Publish::new(Channel::Threads, "글만 올려요.", "p1:1", None);
+        api.publish(&words).unwrap();
+        api.publish(&words.clone().with(Some(picture))).unwrap();
+        let f = fake.lock().unwrap();
+        let sent: Vec<Value> = f
+            .seen
+            .iter()
+            .filter(|(m, p, _)| m == "POST" && p.ends_with("/sns/posts"))
+            .map(|(_, _, b)| serde_json::from_str(b).unwrap())
+            .collect();
+        assert!(
+            sent[0].get("picture").is_none(),
+            "words alone name no picture"
+        );
+        assert_eq!(sent[1]["picture"]["png"], png);
+        assert_eq!(
+            sent[1]["picture"]["alt"],
+            "한 글자 고치고 100초를 기다리던 문제"
+        );
+    }
+
+    #[test]
+    fn results_keep_only_the_numbers_the_network_gave() {
+        let post = |results: Value| {
+            serde_json::from_value::<WirePost>(json!({
+                "id": "post-1", "request_id": "r-1", "channel": "threads", "state": "published",
+                "picture": true, "results": results}))
+            .unwrap()
+            .check()
+            .unwrap()
+        };
+        let p = post(json!([
+            {"day": 7, "checked_at": 20, "values": {"views": 900}},
+            {"day": 1, "checked_at": 10, "values": {"views": 0, "likes": 3, "replies": -1, "mood": 5}},
+            {"day": 3, "checked_at": 10, "values": {"views": 1}},
+            {"day": 1, "checked_at": 11, "values": {}}]));
+        assert!(p.picture);
+        assert_eq!(p.results.iter().map(|r| r.day).collect::<Vec<_>>(), [1, 7]);
+        assert_eq!(
+            serde_json::to_value(&p.results[0]).unwrap(),
+            json!({"day": 1, "checkedAt": 10, "values": {"views": 0, "likes": 3}}),
+            "a zero stays, a missing number stays missing"
+        );
+        assert!(post(json!("later")).results.is_empty());
+        assert!(post(Value::Null).results.is_empty());
     }
 
     #[test]

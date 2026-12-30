@@ -530,6 +530,15 @@ export type SnsAccount = {
   handle: string
   usedToday: number
   dailyLimit: number
+  /** The account takes a picture with a post. */
+  media?: boolean
+}
+/** What the network said one day or seven days after a post went up. A number
+ * it did not give is absent, never zero. */
+export type SnsReading = {
+  day: 1 | 7
+  checkedAt: number
+  values: Partial<Record<'views' | 'likes' | 'replies' | 'reposts' | 'quotes' | 'shares', number>>
 }
 export type SnsPost = {
   draftRef?: string
@@ -541,6 +550,9 @@ export type SnsPost = {
   error: string
   scheduledAt: number
   publishedAt: number
+  /** The title picture went up with the words. */
+  picture?: boolean
+  results?: SnsReading[]
 }
 export type TeamRole = 'owner' | 'admin' | 'member'
 export type TeamMember = {

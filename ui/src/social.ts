@@ -19,7 +19,7 @@ import {
   toggle,
 } from './kit'
 import type { View } from './kit'
-import type { Project, SnsAccount, SnsPost } from './types'
+import type { Project, SnsAccount, SnsPost, SnsReading } from './types'
 
 type Page = { body: string; foot?: string; action?: string; right?: string }
 
@@ -29,6 +29,8 @@ export const signedIn = () => S.social.account.signedIn
 export const accountOf = (ch: number): SnsAccount | undefined =>
   S.social.accounts.find((a) => a.channel === net[ch])
 export const linked = (ch: number) => signedIn() && accountOf(ch)?.state === 'linked'
+/** The title picture the person put on this post goes up with it. */
+export const withPicture = (p: Project, ch: number) => p.drafts[ch].media && linked(ch) && !!accountOf(ch)?.media
 export const sendingNow = (id: number, ch: number) => S.social.sending === `${id}:${ch}`
 
 export const secretNote = () =>
@@ -51,9 +53,9 @@ export function accountLabel(ch: number) {
     case 'needs_reconnect':
       return tr('Reconnect needed')
     case 'testers_only':
-      return tr('Testers only until review')
+      return tr('Testers only for now')
     case 'unavailable':
-      return tr("Can't connect right now")
+      return tr("Can't be connected yet")
     default:
       return tr('Not linked')
   }
@@ -96,6 +98,13 @@ export const accountSub = () =>
       ? E(S.social.account.name || tr('Signed in'))
       : tr('Not signed in')
 
+/** What to do when the browser shows something else than Threads' own page. */
+export const linkHelp = () =>
+  S.social.linking === 'threads'
+    ? tr(
+        'If Instagram opens instead of Threads, clear the cookies of threads.com in that browser, sign in there again and connect once more.',
+      )
+    : ''
 function networkRow(ch: number) {
   const s = S.social
   const a = accountOf(ch)
@@ -130,6 +139,7 @@ function channelsPage(): Page {
     body:
       block(tr('Vibemon account'), accountRow()) +
       block(tr('Social media'), networkRow(1) + networkRow(0)) +
+      (linkHelp() ? note(linkHelp(), 'globe') : '') +
       status +
       note(secretNote(), 'shield') +
       (s.account.signedIn
@@ -178,12 +188,20 @@ function approvalPage(v: View, p?: Project): Page {
   const ready = linked(ch) && !d.problem && !!d.text.trim()
   const busy = sendingNow(p.id, ch)
   const when0 = v.text || localOf(S.R.now + 3600)
+  const size = { count: [...d.text].length, limit: d.limit }
   return {
     body:
       `<div class="postTop">${byProject(p, 22)}<small>${tr('Draft v{rev}', { rev: d.rev })}</small></div>` +
       `<div class="signature">${avatar(38)}<div><b>${a?.handle ? '@' + E(a.handle) : tr('You')}</b><small>${linked(ch) ? tr('{channel} connected', { channel }) : tr('Not connected')}</small></div>${logoNet(ch)}</div><div class="postBody">${E(d.text)}</div>` +
-      `<small class="scopePublic">${I('globe')} ${tr('Public · Text only · {count} / {limit}', { count: [...d.text].length, limit: d.limit })}</small>` +
-      (d.media ? note(tr("Attached images aren't posted yet. Only the text goes up."), 'photo') : '') +
+      `<small class="scopePublic">${I('globe')} ${withPicture(p, ch) ? tr('Public · Text and picture · {count} / {limit}', size) : tr('Public · Text only · {count} / {limit}', size)}</small>` +
+      (d.media
+        ? note(
+            withPicture(p, ch)
+              ? tr('The title picture goes up with the text.')
+              : tr("This account doesn't take a picture yet. Only the text goes up."),
+            'photo',
+          )
+        : '') +
       (caution(d.text)
         ? note(
             tr(
@@ -238,6 +256,58 @@ export const stateNames = (): Record<SnsPost['state'], [string, string]> => ({
   failed: [tr('Failed'), 'red'],
   cancelled: [tr('Canceled'), ''],
 })
+
+/** What a refusal means for the person, in one line. */
+export function postWhy(code: string) {
+  switch (code) {
+    case 'provider_failed':
+      return tr('The network did not accept the post')
+    case 'not_delivered':
+      return tr('Tellscene could not be reached')
+    case 'over_limit':
+      return tr('Over the posting limit')
+    case 'unlinked':
+    case 'connection_changed':
+    case 'not_authorized':
+      return tr('The account needs to be connected again')
+    case 'rejected':
+      return tr('Tellscene did not accept this post')
+    case 'picture_missing':
+      return tr('The picture was no longer there, so nothing was posted')
+    default:
+      return tr('The reason is not known')
+  }
+}
+/** The last word from the service about one post for one network. */
+export const lastPost = (project: number, ch: number, idea: string): SnsPost | undefined =>
+  S.social.posts.find((x) => x.draftRef === `${project}:${ch}:${idea}`)
+const metricNames = (): [keyof SnsReading['values'], string][] => [
+  ['views', tr('Views')],
+  ['likes', tr('Likes')],
+  ['replies', tr('Replies')],
+  ['reposts', tr('Reposts')],
+  ['quotes', tr('Quotes')],
+  ['shares', tr('Shares')],
+]
+/** The newest numbers of a post in one line, or nothing when none came yet.
+ * The same post may also have been booked and called off since it went up. */
+export function readingLine(project: number, ch: number, idea: string) {
+  const ref = `${project}:${ch}:${idea}`
+  const r = S.social.posts.find((x) => x.draftRef === ref && x.state === 'published')?.results?.at(-1)
+  if (!r) return ''
+  const said = metricNames()
+    .filter(([key]) => r.values[key] !== undefined)
+    .slice(0, 4)
+    .map(([key, name]) => `${name} ${r.values[key]!.toLocaleString('en-US')}`)
+  return said.length
+    ? `${r.day === 7 ? tr('After 7 days') : tr('After a day')} · ${said.join(' · ')}`
+    : ''
+}
+/** Refused, and nothing newer was sent for the same post. */
+export const refusedPosts = () =>
+  S.social.posts.filter(
+    (x, i, all) => x.state === 'failed' && !all.slice(0, i).some((y) => !!x.draftRef && y.draftRef === x.draftRef),
+  )
 
 /** The pages this module owns, or null. */
 export function socialPage(v: View, p?: Project): Page | null {
