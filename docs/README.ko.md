@@ -23,6 +23,12 @@
 
 **[내려받기](https://updates.vibemon.dev)** · [바뀐 점](https://github.com/Streamize-llc/vibemon-desktop-releases/releases) · [동작 방식](#올릴-거리를-어떻게-알아채나요) · [개인정보](#개인정보-한눈에) · [자주 묻는 질문](#자주-묻는-질문) · [English](../README.md)
 
+```sh
+curl -fsSL https://vibemon.dev/desktop.sh | bash
+```
+
+<sub>macOS 13 이상. Windows는 위의 내려받기 링크를 쓰세요.</sub>
+
 <br>
 
 <img src="readme/ko/demo.png" width="100%" alt="터미널에서 에이전트가 일을 마치고, 메뉴 막대의 Vibemon 슬라임이 노랗게 바뀌며 1이 뜨고, 작은 창에 이번 주 글이 보이고, 그 글이 Threads에서 열린 뒤 한 사람에게 답할 차례가 되는 장면">
@@ -154,6 +160,8 @@ X(280자)와 Threads(500자)에 바로 올릴 수 있는 글과, 같이 올리�
 | **Windows 10, 11** (x64) | `-setup.exe` | 현재 사용자에게만 설치, 관리자 권한 불필요. 처음에 경고가 한 번 뜨면 **추가 정보 → 실행** |
 
 [**updates.vibemon.dev**](https://updates.vibemon.dev)에서 받아요. 그 뒤로는 6시간쯤마다 서명된 업데이트를 확인하고, 뒤에서 받아 두었다가 다시 시작하거나 종료할 때 설치해요. 환경설정 → 업데이트에서 끌 수 있어요.
+
+Mac에서는 터미널에서 `curl -fsSL https://vibemon.dev/desktop.sh | bash`로도 설치할 수 있어요. [스크립트](https://vibemon.dev/desktop.sh)가 내 칩에 맞는 앱을 골라 SHA-256과 Developer ID 서명을 확인한 뒤, 비밀번호 없이 응용 프로그램 폴더에 넣어요. 끝나면 내 `gh`로 이 저장소에 스타를 누를지 물어봐요. Enter는 예, `n`은 아니요예요.
 
 ## 자주 묻는 질문
 

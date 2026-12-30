@@ -23,6 +23,12 @@ It shows which session is waiting for you, has your own AI turn the week's work 
 
 **[Download](https://updates.vibemon.dev)** · [Release notes](https://github.com/Streamize-llc/vibemon-desktop-releases/releases) · [How it works](#how-it-knows-you-shipped) · [Privacy](#privacy-at-a-glance) · [FAQ](#faq) · [한국어](docs/README.ko.md)
 
+```sh
+curl -fsSL https://vibemon.dev/desktop.sh | bash
+```
+
+<sub>macOS 13 or later. For Windows, use the download link above.</sub>
+
 <br>
 
 <img src="docs/readme/demo.png" width="100%" alt="An agent finishes a change in the terminal, the Vibemon slime in the menu bar turns yellow with a 1, the small window shows this week's post, the post opens in Threads, and the next step is to answer one person">
@@ -154,6 +160,8 @@ The full list is in [PRIVACY.md](PRIVACY.md).
 | **Windows 10 and 11** (x64) | `-setup.exe` | Installs for the current user, no admin rights. Windows may warn once: **More info → Run anyway** |
 
 Get them from **[updates.vibemon.dev](https://updates.vibemon.dev)**. After that, Vibemon checks for a signed update about every six hours, downloads it in the background and installs it when you restart or quit. Updates can be turned off in **Settings → Update**.
+
+On a Mac, `curl -fsSL https://vibemon.dev/desktop.sh | bash` does the same from the terminal. The [script](https://vibemon.dev/desktop.sh) picks the build for your chip, checks its SHA-256 and Developer ID signature, and puts it in Applications without asking for a password. At the end it asks whether to star this repository with your own `gh`: Enter is yes, `n` is no.
 
 ## FAQ
 
