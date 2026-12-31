@@ -1505,7 +1505,19 @@ async fn smoke_verified(window: WebviewWindow, app: AppHandle, value: Render) ->
         return app
             .run_on_main_thread(|| {
                 if let Some(main) = objc2::MainThreadMarker::new() {
-                    objc2_app_kit::NSApplication::sharedApplication(main).terminate(None)
+                    // From the run loop, as a key press would. Called from
+                    // here it would wait for the event being handled now.
+                    let app = objc2_app_kit::NSApplication::sharedApplication(main);
+                    let none: Option<&objc2::runtime::AnyObject> = None;
+                    // SAFETY: NSApplication answers terminate: with one object.
+                    unsafe {
+                        let _: () = objc2::msg_send![
+                            &*app,
+                            performSelector: objc2::sel!(terminate:),
+                            withObject: none,
+                            afterDelay: 0.0f64
+                        ];
+                    }
                 }
             })
             .map_err(|e| e.to_string());
