@@ -171,6 +171,7 @@ fn actual_cli_relay_ipc_and_offline_queue() {
         10
     };
     let mut timings = vec![];
+    let mut heard = std::collections::HashSet::new();
     for i in 0..n {
         let start = Instant::now();
         run_one("codex", &make(&root, "PostModelRequest", i));
@@ -185,6 +186,7 @@ fn actual_cli_relay_ipc_and_offline_queue() {
             });
         let now = jiff::Timestamp::now().as_millisecond();
         assert!(map.allows(&packet, now));
+        heard.insert(packet.signal.id.clone());
         l.ingest(packet.signal, now, false).unwrap();
         timings.push(start.elapsed().as_micros());
     }
@@ -200,6 +202,21 @@ fn actual_cli_relay_ipc_and_offline_queue() {
     if n >= 1000 {
         assert!(p95 <= 100_000);
     }
+    // The relay waits only milliseconds for an answer, so that it never holds
+    // a coding tool up, and keeps a copy when none came. On a busy computer a
+    // packet can be both heard and kept: that is rare, and never counts twice.
+    let mut kept = vec![];
+    queue::drain(&base, |p| {
+        kept.push(p);
+        true
+    })
+    .unwrap();
+    assert!(kept.len() <= (n / 100).max(1), "{} kept", kept.len());
+    for p in kept {
+        assert!(heard.contains(&p.signal.id), "kept but never heard");
+        let _ = l.ingest(p.signal, now, false);
+    }
+    assert_eq!(l.sessions(now)[0].meter.total(), Some(n as u64 * 88));
     assert_eq!(queue::drain(&base, |_| true).unwrap(), 0);
     let old = events.remove(0);
     for n in 0..queue::LIMIT {
