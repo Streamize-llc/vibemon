@@ -5,9 +5,12 @@ use buddy::board::Board;
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
 
-/// The most one upload may weigh. Apps after that wait for the next one.
-pub const LOAD: usize = 3_500_000;
+/// The most one upload may weigh. The first apps of the board go, and the
+/// rest stay on this computer.
+const LOAD: usize = 3_500_000;
 const APPS: usize = 40;
+/// The most the service takes of what one app shows.
+const FACTS: usize = 256 * 1024;
 
 /// One app as the screens read it. What it keeps and its page are added here,
 /// so they are never older than what this computer has taken in.
@@ -24,6 +27,14 @@ pub struct Sheet {
 }
 /// The name of an app, the stamp of its page, and the page.
 pub type Page = (String, String, String);
+
+/// What the screens hand over. A full board weighs more than one upload, which
+/// is no reason to send nothing: `pack` takes as many as fit.
+pub fn read(value: &str) -> Option<Vec<Sheet>> {
+    (value.len() <= APPS * FACTS)
+        .then(|| serde_json::from_str(value).ok())
+        .flatten()
+}
 
 /// The upload, and the page of each app in it. An app that may not leave is
 /// left out whatever the screens say.
@@ -56,9 +67,9 @@ pub fn pack(board: &Board, sheets: Vec<Sheet>) -> (Value, Vec<Page>) {
             "work": work,
         });
         let text = row.to_string();
-        // The service can't store this character, and would refuse every app
-        // along with it.
-        if text.contains("\\u0000") {
+        // The service can't store this character or so much at once, and would
+        // refuse every app along with it.
+        if text.contains("\\u0000") || row["facts"].to_string().len() > FACTS {
             continue;
         }
         load += text.len();
@@ -144,5 +155,38 @@ mod tests {
         // One app the service can't store does not hold up the others.
         board.own[0].kept = Some(json!({"t": "a\u{0}b"}));
         assert_eq!(pack(&board, asked()).0["apps"], json!([]));
+    }
+    #[test]
+    fn a_board_too_heavy_for_one_upload_sends_its_first_apps() {
+        let ids: Vec<String> = (0..APPS).map(|n| format!("a{n}")).collect();
+        let mut board = Board {
+            own: ids.iter().map(|id| own(id, "<p>one</p>")).collect(),
+            ..Board::default()
+        };
+        let placed = |id: &String| Tile {
+            plugin: id.clone(),
+            ..Tile::default()
+        };
+        board
+            .places
+            .insert(MINE.into(), ids.iter().map(placed).collect());
+        // The largest history a phone gets, in every one of them.
+        let full = |bytes: usize| {
+            let sheets: Vec<Value> = ids
+                .iter()
+                .map(|id| json!({"app": id, "fit": true, "look": {}, "facts": {"past": "x".repeat(bytes)}}))
+                .collect();
+            read(&Value::from(sheets).to_string())
+        };
+        let apps = |sheets| pack(&board, sheets).0["apps"].as_array().unwrap().clone();
+        let sent = apps(full(185_000).unwrap());
+        assert_eq!(sent.len(), 18);
+        assert_eq!(sent[17]["app"], "a17");
+        // One the service would refuse, with all the others, stays here.
+        let mut sheets = full(1_000).unwrap();
+        sheets[0].facts = json!({"past": "x".repeat(FACTS)});
+        let sent = apps(sheets);
+        assert_eq!((sent.len(), &sent[0]["app"]), (APPS - 1, &json!("a1")));
+        assert!(read("[{}]").is_none());
     }
 }

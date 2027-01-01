@@ -1,0 +1,82 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>My turn</title></head><body>
+<script>/*DOTS_JS*/</script>
+<script data-dots>
+dots(({ C, t, ago, old, rows, num }) => {
+  // What the app calls a wait, said as the one who waits would say it.
+  const WANTS = { Approval: t => t('Needs your OK', '허락해 주세요'), Question: t => t('Has a question', '답해 주세요') }
+  WANTS['승인'] = WANTS.Approval
+  WANTS['질문'] = WANTS.Question
+  const word = s => (s.state === 'working' ? t('Working', '일하는 중') : s.state === 'waiting' && WANTS[s.kindText] ? WANTS[s.kindText](t) : t('Ready for more', '지시를 기다려요'))
+  const mine = s => s.state === 'waiting' || s.state === 'done'
+  const split = f => [rows(f.now).filter(mine), rows(f.now).filter(s => !mine(s))]
+  // Records read long ago say nothing about now, so counting stops with them.
+  const since = (f, s) => {
+    const at = num(f.at) || num(f.clock)
+    const begun = num(s.since) > 0 ? s.since : num(s.minutes) > 0 ? at - s.minutes * 60 : 0
+    return begun ? ago((old(f) ? at : num(f.clock, at)) - begun) : ''
+  }
+  const fact = (f, s) => `${word(s)} ${since(f, s)}`.trim()
+  const row = (f, s) => ({ a: String(s.project || s.title || t('No name', '이름 없음')), b: fact(f, s) })
+  return {
+    name: ['My turn', '차례'],
+    ask: ['Which session is waiting for you', '어느 세션이 나를 기다리나'],
+    press: ['Press one to open it', '누르면 그 작업이 열려요'],
+    say(f) {
+      const [me, busy] = split(f)
+      if (me.length) return [t(`${me.length} waiting for you`, `${me.length}곳이 나를 기다려요`), t(`${me.length} waiting`, `${me.length}곳이 기다려요`)]
+      if (busy.length) return [t(`${busy.length} at work, none waiting`, `${busy.length}곳이 일하는 중이에요`), t(`${busy.length} at work`, `${busy.length}곳이 일해요`)]
+      return [t('No session is open now', '지금 열린 세션이 없어요'), t('None open', '세션이 없어요')]
+    },
+    rows: f => split(f).flat().map(s => ({ ...row(f, s), v: mine(s) ? 1 : 0.35 })),
+    tap: (id, f) => (rows(f.now).some(s => s.open === id) ? { open: id } : undefined),
+    draw(p, f) {
+      const [me, busy] = split(f)
+      p.rect(0, 0, p.w, p.h, C.yellow)
+      const right = !old(f) && me.length && busy.length ? t(`${busy.length} working`, `일하는 중 ${busy.length}`) : ''
+      let y = p.head(this.say(f), C.ink, right, C.brown, old(f))
+      const floor = Math.max(3, Math.round(p.h * 0.07))
+      const g = p.h - floor
+      const short = s => (p.wide(fact(f, s)) > (p.w - 2 * p.pad) * 0.55 ? word(s) : fact(f, s))
+      const all = [...me, ...busy].map(s => ({ ...row(f, s), b: short(s), c: mine(s) ? '#a5240f' : C.ink, bold: mine(s), mark: mine(s) ? C.red : C.ink, tap: s.open || undefined }))
+      const high = all.some(r => r.tap) ? p.row : p.line
+      const room = Math.floor((g - y - 13) / high)
+      const more = all.length > room && room > 1 ? all.length - room + 1 : 0
+      y = p.list(more ? [...all.slice(0, room - 1), { a: t(`${more} more`, `${more}곳 더 있어요`), c: C.brown, mark: C.yellow }] : all, y, room, C.ink, C.brown)
+      const land = () => p.rect(0, g, p.w, floor, C.amber)
+      // Where the picture is too low they look up from behind the ground.
+      const over = at => Math.max(y - 1, at)
+      if (!all.length) {
+        land()
+        // Nobody is here but the one asleep.
+        const s = Math.max(1, Math.floor(Math.min((g - y - 2) / 13, p.w / 34)))
+        const x = Math.round((p.w - 16 * s) / 2)
+        if (g - 11 * s < y - 1) return
+        p.bug(x, g - 11 * s, s, C.ink)
+        p.rect(x + 4 * s, g - 6 * s, 2 * s, s, C.ink)
+        p.rect(x + 10 * s, g - 6 * s, 2 * s, s, C.ink)
+        for (let i = 0; i < 3; i++) {
+          const k = (p.t * 0.3 + i / 3) % 1
+          const at = g - 11 * s - k * (g - 11 * s - y - 4)
+          if (at > y + 1) p.art(['####', '..#.', '.#..', '####'], x + 15 * s + k * 5 * s, at, 1, C.brown)
+        }
+        return
+      }
+      const n = Math.min(me.length, 3, Math.max(1, Math.floor((p.w - p.pad + 1) / 17)))
+      const s = Math.max(1, Math.floor(Math.min((g - y - 1) / 12.5, (p.w * (busy.length ? 0.62 : 0.94)) / (17 * Math.max(1, n)))))
+      for (let i = 0; i < n; i++) {
+        const jump = Math.max(0, Math.sin(p.t * 4 - i * 1.3)) * Math.max(0, Math.min(s * 1.4, g - y - 11 * s))
+        p.bug(p.pad + i * 17 * s, over(g - 11 * s - jump), s, C.red)
+      }
+      // Those at work walk in a line, there and back.
+      const from = n * 17 * s + p.pad + 1
+      const many = Math.min(busy.length, Math.max(n ? 0 : 1, Math.floor((p.w - from) / 18)))
+      const free = Math.max(0, p.w - from - many * 18)
+      const off = Math.abs(((p.t * 0.12) % 1) * 2 - 1) * free
+      for (let i = 0; i < many; i++) p.bug(from + off + i * 18, over(g - 11), 1, C.ink, Math.floor(p.t * 5 + i) % 2)
+      land()
+    },
+  }
+})
+</script>
+</body></html>

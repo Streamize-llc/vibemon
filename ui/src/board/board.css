@@ -1236,6 +1236,19 @@ body:not([data-tone='butter']) .boardApp .darkBar {
   font-size: 13px;
   color: var(--sub);
 }
+.boardApp .ask .typed {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.boardApp .ask .typed code {
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: var(--row);
+  font: 500 13px/1.4 ui-monospace, Menlo, Consolas, monospace;
+  overflow-wrap: anywhere;
+}
 .boardApp .sideCol .ask p.warn {
   color: var(--bad);
 }

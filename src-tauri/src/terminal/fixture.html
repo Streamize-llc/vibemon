@@ -1,0 +1,29 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Fixture</title></head><body>
+<script>/*DOTS_JS*/</script>
+<script data-dots>
+// A small widget for the tests of the terminal's end.
+dots(({ C, t }) => ({
+  name: ['Cost', '비용'],
+  ask: ["What today\u2019s tokens would cost", '오늘 쓴 토큰을 돈으로 치면'],
+  press: ['Press one to tick it', '누르면 끝낸 것으로 바뀌어요'],
+  say: (f, m) => [`${t('This week', '이번 주')} ${f.totalText}`, String((m.kept.list ?? []).length)],
+  rows: (f) => (f.projects ?? []).map((p) => ({ a: p.name, b: p.text, v: p.minutes / 2400 })),
+  draw(p, f) {
+    let y = p.head([t('This week', '이번 주')], C.yellow, f.totalText)
+    for (const x of (f.projects ?? []).slice(0, 5)) {
+      p.rect(p.pad, y, 2 + x.minutes / 100, 2, C.blue)
+      p.tap(x.name, 0, y, p.w, 2)
+      y += 3
+    }
+  },
+  tap(id, f, m) {
+    m.kept.list = [...(m.kept.list ?? []), { id }]
+  },
+  form: () => [{ id: 'add', label: t('Add something', '추가하기') }],
+  put(id, value, f, m) {
+    m.kept.list = [...(m.kept.list ?? []), { id: value }]
+  },
+}))
+</script>
+</body></html>

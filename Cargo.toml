@@ -1,9 +1,9 @@
 [workspace]
 resolver = "2"
-members = ["crates/core", "crates/storage", "crates/platform", "crates/relay", "crates/providers", "crates/buddy", "src-tauri"]
+members = ["crates/core", "crates/storage", "crates/platform", "crates/relay", "crates/terminal", "crates/providers", "crates/buddy", "src-tauri"]
 
 [workspace.package]
-version = "0.9.0"
+version = "0.10.1"
 edition = "2021"
 rust-version = "1.94"
 publish = false
@@ -15,6 +15,7 @@ crew-storage = { path = "crates/storage" }
 crew-platform = { path = "crates/platform" }
 crew-providers = { path = "crates/providers" }
 buddy = { path = "crates/buddy" }
+vibemon-terminal = { path = "crates/terminal", default-features = false }
 serde = { version="1.0", features = ["derive"] }
 serde_json = "1.0"
 sha2 = "0.10"
@@ -34,6 +35,9 @@ reqwest = { version="0.12", default-features=false, features=["json","native-tls
 
 [profile.dev]
 debug = 0
+# Widgets in the terminal have half a second for a picture, also in tests.
+[profile.dev.package.rquickjs-sys]
+opt-level = 3
 
 [profile.release]
 strip = "symbols"

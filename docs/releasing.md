@@ -50,12 +50,23 @@ Each package is verified before it is installed: the minisign signature must com
 
 1. `node scripts/release.mjs version X.Y.Z` sets `package.json`, `package-lock.json`, `tauri.conf.json`, `Cargo.toml` and `Cargo.lock`, and opens a changelog entry.
 2. Write the entry in plain English for the person using the app; the app shows it as the release notes. To correct it after the version is out, edit it here and run `node scripts/release.mjs notes`. Date the heading: `## X.Y.Z · 2026-12-20`. Then write one to four short lines for the version in `ui/src/whatsnew.json`, in English and Korean: the update screens show them, the first line before the update and all of them after it. They travel in the feed as `words`, which versions before 0.9.0 ignore.
-3. `npm run check` and `node scripts/release.mjs check`. Commit, `git tag vX.Y.Z`, push the branch and the tag.
+3. `npm run check`, `npm run notices` (it needs the packages of all three targets: `cargo fetch --locked`) and `node scripts/release.mjs check`. Commit, `git tag vX.Y.Z`, push the branch and the tag.
 4. The `Release build` workflow runs every check, builds Apple Silicon, Intel Mac and Windows x64, signs the update packages and leaves them, with one manifest per target, in a draft release.
 5. `CREW_UPDATER_PUBKEY="$(cat <key folder>/updater.key.pub)" node scripts/release.mjs publish X.Y.Z` downloads the draft, checks every hash, signature and signed version again, copies the files to the public repository and offers the version to 10 %. It refuses builds that are not signed for the operating system unless `--allow-unsigned` is given.
 6. `node scripts/release.mjs status` until it prints `"current":true`. GitHub Pages can take a few minutes and caches for up to ten.
 7. `node scripts/release.mjs rollout 50`, later `rollout 100`.
 8. Bring the public source up to date. Releases are built in a private copy of this repository, because the signing keys live there; [Streamize-llc/vibemon](https://github.com/Streamize-llc/vibemon) gets the same files as one commit on top of its own history. Take over anything merged there first, so that the copy does not undo it. `npm run test:scope` has to report no findings.
+
+## Without the private repository's runners
+
+The same release can be made by hand when the private repository can't run its workflow. Steps 1 to 3 and everything from step 5 on stay as they are. Step 4 becomes:
+
+1. Put the release's files on a branch of the public repository and start `Desktop verification` there with the input `package`: the five variables of the source repository settings as JSON in base64. It runs every check on both systems, and builds the Windows installer without any key.
+2. On the Mac that holds the keys, with the variables and secrets of `release.yml` in the environment, run `node scripts/release.mjs build --target <target> --out <folder>` for `aarch64-apple-darwin` and `x86_64-apple-darwin`.
+3. `gh run download <run> -n release-x86_64-pc-windows-msvc -D <folder>`, then `node scripts/release.mjs sign <folder>`. Take the package only from a run you started on that branch.
+4. `node scripts/release.mjs draft <folder> --tag vX.Y.Z`.
+
+The signing keys never leave that Mac.
 
 ## When something goes wrong
 
@@ -78,6 +89,9 @@ Without a Developer ID, the Mac bundle gets an ad hoc seal. The first install th
 | `src-tauri/src/updates.rs` | Feed and package transport, policy, rollout, signature and version checks |
 | `src-tauri/src/upgrade.rs` | Schedule, download, install on restart or quit, required-update hold |
 | `scripts/release.mjs` | Version, check, build, draft, publish, rollout, pause, minimum, status, init, readme |
+| `scripts/stage-relay.mjs` | Builds the two programs that go into the app next to its own, `vibemon-relay` and `vibemon-terminal`. On Windows they carry the parts of Visual C++ they use |
+| `packaging/windows/installer.nsh` | What the Windows installer does on top of Tauri's: it moves a `vibemon` that is open in a terminal aside, and removes the command with the app |
 | `.github/workflows/release.yml` | Tag → checks, signed builds, draft release |
+| `.github/workflows/verify.yml` | The checks; on request also the Windows installer, for signing elsewhere |
 | `packaging/releases/site.mjs`, `pages.yml` | Copied into the releases repository; builds the feed and the download page |
 | `packaging/releases/config.json` | Repository names, channel, how many versions stay on the site, first rollout share |

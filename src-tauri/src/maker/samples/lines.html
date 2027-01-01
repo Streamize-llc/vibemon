@@ -1,0 +1,71 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Lines</title></head><body>
+<script>/*DOTS_JS*/</script>
+<script data-dots>
+dots(({ C, t, short, old, rows, num }) => {
+  const DAY = [['Sun', '일'], ['Mon', '월'], ['Tue', '화'], ['Wed', '수'], ['Thu', '목'], ['Fri', '금'], ['Sat', '토']]
+  const week = f => {
+    const had = f.lines?.state === 'ok' ? rows(f.lines.days) : []
+    const at = new Date((num(f.at) || num(f.clock)) * 1000)
+    return Array.from({ length: 7 }, (_, i) => {
+      const d = had[i] ?? {}
+      const day = new Date(at.getFullYear(), at.getMonth(), at.getDate() - 6 + i).getDay()
+      return { label: t(...DAY[num(day)]), added: Math.max(0, num(d.added)), removed: Math.max(0, num(d.removed)), commits: Math.max(0, num(d.commits)) }
+    })
+  }
+  const all = (f, k) => week(f).reduce((n, d) => n + d[k], 0)
+  return {
+    name: ['Lines', '고친 줄'],
+    ask: ['Code you built and dug out', '이번 주 코드를 얼마나 쌓고 지웠나'],
+    say(f) {
+      const [more, less] = [short(all(f, 'added')), short(all(f, 'removed'))]
+      if (all(f, 'added') + all(f, 'removed') > 0) return [t(`${more} lines built, ${less} dug out this week`, `이번 주 ${more} 줄 쌓고 ${less} 줄 파냈어요`), t(`${more} built, ${less} dug out`, `${more} 쌓고 ${less} 파냄`), `+${more} -${less}`]
+      const s = f.lines?.state
+      if (s === 'reading') return [t('Counting the lines of this week', '이번 주에 고친 줄을 세고 있어요'), t('Counting', '세는 중이에요')]
+      if (s === 'off') return [t('Counting lines is turned off', '줄 세기가 꺼져 있어요'), t('Turned off', '꺼져 있어요')]
+      return s ? [t('Nothing committed this week yet', '이번 주에 커밋한 줄이 아직 없어요'), t('No lines this week yet', '고친 줄이 아직 없어요'), t('None yet', '아직 없어요')] : [t('Not counted yet', '아직 세지 않았어요')]
+    },
+    rows(f) {
+      const list = week(f)
+      const top = Math.max(...list.map(d => d.added))
+      return all(f, 'added') + all(f, 'removed') > 0 ? list.map(d => ({ a: t(d.label, `${d.label}요일`), b: `+${short(d.added)} -${short(d.removed)}`, v: top ? d.added / top : 0 })).reverse() : []
+    },
+    draw(p, f) {
+      const list = week(f)
+      const n = all(f, 'commits')
+      p.rect(0, 0, p.w, p.h, C.sand)
+      const y = p.head(this.say(f), C.ink, n ? t(`${short(n)} commit${n === 1 ? '' : 's'}`, `커밋 ${short(n)}개`) : '', '#5f480a', old(f))
+      const foot = p.line
+      const top = Math.max(1, ...list.flatMap(d => [d.added, d.removed]))
+      const room = Math.max(2, p.h - y - foot - 1)
+      // The ground lies where the highest pile and the deepest hole both fit.
+      const up = Math.max(0.3, Math.max(...list.map(d => d.added)) / top)
+      const down = Math.max(0.2, Math.max(...list.map(d => d.removed)) / top)
+      const one = room / (up + down)
+      const g = Math.round(y + one * up)
+      const step = (p.w - 2 * p.pad) / 7
+      p.rect(0, g, p.w, p.h - g, C.soil)
+      p.rect(0, g, p.w, 1, C.leaf)
+      for (let i = 0; i < (p.w * (p.h - g)) / 40; i++) p.dot((i * 37) % p.w, g + 2 + ((i * 19) % Math.max(1, p.h - g - 2)), '#653b20')
+      const say = text => (p.wide(text, { bold: true }) <= step - (p.cell ? 1 : 0.5) ? text : [...text][0])
+      list.forEach((d, i) => {
+        const x = Math.round(p.pad + i * step)
+        const w = Math.max(1, Math.round(step) - (p.w > 60 ? 2 : 1))
+        const a = Math.round((d.added / top) * one)
+        for (let k = 0; k < a; k += 2) p.rect(x, g - Math.min(a, k + 2), w, Math.min(2, a - k), k % 4 ? C.amber : C.yellow)
+        p.rect(x, g, w, Math.round((d.removed / top) * one), C.deep)
+        p.mid(say(d.label), p.pad + i * step - 0.5, step - 0.2, p.h - foot, i === 6 ? C.yellow : C.sand, { bold: i === 6 })
+      })
+      // Whoever digs stands on what today has piled up.
+      const a = Math.round((list[6].added / top) * one)
+      const k = Math.floor(p.t * 3) % 2
+      const x = Math.min(p.pad + 6 * step + step / 2 - 8, p.w - 17)
+      if (g - a - 11 < y) return
+      p.bug(x, g - a - 11, 1, C.ink)
+      p.rect(x - 3 + k, g - a - 8 + k * 2, 5, 1, C.brown)
+      p.rect(x - 4 + k, g - a - 9 + k * 2, 2, 3, C.stone)
+    },
+  }
+})
+</script>
+</body></html>

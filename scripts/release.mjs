@@ -3,6 +3,8 @@
 //   version X.Y.Z                 set every version file and open a changelog entry
 //   check [--tag vX.Y.Z]          versions agree, the changelog entry is dated
 //   build --target T [--out D]    signed update packages for one target (CI)
+//   build … --sign-later          the same on a computer without the signing key
+//   sign D                        sign what was built that way
 //   draft D --tag vX.Y.Z          verify every target, make a draft release (CI)
 //   publish X.Y.Z [--rollout N] [--allow-unsigned]
 //   rollout N                     share of computers offered it automatically
@@ -13,7 +15,7 @@
 //   init --endpoint URL           set up the public releases repository
 //   readme [--dry-run]            copy the README, its pictures and PRIVACY.md to it
 //
-// Only `build` reads the updater signing key. Nothing here prints it.
+// Only `build` and `sign` read the updater signing key. Nothing here prints it.
 import { execFileSync, spawnSync } from 'node:child_process'
 import { createHash, createPublicKey, verify } from 'node:crypto'
 import {
@@ -232,13 +234,15 @@ function osSignature(t, app, installer) {
   return { signed: (ps.stdout || '').trim() === 'Valid', notarized: false }
 }
 
-function build(triple, out, debug) {
+function build(triple, out, debug, later) {
   const t = TARGETS[triple] || fail('Unknown target. Use one of ' + Object.keys(TARGETS).join(', '))
+  // A Mac's update package is only made together with its signature.
+  if (later && t.os !== 'windows') fail('Only the Windows package can be signed later')
   const { version: v } = check(process.env.CREW_RELEASE_TAG || undefined, debug)
   const pub = process.env.CREW_UPDATER_PUBKEY || fail('CREW_UPDATER_PUBKEY is not set')
   const key = publicKey(pub)
   const feedUrl = endpoint(process.env.CREW_UPDATER_ENDPOINT)
-  if (!process.env.TAURI_SIGNING_PRIVATE_KEY) fail('TAURI_SIGNING_PRIVATE_KEY is not set')
+  if (!later && !process.env.TAURI_SIGNING_PRIVATE_KEY) fail('TAURI_SIGNING_PRIVATE_KEY is not set')
   // Empty secrets arrive as empty strings, which Tauri would try to use.
   for (const [k, value] of Object.entries(process.env)) if (value === '') delete process.env[k]
   if (!process.env.CARGO_ENCODED_RUSTFLAGS && !process.env.RUSTFLAGS)
@@ -252,7 +256,7 @@ function build(triple, out, debug) {
       .join(String.fromCharCode(31))
   // The committed config has no key; Tauri checks its signatures against this one.
   const settings = {
-    bundle: { createUpdaterArtifacts: true },
+    bundle: { createUpdaterArtifacts: !later },
     plugins: { updater: { pubkey: pub } },
   }
   // Without a Developer ID the whole bundle gets an ad hoc seal, so the
@@ -269,7 +273,7 @@ function build(triple, out, debug) {
       stdio: 'inherit',
     },
   )
-  if (relay.status !== 0) fail('Could not build the relay')
+  if (relay.status !== 0) fail('Could not build the relay and the terminal program')
   const args = ['node_modules/@tauri-apps/cli/tauri.js', 'build', '--ci', '--target', triple]
   args.push('--bundles', t.os === 'macos' ? 'app,dmg' : 'nsis', '--config', JSON.stringify(settings))
   if (debug) args.push('--debug')
@@ -301,9 +305,11 @@ function build(triple, out, debug) {
       ? join(bundle, 'macos', 'VibeMon.app.tar.gz')
       : only(join(bundle, 'nsis'), (f) => f.endsWith('-setup.exe'))
   const installer = t.os === 'macos' ? only(join(bundle, 'dmg'), (f) => f.endsWith('.dmg')) : updater
-  const signature = readFileSync(updater + '.sig', 'utf8')
-  const signed = verifySignature(pub, readFileSync(updater), signature)
-  if (signed.version !== v) fail(`The package is signed for ${signed.version}, not ${v}`)
+  const signature = later ? '' : readFileSync(updater + '.sig', 'utf8')
+  if (!later) {
+    const signed = verifySignature(pub, readFileSync(updater), signature)
+    if (signed.version !== v) fail(`The package is signed for ${signed.version}, not ${v}`)
+  }
 
   mkdirSync(out, { recursive: true })
   const names =
@@ -314,7 +320,7 @@ function build(triple, out, debug) {
           installer: `VibeMon_${v}_${t.arch}-setup.exe`,
         }
   copyFileSync(updater, join(out, names.updater))
-  writeFileSync(join(out, names.updater + '.sig'), signature)
+  if (!later) writeFileSync(join(out, names.updater + '.sig'), signature)
   if (installer !== updater) copyFileSync(installer, join(out, names.installer))
   const file = (name) => ({
     file: name,
@@ -340,6 +346,37 @@ function build(triple, out, debug) {
     'RELEASE_BUILD',
     JSON.stringify({ ...manifest, updater: { ...manifest.updater, signature: '…' } }),
   )
+}
+
+/// Signs the packages in `dir` that were built without the key. Each has to
+/// be the very file its manifest describes, for the version and the source
+/// that are checked out here.
+export function signLater(dir, run = signer) {
+  const { version: v } = check(process.env.CREW_RELEASE_TAG || undefined)
+  const pub = process.env.CREW_UPDATER_PUBKEY || fail('CREW_UPDATER_PUBKEY is not set')
+  const waiting = readdirSync(dir)
+    .filter((f) => /^manifest-[a-z0-9_-]+\.json$/.test(f))
+    .map((f) => [join(dir, f), JSON.parse(readFileSync(join(dir, f), 'utf8'))])
+    .filter(([, m]) => m.updater.signature === '')
+  if (!waiting.length) fail(`Nothing in ${dir} waits for a signature`)
+  for (const [path, m] of waiting) {
+    const p = join(dir, m.updater.file)
+    if (m.version !== v) fail(`${m.target} was built as ${m.version}, not ${v}`)
+    if (!existsSync(p) || sha256(p) !== m.updater.sha256) fail(`${m.updater.file} is missing or changed`)
+    run(p, v)
+    const signature = readFileSync(p + '.sig', 'utf8')
+    const signed = verifySignature(pub, readFileSync(p), signature)
+    if (signed.version !== v) fail(`The package is signed for ${signed.version}, not ${v}`)
+    m.updater.signature = signature
+    writeFileSync(path, JSON.stringify(m, null, 2) + '\n')
+    console.log('SIGNED', m.updater.file)
+  }
+}
+function signer(file, v) {
+  if (!process.env.TAURI_SIGNING_PRIVATE_KEY) fail('TAURI_SIGNING_PRIVATE_KEY is not set')
+  const args = ['node_modules/@tauri-apps/cli/tauri.js', 'signer', 'sign', '--app-version', v, file]
+  const r = spawnSync(process.execPath, args, { cwd: root, stdio: ['ignore', 'ignore', 'inherit'] })
+  if (r.status !== 0) fail(`Could not sign ${file}`)
 }
 
 /// Checks a folder of built packages against each other and the public key.
@@ -787,7 +824,10 @@ async function main([cmd, ...rest]) {
         value('--target') || fail('Give --target'),
         resolve(value('--out') || at('artifacts/release')),
         flag('--debug'),
+        flag('--sign-later'),
       )
+    case 'sign':
+      return signLater(resolve(first || fail('Give the folder of builds')))
     case 'draft':
       return draft(
         resolve(first || fail('Give the folder of builds')),
@@ -827,7 +867,7 @@ async function main([cmd, ...rest]) {
     case 'readme':
       return readme(flag('--dry-run'))
     default:
-      console.log(read('scripts/release.mjs').split('\n').slice(0, 16).join('\n'))
+      console.log(read('scripts/release.mjs').split('\n').slice(0, 18).join('\n'))
       process.exitCode = cmd ? 2 : 0
   }
 }

@@ -1,5 +1,5 @@
 import { execFileSync, spawnSync } from 'node:child_process'
-import { stage, host } from './stage-relay.mjs'
+import { stage, host, PROGRAMS } from './stage-relay.mjs'
 import { homedir } from 'node:os'
 import { readFileSync, realpathSync } from 'node:fs'
 import { join } from 'node:path'
@@ -37,7 +37,7 @@ process.exitCode = result.status ?? 1
 
 // An Apple Silicon linker's ad hoc signature covers the executable alone.
 // Seal this local bundle after Tauri adds resources. Never replace an
-// identity-based signature or recursively change the pinned relay.
+// identity-based signature or recursively change the pinned programs next to it.
 if (
   task === 'build' &&
   result.status === 0 &&
@@ -50,14 +50,16 @@ if (
 ) {
   const app = join(process.env.CARGO_TARGET_DIR || 'target', 'release/bundle/macos/VibeMon.app')
   const bin = join(app, 'Contents/MacOS/vibemon-desktop')
-  const relay = join(app, 'Contents/MacOS/vibemon-relay')
-  const original = readFileSync(relay)
+  const pinned = PROGRAMS.map((name) => join(app, 'Contents/MacOS', name))
+  const original = pinned.map((file) => readFileSync(file))
   const inspect = spawnSync('/usr/bin/codesign', ['-dv', bin], { encoding: 'utf8' })
   if (inspect.status !== 0 || !/^Signature=adhoc$/m.test(inspect.stderr))
     throw Error('Expected an ad hoc executable from the local compiler')
   const codesign = (...args) => execFileSync('/usr/bin/codesign', args, { stdio: 'inherit' })
   codesign('--force', '--sign', '-', '--timestamp=none', app)
   codesign('--verify', '--deep', '--strict', app)
-  if (!original.equals(readFileSync(relay))) throw Error('The packaged relay changed')
-  console.log('LOCAL_SEAL ad_hoc=1 deep_verify=1 relay_unchanged=1 developer_id=0')
+  pinned.forEach((file, i) => {
+    if (!original[i].equals(readFileSync(file))) throw Error('A packaged program changed: ' + PROGRAMS[i])
+  })
+  console.log('LOCAL_SEAL ad_hoc=1 deep_verify=1 relay_unchanged=1 terminal_unchanged=1 developer_id=0')
 }

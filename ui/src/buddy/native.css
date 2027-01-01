@@ -573,7 +573,7 @@ dialog:has(.sheetBody)::backdrop {
     transition: none !important;
   }
   .butterHost .commandDemo code span {
-    width: auto !important;
+    max-width: none !important;
   }
 }
 .lessMotion *,

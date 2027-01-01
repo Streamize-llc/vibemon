@@ -132,7 +132,7 @@ pub struct Entry {
     pub root: PathBuf,
 }
 
-fn stat(path: &Path, tool: Tool, since: i64) -> Option<FileRef> {
+pub(crate) fn stat(path: &Path, tool: Tool, since: i64) -> Option<FileRef> {
     let meta = fs::metadata(path).ok()?;
     if !meta.is_file() {
         return None;
@@ -150,7 +150,7 @@ fn stat(path: &Path, tool: Tool, since: i64) -> Option<FileRef> {
         modified,
     })
 }
-fn jsonl(dir: &Path, also_packed: bool) -> Vec<PathBuf> {
+pub(crate) fn jsonl(dir: &Path, also_packed: bool) -> Vec<PathBuf> {
     let mut out: Vec<PathBuf> = fs::read_dir(dir)
         .into_iter()
         .flatten()
@@ -164,7 +164,7 @@ fn jsonl(dir: &Path, also_packed: bool) -> Vec<PathBuf> {
     out.sort();
     out
 }
-fn folders(dir: &Path) -> Vec<PathBuf> {
+pub(crate) fn folders(dir: &Path) -> Vec<PathBuf> {
     let mut out: Vec<PathBuf> = fs::read_dir(dir)
         .into_iter()
         .flatten()
@@ -219,7 +219,9 @@ pub fn main_repository(root: &Path) -> PathBuf {
             if trees.file_name().is_some_and(|n| n == "worktrees")
                 && git.file_name().is_some_and(|n| n == ".git") =>
         {
-            main.to_path_buf()
+            // Git writes C:/work/app on Windows. Projects are known by the
+            // way Windows writes it, so the separators are put right.
+            main.components().collect()
         }
         _ => own(),
     }
@@ -315,7 +317,7 @@ impl Read for Frames {
     }
 }
 
-fn lines(path: &Path, limit: Option<u64>) -> Option<impl Iterator<Item = String>> {
+pub(crate) fn lines(path: &Path, limit: Option<u64>) -> Option<impl Iterator<Item = String>> {
     let file = fs::File::open(path).ok()?;
     let plain: Box<dyn Read> = if packed(path) {
         let source = BufReader::with_capacity(1 << 16, file);
@@ -346,7 +348,7 @@ fn lines(path: &Path, limit: Option<u64>) -> Option<impl Iterator<Item = String>
     }))
 }
 
-fn launch_folder(file: &FileRef) -> Option<String> {
+pub(crate) fn launch_folder(file: &FileRef) -> Option<String> {
     for line in lines(&file.path, Some(HEAD))?.take(400) {
         let cwd = match file.tool {
             Tool::Claude => serde_json::from_str::<ClaudeRow>(&line)

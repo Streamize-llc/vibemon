@@ -1,0 +1,71 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Timetable</title></head><body>
+<script>/*DOTS_JS*/</script>
+<script data-dots>
+dots(({ C, t, old, rows, num }) => {
+  const DAY = [['Sun', '일'], ['Mon', '월'], ['Tue', '화'], ['Wed', '수'], ['Thu', '목'], ['Fri', '금'], ['Sat', '토']]
+  const clock = h =>
+    t(h === 0 ? 'midnight' : h === 12 ? 'noon' : h < 12 ? `${h} am` : `${h - 12} pm`, h === 0 ? '밤 12시' : h < 6 ? `새벽 ${h}시` : h < 12 ? `오전 ${h}시` : h === 12 ? '낮 12시' : h < 18 ? `오후 ${h - 12}시` : `저녁 ${h - 12}시`)
+  const long = m => (m < 60 ? t(`${Math.round(m)}m`, `${Math.round(m)}분`) : t(`${Math.round(m / 60)}h`, `${Math.round(m / 60)}시간`))
+  /** Seven days of 24 hours, whatever came. */
+  const heat = f => Array.from({ length: 7 }, (_, d) => Array.from({ length: 24 }, (_, h) => Math.max(0, num(f.heat?.[d]?.[h]))))
+  const sum = f => heat(f).reduce((all, day) => all.map((n, h) => n + day[h]), Array(24).fill(0))
+  const read = f => new Date((num(f.at) || num(f.clock)) * 1000)
+  return {
+    name: ['Timetable', '시간표'],
+    ask: ['When you work the most', '나는 언제 가장 많이 일하나'],
+    say(f) {
+      const s = sum(f)
+      const top = Math.max(...s)
+      const h = s.indexOf(top)
+      return top > 0 ? [t(`You work the most around ${clock(h)}`, `${clock(h)}에 가장 많이 일했어요`), t(`Mostly around ${clock(h)}`, `${clock(h)}가 가장 많아요`), clock(h)] : [t('No work in the last 7 days', '최근 7일 기록이 아직 없어요'), t('Nothing yet', '아직 없어요')]
+    },
+    rows(f) {
+      const s = sum(f)
+      const top = Math.max(...s)
+      return s.map((v, h) => ({ a: clock(h), b: long(v), v: top ? v / top : 0 })).filter(r => r.v > 0).sort((a, b) => b.v - a.v).slice(0, 6)
+    },
+    draw(p, f) {
+      p.rect(0, 0, p.w, p.h, C.cream)
+      const all = heat(f)
+      const y = p.head(this.say(f), C.ink, t('last 7 days', '최근 7일'), C.brown, old(f))
+      const today = read(f)
+      const day = d => {
+        const at = new Date(today.getFullYear(), today.getMonth(), today.getDate() - 6 + d).getDay()
+        return t(...DAY[num(at)])
+      }
+      const left = p.pad + Math.ceil(Math.max(...DAY.map(x => p.wide(t(...x), { bold: true })))) + 2
+      const room = p.w - left - p.pad + 1
+      // Hours go together where there is not a dot for each.
+      const per = [1, 2, 3, 4, 6, 12].find(k => 24 / k <= room) ?? 24
+      const n = 24 / per
+      const cw = room / n
+      const at = i => left + Math.round(i * cw)
+      const foot = (p.h - y - p.line - 1) / 7 >= 2 ? p.line : 0
+      const ch = Math.max(1, Math.min(p.h > p.w * 1.25 ? 15 : Math.max(4, cw * 2.2), Math.floor((p.h - y - foot - 1) / 7)))
+      // A name in a terminal is two dots high, so every step has to be even.
+      const H = p.cell && ch >= 5 ? 2 * Math.floor(ch / 2) : Math.floor(ch)
+      const gap = cw > 2.6 ? 1 : 0
+      const joined = all.map(d => Array.from({ length: n }, (_, i) => d.slice(i * per, (i + 1) * per).reduce((a, b) => a + b, 0)))
+      const top = Math.max(1, ...joined.flat())
+      const clockNow = new Date(num(f.clock) * 1000)
+      const live = clockNow.toDateString() === today.toDateString() ? Math.floor(clockNow.getHours() / per) : -1
+      const skip = p.cell && H === 3 ? 2 : Math.max(1, Math.ceil((p.line - (p.cell ? 0 : 1)) / H))
+      joined.forEach((hours, d) => {
+        if ((6 - d) % skip === 0) p.say(day(d), p.pad, y + d * H + (H - p.line) / 2, d === 6 ? '#b32c17' : C.brown, { bold: d === 6 })
+        hours.forEach((v, i) => {
+          const k = v / top
+          const c = d === 6 && i === live && Math.floor(p.t * 2) % 2 ? C.red : k <= 0 ? C.sand : k < 0.2 ? C.yellow : k < 0.45 ? '#e59a2b' : k < 0.75 ? C.clay : '#7d1f12'
+          p.rect(at(i), y + d * H, at(i + 1) - at(i) - gap, H - (H > 2 ? 1 : 0), c)
+        })
+      })
+      if (!foot) return
+      const word = h => t(h === 0 ? '12am' : h === 12 ? '12pm' : h < 12 ? `${h}am` : `${h - 12}pm`, `${h}시`)
+      const x = h => left + Math.round((h / 24) * room)
+      const marks = [[0, 6, 12, 18], [0, 12], [0]].find(set => set.every((h, i) => x(h) + p.wide(word(h)) + 1 <= (i + 1 < set.length ? x(set[i + 1]) : p.w))) ?? []
+      for (const h of marks) p.say(word(h), x(h), y + 7 * H, C.brown)
+    },
+  }
+})
+</script>
+</body></html>

@@ -198,8 +198,9 @@
   font-weight: 600;
 }
 .up .upNews {
+  /* Stands on the button, so more lines grow into the picture, not over it. */
   position: absolute;
-  top: 62%;
+  bottom: calc(4.4% + 58px + 18px);
   left: 50%;
   width: 570px;
   max-width: 88%;
@@ -221,8 +222,8 @@
   border-top: 1px solid #eee5cf;
 }
 .butterHost .up-done .jumper {
-  top: 47%;
-  height: 23%;
+  top: 42%;
+  height: 22%;
 }
 .up-done .upAct {
   bottom: 4.4%;
@@ -235,12 +236,9 @@
     transform: translateY(-7px) rotate(3deg);
   }
 }
-@container up (max-height: 730px) {
+@container up (max-height: 790px) {
   .butterHost .up-done .jumper {
     display: none;
-  }
-  .up-done .upNews {
-    top: 42%;
   }
 }
 /* The menu bar window. */

@@ -1,0 +1,92 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Deploys</title></head><body>
+<script>/*DOTS_JS*/</script>
+<script data-dots>
+dots(({ C, t, ago, old, rows, num }) => {
+  const WHERE = { github: 'GitHub', vercel: 'Vercel' }
+  const what = d => (d.what === 'deploy' ? t('Deploy', '배포') : t('Checks', '검사'))
+  const how = d => (d.state === 'ok' ? t('passed', '통과') : d.state === 'bad' ? t('failed', '실패') : t('running', '도는 중'))
+  const RANK = { bad: 0, run: 1, ok: 2 }
+  const all = f => (f.deploys?.state === 'ok' ? rows(f.deploys.rows).filter(d => d.state in RANK).map(d => ({ ...d, name: String(d.name || d.project || t('No name', '이름 없음')) })).sort((a, b) => RANK[a.state] - RANK[b.state] || num(b.at) - num(a.at)) : [])
+  const missing = f => (Array.isArray(f.deploys?.missing) ? f.deploys.missing.map(x => WHERE[x]).filter(Boolean) : [])
+  const names = f => missing(f).join(t(' and ', '·')) || 'GitHub'
+  return {
+    name: ['Deploys', '배포'],
+    ask: ['Did checks and deploys go well', '배포와 검사가 잘 끝났나'],
+    say(f) {
+      const list = all(f)
+      const bad = list.filter(d => d.state === 'bad')
+      const run = list.filter(d => d.state === 'run')
+      if (bad.length) return [t(`${what(bad[0])} failed: ${bad[0].name}`, `${bad[0].name} ${what(bad[0])}가 실패했어요`), t(`${bad.length} failed`, `${bad.length}곳이 실패했어요`)]
+      if (run.length) return [t(`${run.length} still running`, `${run.length}곳이 아직 도는 중이에요`), t(`${run.length} running`, `${run.length}곳이 도는 중`)]
+      if (list.length) return [t('Everything is green', '모두 초록불이에요'), t('All green', '모두 초록불')]
+      const s = f.deploys?.state
+      if (s === 'reading') return [t('Looking at checks and deploys', '배포와 검사를 보고 있어요'), t('Looking', '보고 있어요')]
+      if (s === 'signin') return [t(`Sign in to ${names(f)} first`, `${names(f)} 로그인이 필요해요`), t('Sign in first', '로그인이 필요해요')]
+      if (s === 'offline') return [t('No internet, so nothing to see', '인터넷이 끊겨 볼 수 없어요'), t('No internet', '인터넷이 끊겼어요')]
+      if (s === 'off') return [t('Looking at deploys is turned off', '배포 보기가 꺼져 있어요'), t('Turned off', '꺼져 있어요')]
+      return s ? [t('No checks or deploys yet', '아직 배포도 검사도 없어요'), t('None yet', '아직 없어요')] : [t('Not looked at yet', '아직 보지 않았어요')]
+    },
+    rows: f => all(f).map(d => ({ a: d.name, b: `${what(d)} ${how(d)}`, v: d.state === 'ok' ? 1 : d.state === 'run' ? 0.5 : 0.15 })),
+    draw(p, f) {
+      const list = all(f)
+      p.rect(0, 0, p.w, p.h, C.sky)
+      const y = p.head(this.say(f), C.ink, list.length && missing(f).length ? t(`without ${names(f)}`, `${names(f)} 빼고`) : '', '#4c463a', old(f))
+      const three = p.h >= (p.cell ? 40 : 56) && list.length
+      const two = list.length && p.h - y >= p.line * 2 + 6
+      const road = p.line * (three ? 3 : two ? 2 : 1) + (p.cell ? 2 : 3)
+      const g = p.h - road
+      for (let i = 0; i < 3; i++) {
+        const x = ((i * 0.37 + p.t * 0.012) % 1.2) * p.w - 8
+        const cy = y + 1 + i * 3
+        if (cy + 4 >= g) break
+        p.rect(x + 2, cy, 8, 2, C.white)
+        p.rect(x, cy + 2, 13, 2, C.white)
+      }
+      p.rect(0, g, p.w, road, C.deep)
+      p.rect(0, g, p.w, 1, C.sub)
+      // With nothing to show, one light blinks as it does at night.
+      const some = list.length ? list : [{ state: '', name: '' }]
+      const n = Math.min(some.length, Math.max(1, Math.floor(p.w / Math.max(14, p.wide('project-web') + 2))))
+      const step = p.w / n
+      const s = Math.max(1, Math.floor(Math.min((g - y - 3) / 17, (step * 0.62 - 2) / 5, 9)))
+      some.slice(0, n).forEach((d, i) => {
+        const x = Math.round(i * step + step / 2)
+        const bw = 5 * s + 2
+        const bh = 11 * s + 2
+        const top = Math.max(y, g - bh - Math.max(3, Math.min(bh * 0.8, g - y - bh - 1)))
+        // Too low for a post: the light lies on its side.
+        const flat = top + bh > g + 1
+        const q = Math.max(1, Math.min(4, Math.floor(g - y - 2)))
+        if (!flat) p.rect(x - 1, top + bh, 2, g - top - bh, C.ink)
+        if (flat) p.rect(x - 1.5 * q - 2, g - q - 2, 3 * q + 4, q + 2, C.ink)
+        else p.rect(x - bw / 2, top, bw, bh, C.ink)
+        ;['bad', 'run', 'ok'].forEach((k, j) => {
+          const dim = k !== 'ok' && (p.t * 1.5) % 1 > 0.72
+          const on = d.state === k || (!d.state && k === 'run' && (p.t * 0.7) % 1 < 0.5)
+          const c = on ? { bad: dim ? '#c8432c' : '#ff5a3c', run: dim ? C.amber : C.yellow, ok: '#6fe08a' }[k] : C.stone
+          if (flat) p.rect(x - 1.5 * q - 1 + j * (q + 1), g - q - 1, q, q, c)
+          else p.rect(x - (3 * s) / 2, top + 1 + s * (0.5 + j * 3.5), 3 * s, 3 * s, c)
+        })
+        if (!list.length) return
+        const line = g + (p.cell ? 2 : 1.5)
+        p.mid(d.name, i * step + 1, step - 2, line, C.cream, { bold: true })
+        // The light says how it went, so that word is the one to leave out.
+        const both = `${what(d)} ${how(d)}`
+        if (two || three) p.mid(p.wide(both) <= step - 2 ? both : what(d), i * step + 1, step - 2, line + p.line, d.state === 'bad' ? C.hot : C.sub)
+        const gone = num(f.clock) - num(d.at)
+        if (three && num(d.at) > 0) p.mid(gone < 60 ? t('just now', '방금') : t(`${ago(gone)} ago`, `${ago(gone)} 전`), i * step + 1, step - 2, line + 2 * p.line, C.sub)
+        if (d.state !== 'ok' || step <= 20) return
+        const k = (p.t * 0.35 + i * 0.4) % 1
+        const cx = i * step + k * (step + 10) - 10
+        if (cx <= i * step || cx + 9 >= (i + 1) * step) return
+        p.rect(cx, g - 4, 9, 3, C.clay)
+        p.rect(cx + 2, g - 6, 5, 2, C.cream)
+        p.rect(cx + 1, g - 1, 2, 1, C.ink)
+        p.rect(cx + 6, g - 1, 2, 1, C.ink)
+      })
+    },
+  }
+})
+</script>
+</body></html>

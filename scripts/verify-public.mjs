@@ -28,7 +28,7 @@ function fail(kind) {
 }
 function pathCheck(path) {
   const allow =
-    /^(?:(?:README|SECURITY|CONTRIBUTING|PRIVACY|CHANGELOG|THIRD_PARTY_NOTICES|TRADEMARKS|CODE_OF_CONDUCT)\.md|LICENSE|\.git(?:attributes|ignore)|\.cargo\/config\.toml|\.github\/(?:ISSUE_TEMPLATE\/[a-z-]+\.yml|workflows\/(?:verify|release)\.yml|pull_request_template\.md)|packaging\/releases\/pages\.yml|deny\.toml|Cargo\.(?:lock|toml)|package(?:-lock)?\.json|tsconfig\.json|vite\.config\.ts|(?:src-tauri|crates|ui|tests|scripts|contracts|readers|docs|packaging|licenses)\/[A-Za-z0-9_.@+/-]+\.(?:toml|tsx?|jsx?|css|html|mjs|rs|json|md|sh|ps1|txt|plist|png|icns|ico))$/
+    /^(?:(?:README|SECURITY|CONTRIBUTING|PRIVACY|CHANGELOG|THIRD_PARTY_NOTICES|TRADEMARKS|CODE_OF_CONDUCT)\.md|LICENSE|\.git(?:attributes|ignore)|\.cargo\/config\.toml|\.github\/(?:ISSUE_TEMPLATE\/[a-z-]+\.yml|workflows\/(?:verify|release)\.yml|pull_request_template\.md)|packaging\/releases\/pages\.yml|deny\.toml|Cargo\.(?:lock|toml)|package(?:-lock)?\.json|tsconfig\.json|vite\.config\.ts|(?:src-tauri|crates|ui|tests|scripts|contracts|readers|docs|packaging|licenses)\/[A-Za-z0-9_.@+/-]+\.(?:toml|tsx?|jsx?|css|html|mjs|rs|json|md|sh|ps1|nsh|txt|plist|png|icns|ico))$/
   if (
     !allow.test(path) ||
     /(^|\/)(?:\.{1,2}|\.env[^/]*|\.git|node_modules|target|dist|artifacts|gen|sidecars|backups?|private|internal|logs?|sessions?|secrets?|credentials?|auth\.json|service[-_]?account.*\.json)(?:\/|$)/i.test(

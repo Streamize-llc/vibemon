@@ -11,7 +11,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::path::{Path, PathBuf};
 
-mod install;
+pub(crate) mod install;
 pub(crate) mod rpc;
 
 pub use rpc::cli;

@@ -39,6 +39,12 @@ const pastOf = (p: Plugin, version?: number): Past => {
   const past = p.own ? p.own.versions[version ?? p.own.shown ?? p.own.cur]?.past : p.past
   return !!past && (!p.own || p.own.shelf ? 'long' : true)
 }
+/** Whether a page still waits for the facts that are read only when one asks.
+ * A reading taken now would say "reading" until its next hour. */
+const waits = (p: Plugin, version?: number) => {
+  const { money, lines, deploys, stars } = S.R.live.facts
+  return !!p.own?.versions[version ?? p.own.shown ?? p.own.cur]?.asks && [money, lines, deploys, stars].some((f) => f.state === 'reading')
+}
 /** Whether a tile has to read again: its hour has come, its page speaks
  * another language now, or the ones who see it elsewhere may see other
  * projects than it was read for. */
@@ -73,7 +79,10 @@ function reading(x: Shown): unknown {
     x.p.kind || x.p.id,
     words,
     S.R.settings.paused,
+    S.R.settings.outside,
     U.again[cardOf(x.board ?? MINE, x.p.id)] ?? 0,
+    // The first look at what it asks for ends after the board was opened.
+    waits(x.p, x.version),
     fresh === 'turn' ? lastTurn() : fresh === 'open' ? U.openedAt : x.full && keeps(fresh) ? U.fullAt : reportNo(),
   ].join('|')
   const old = kept.get(x.key)
@@ -205,7 +214,7 @@ export async function takeReadings(chat: Chat): Promise<boolean> {
       if (board !== MINE && teams().state !== 'ok') continue
       for (const t of tiles) {
         const x = shownTile(board, t)
-        if (!x || !isDue(board, t, x.p) || liveOnly(x.p)) continue
+        if (!x || !isDue(board, t, x.p) || liveOnly(x.p) || waits(x.p)) continue
         await take(board, t, x, chat)
         changed = true
       }

@@ -1,0 +1,55 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Race</title></head><body>
+<script>/*DOTS_JS*/</script>
+<script data-dots>
+dots(({ C, t, old, rows, num }) => {
+  const COAT = [C.red, C.ink, C.cream, C.yellow, C.sky]
+  const all = f => rows(f.race).map(r => ({ name: String(r.name || r.model || t('No name', '이름 없음')), minutes: Math.max(0, num(r.minutes)) })).filter(r => r.minutes > 0).sort((a, b) => b.minutes - a.minutes)
+  const long = m => (m < 60 ? t(`${Math.round(m)}m`, `${Math.round(m)}분`) : t(`${Math.round(m / 60)}h`, `${Math.round(m / 60)}시간`))
+  // The ending follows how the last figure is read: 일이에요, but 이예요.
+  const is = name => name + (/[013678]$/.test(name) ? '이에요' : /[2459]$/.test(name) ? '예요' : '')
+  return {
+    name: ['Race', '경주'],
+    ask: ['Which model works the most', '어느 모델이 가장 많이 일했나'],
+    say(f) {
+      const top = all(f)[0]
+      return top ? [t(`${top.name} leads this week`, `이번 주 1등은 ${is(top.name)}`), t(`First: ${top.name}`, `1등 ${top.name}`), top.name] : [t('Nobody has set off this week', '이번 주는 아직 출발 전이에요'), t('No model has run yet', '아직 출발 전이에요'), t('Not started', '출발 전')]
+    },
+    rows(f) {
+      const list = all(f)
+      return list.map(r => ({ a: r.name, b: long(r.minutes), v: r.minutes / list[0].minutes }))
+    },
+    draw(p, f) {
+      const list = all(f)
+      // The band on top is dark, so that it stays readable in a board's colours.
+      p.rect(0, 0, p.w, p.h, C.green)
+      const y = p.head(this.say(f), C.cream, list.length ? t('by time worked', '일한 시간 기준') : '', '#cdebcb', old(f))
+      const lane = p.line + 12
+      const n = Math.max(1, Math.min(list.length || 3, Math.floor((p.h - y) / lane)))
+      const h = Math.max(2, Math.floor(Math.min((p.h - y) / n, lane + 9) / 2) * 2)
+      const end = p.w - p.pad - 5
+      for (let i = 0; i < n; i++) {
+        const r = list[i]
+        const top = y + i * h
+        p.rect(0, top, p.w, h, i % 2 ? '#6fb07d' : '#83bf8b')
+        // Its place in the lane, not its share of it: the smallest still shows.
+        const k = r ? 0.1 + 0.9 * Math.pow(r.minutes / list[0].minutes, 0.45) : 0
+        const x = Math.max(0, p.pad + k * (end - 17 - p.pad) + (p.still || !r ? 0 : Math.sin(p.t * 1.7 + i * 2) * 1.5))
+        const step = r ? Math.floor(p.t * 6 + i) % 2 : 0
+        p.bug(x, Math.max(top + (r ? p.line : 0), top + h - 12 - (p.still ? 0 : step)), 1, COAT[i % 5], step)
+        if (!r) continue
+        for (let d = 1; d < 4; d++) p.rect(x - d * 4 - step, top + h - 3 - (d % 2), 2, 1, C.cream)
+        const line = top + (p.cell ? 0 : 0.8)
+        const fact = long(r.minutes)
+        const room = end - 2 - p.pad
+        const name = p.cut(r.name, room - p.wide(fact, { bold: true }) - 2, { bold: true })
+        p.say(name, p.pad, line, C.ink, { bold: true, max: room })
+        p.say(fact, p.pad + p.wide(name, { bold: true }) + 2, line, C.ink, { max: room - p.wide(name, { bold: true }) - 2 })
+      }
+      for (let j = y; j < p.h; j++) for (let i = 0; i < 4; i++) p.dot(end + i, j, (Math.floor(j / 2) + Math.floor(i / 2)) % 2 ? C.ink : C.white)
+      p.rect(0, y + n * h, p.w, p.h, C.green)
+    },
+  }
+})
+</script>
+</body></html>

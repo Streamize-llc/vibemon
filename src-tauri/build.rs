@@ -19,6 +19,10 @@ fn main() {
         &format!("sidecars/vibemon-relay-{target}{ext}"),
         "CREW_HELPER_DIGEST",
     );
+    pin(
+        &format!("sidecars/vibemon-terminal-{target}{ext}"),
+        "CREW_TERMINAL_DIGEST",
+    );
     pin("../readers/claude/reader.mjs", "CREW_READER_DIGEST");
     for name in [
         "CREW_SUPABASE_ORIGIN",

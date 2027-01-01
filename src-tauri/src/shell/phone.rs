@@ -5,7 +5,7 @@
 //! and the phone then goes on showing pictures.
 use super::{access, clock, online, persist, Shell, REFRESH};
 use buddy::{board::Stroke, i18n::tr};
-use crew_core::{require, Result};
+use crew_core::Result;
 use serde_json::{json, Value};
 use std::sync::{
     atomic::{AtomicI64, Ordering},
@@ -99,9 +99,7 @@ pub async fn act(app: &AppHandle, value: Option<String>) -> Result<Value> {
         return Ok(json!("soon"));
     }
     let invalid = tr("That request isn't valid.");
-    let value = value.ok_or(invalid)?;
-    require(value.len() <= carry::LOAD, invalid)?;
-    let sheets: Vec<Sheet> = serde_json::from_str(&value).map_err(|_| invalid)?;
+    let sheets = value.as_deref().and_then(carry::read).ok_or(invalid)?;
     let app = app.clone();
     let sent = tauri::async_runtime::spawn_blocking(move || send(&app, sheets)).await;
     Ok(json!(match sent {

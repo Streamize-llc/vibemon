@@ -41,7 +41,9 @@ mod near;
 mod online;
 mod phone;
 mod posts;
+mod readers;
 mod teams;
+mod terminal;
 mod workshop;
 
 const REFRESH: &str = "buddy-refresh";
@@ -75,7 +77,12 @@ pub struct Shell {
     writing: AtomicU64,
     plugins: board::Plugins,
     bench: workshop::Bench,
+    command: terminal::Bench,
     limits: Mutex<Vec<buddy::limits::Gauge>>,
+    /// What is read only while a page asks for it.
+    facts: Mutex<buddy::readings::Readings>,
+    /// The pages a terminal shows, and the second each is looked at until.
+    watch: Mutex<Vec<(String, i64)>>,
     /// How many sessions waited for the person at the last look.
     waiting: AtomicUsize,
     /// The minute the screens were last told how long sessions have waited.
@@ -202,6 +209,8 @@ fn report(app: &AppHandle) -> Result<Report> {
     let fitting = workshop::fitting(app);
     let bells = board::phone(app);
     let limits = shell.limits.lock().map(|l| l.clone()).unwrap_or_default();
+    let facts = shell.facts.lock().map(|f| f.clone()).unwrap_or_default();
+    let watched = readers::watched(app);
     let (writing, picking) = posts::busy(&shell.writing);
     access(app, |rt| {
         let (now, offset) = clock();
@@ -211,6 +220,7 @@ fn report(app: &AppHandle) -> Result<Report> {
             ..Store::default()
         };
         let store = if unlocked { &rt.store } else { &locked };
+        let facts = readers::begun(store, &watched, facts);
         Ok(store.report(
             now,
             offset,
@@ -228,6 +238,7 @@ fn report(app: &AppHandle) -> Result<Report> {
                 update,
                 now: live::board(store, if unlocked { &seats } else { &[] }, &rt.home, now),
                 limits: if unlocked { limits } else { Vec::new() },
+                facts: if unlocked { facts } else { Default::default() },
                 making,
                 draft,
                 accounts: if unlocked { accounts } else { Vec::new() },
@@ -468,10 +479,32 @@ fn remind(app: &AppHandle) {
     }
 }
 
+/// The command that makes plugins and the one for the terminal come switched
+/// on: once the first setup is finished, and after an update once the person
+/// has read what is new. A development build would point their own tools at
+/// itself, so there the switches wait to be pressed.
+fn greet(app: &AppHandle) {
+    if cfg!(debug_assertions)
+        || !online::unlocked(app)
+        || upgrade::required(app)
+        || upgrade::view(app).after
+    {
+        return;
+    }
+    let app = app.clone();
+    std::thread::spawn(move || {
+        let typed = terminal::greet(&app);
+        if workshop::greet(&app) || typed {
+            let _ = app.emit(REFRESH, "greeted");
+        }
+    });
+}
+
 /// Reads changed session files off the main thread, then merges the result.
 /// No listener for a preview, a locked vault, or an app without grants.
 fn start_tools(app: &AppHandle) {
     workshop::start(app);
+    terminal::start(app);
     if !online::unlocked(app) {
         return;
     }
@@ -933,6 +966,7 @@ fn act(window: WebviewWindow, app: AppHandle, mut action: Action) -> Result<Repo
     )?;
     let removing = matches!(&action, Action::Remove { .. });
     let boards = matches!(&action, Action::Board { .. });
+    let finished = matches!(&action, Action::Finish {});
     let effect = access(&app, |rt| {
         let home = rt.home.clone();
         if let Action::Remove { id } = &action {
@@ -951,6 +985,9 @@ fn act(window: WebviewWindow, app: AppHandle, mut action: Action) -> Result<Repo
     }
     if boards {
         board::windows(&app)
+    }
+    if finished {
+        greet(&app)
     }
     if let Some(on) = effect.autostart.filter(|_| !app.state::<Shell>().smoke) {
         let launcher = app.autolaunch();
@@ -1063,6 +1100,9 @@ async fn shell_action(
         return done;
     }
     if let Some(done) = workshop::act(&app, window.label(), &operation, value.as_deref()) {
+        return done;
+    }
+    if let Some(done) = terminal::act(&app, window.label(), &operation, value.as_deref()).await {
         return done;
     }
     // The account, SNS posting and sync operations live in their own module.
@@ -1194,7 +1234,10 @@ async fn shell_action(
         }
         "updateInstall" => upgrade::install(&app)?,
         "updateLater" => upgrade::later(&app),
-        "updateSeen" => upgrade::seen(&app),
+        "updateSeen" => {
+            upgrade::seen(&app);
+            greet(&app)
+        }
         "pluginRing" => {
             let app = app.clone();
             out = tauri::async_runtime::spawn_blocking(move || {
@@ -1320,7 +1363,9 @@ async fn shell_action(
         "erase" => {
             require(!smoke, tr("The sample run has no data to erase."))?;
             let memory = app.state::<Shell>().memory;
-            let command = access(&app, |rt| Ok(rt.store.workshop.clone()))?;
+            let (command, link) = access(&app, |rt| {
+                Ok((rt.store.workshop.clone(), rt.store.terminal.clone()))
+            })?;
             access(&app, |rt| {
                 if rt.vault.is_some() {
                     for folder in &rt.store.folders {
@@ -1354,6 +1399,7 @@ async fn shell_action(
             })?;
             let _ = app.autolaunch().disable();
             workshop::forget(&app, command);
+            terminal::forget(&app, &link);
             // Accounts signed in to from here go with everything else.
             if let Ok(dir) = board::folder() {
                 let _ = std::fs::remove_dir_all(dir);
@@ -1449,8 +1495,13 @@ async fn smoke_verified(window: WebviewWindow, app: AppHandle, value: Render) ->
     let photographs = tauri::async_runtime::spawn_blocking(move || workshop::probe(&drawing))
         .await
         .unwrap_or(0);
+    let asking = app.clone();
+    let told = tauri::async_runtime::spawn_blocking(move || terminal::probe(&asking))
+        .await
+        .unwrap_or(0);
     let passed = value.ok
         && photographs > 4_000
+        && told == 3
         && visible
         && value.entry_screens == 5
         && value.rendered
@@ -1469,7 +1520,7 @@ async fn smoke_verified(window: WebviewWindow, app: AppHandle, value: Render) ->
     let result = serde_json::json!({
         "passed": passed, "platform": std::env::consts::OS, "app": env!("CARGO_PKG_VERSION"),
         "render": value, "tray": tray, "windows": windows, "visible": visible, "isolated": isolated,
-        "projects": view.projects.len(), "photographs": photographs,
+        "projects": view.projects.len(), "photographs": photographs, "told": told,
     });
     // A Windows GUI program may have no stdout. Only an actual render can
     // acknowledge a test run. No filename or content comes from the webview.
@@ -1608,11 +1659,18 @@ pub fn launch(smoke: bool, memory: bool, demo: bool) -> tauri::Result<()> {
                 writing: AtomicU64::new(0),
                 plugins: board::Plugins::default(),
                 bench: workshop::Bench::default(),
+                command: terminal::Bench::default(),
                 limits: Mutex::new(if smoke {
                     sample::limits(clock().0)
                 } else {
                     Vec::new()
                 }),
+                facts: Mutex::new(if smoke {
+                    sample::facts(clock().0, clock().1)
+                } else {
+                    Default::default()
+                }),
+                watch: Mutex::default(),
                 waiting: AtomicUsize::new(0),
                 minute: AtomicI64::new(0),
                 told: Mutex::new(BTreeMap::new()),
@@ -1670,6 +1728,8 @@ pub fn launch(smoke: bool, memory: bool, demo: bool) -> tauri::Result<()> {
                     }
                     let _ = handle.emit(REFRESH, "writers");
                     workshop::repair(&handle);
+                    terminal::repair(&handle);
+                    greet(&handle);
                 });
             }
             if demo {
@@ -1781,6 +1841,7 @@ pub fn launch(smoke: bool, memory: bool, demo: bool) -> tauri::Result<()> {
                 move || watcher.state::<Shell>().exiting.load(Ordering::Acquire),
             );
             app.manage(moving);
+            readers::start(app.handle());
             let handle = app.handle().clone();
             std::thread::spawn(move || {
                 // Let the windows settle. A version that must update checks at once.

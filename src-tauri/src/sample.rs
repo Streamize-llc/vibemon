@@ -8,6 +8,10 @@ use buddy::{
     now::{Seat, Source, Status, Visit},
     picks::{Ask, Note, Raw, Reply},
     promo::Sent,
+    readings::{
+        Deploys, Edited, Lines, Money, Reach, Readings, Shipped, Spent, Stand, Starred, Stars,
+        Went, What,
+    },
     state::{Found, Kept, Scanned, Store, DONE},
 };
 
@@ -436,6 +440,92 @@ pub fn limits(now: i64) -> Vec<Gauge> {
     ]
 }
 
+/// What is read on demand, for the sample.
+pub fn facts(now: i64, offset: i32) -> Readings {
+    let day = (now + i64::from(offset) * 60).div_euclid(86_400);
+    let spent = |project, model: &str, usd, hour, unpriced| Spent {
+        project,
+        model: model.into(),
+        usd,
+        hour,
+        unpriced,
+    };
+    let shipped = |project, name: &str, what, state, ago| Shipped {
+        project,
+        name: name.into(),
+        what,
+        reach: Reach::Ok,
+        state,
+        at: now - ago,
+    };
+    Readings {
+        money: Money {
+            state: Stand::Ok,
+            day,
+            prices: buddy::money::PRICES,
+            rows: vec![
+                spent(1, "claude-opus-5-6", 21.4, 3.1, 0),
+                spent(1, "claude-haiku-5-5", 0.35, 0.02, 0),
+                spent(2, "gpt-6.3-astra", 6.8, 0.0, 0),
+                spent(3, "a-new-model", 0.0, 0.0, 2),
+            ],
+        },
+        tokens: seats(now)
+            .iter()
+            .zip([286_000, 41_000, 153_000])
+            .map(|(s, tokens)| (buddy::history::session_key(s.tool, &s.session), tokens))
+            .collect(),
+        lines: Lines {
+            state: Stand::Ok,
+            day,
+            rows: vec![
+                Edited {
+                    project: 1,
+                    days: [
+                        [0, 0, 0],
+                        [320, 40, 2],
+                        [610, 205, 4],
+                        [95, 310, 3],
+                        [480, 120, 5],
+                        [0, 0, 0],
+                        [214, 66, 2],
+                    ],
+                },
+                Edited {
+                    project: 2,
+                    days: [
+                        [40, 5, 1],
+                        [0, 0, 0],
+                        [120, 18, 1],
+                        [260, 90, 2],
+                        [0, 0, 0],
+                        [75, 12, 1],
+                        [30, 4, 1],
+                    ],
+                },
+            ],
+        },
+        deploys: Deploys {
+            state: Stand::Ok,
+            rows: vec![
+                shipped(1, "framekit", What::Check, Went::Ok, 1_900),
+                shipped(1, "framekit-web", What::Deploy, Went::Run, 70),
+                shipped(2, "notes-app", What::Check, Went::Bad, 5_400),
+            ],
+        },
+        stars: Stars {
+            state: Stand::Ok,
+            rows: vec![Starred {
+                project: 1,
+                repo: "framekit".into(),
+                reach: Reach::Ok,
+                stars: 128,
+                since: "2026-03-02".into(),
+            }],
+        },
+    }
+}
+
 /// Open sessions for the sample: one that needs an approval, one that
 /// finished and was not visited, one at work, and one in the folder that was
 /// not chosen.
@@ -594,6 +684,34 @@ mod tests {
         );
         assert_eq!(asks(&first.asks)[0].1, 3);
         assert!(report.projects[2].asks.is_empty());
+        assert!(!serde_json::to_string(&report).unwrap().contains("/Users/"));
+    }
+
+    #[test]
+    fn sample_facts_are_of_today_and_of_the_sample_projects() {
+        let now = 1_800_000_000;
+        let live = Live {
+            facts: facts(now, 540),
+            ..Live::default()
+        };
+        let report = store(now).report(now, 540, HOME, live);
+        // Nothing of it is of another day or of a project that is not shown.
+        assert_eq!(report.live.facts, facts(now, 540));
+        let open: Vec<_> = seats(now)
+            .iter()
+            .map(|s| buddy::history::session_key(s.tool, &s.session))
+            .collect();
+        assert!(!open.is_empty());
+        assert!(report.live.facts.tokens.keys().all(|k| open.contains(k)));
+        // The screens show the names of both to everyone who looks at them.
+        let names: Vec<_> = report.projects.iter().map(|p| p.name.as_str()).collect();
+        assert!(report
+            .live
+            .facts
+            .stars
+            .rows
+            .iter()
+            .all(|r| names.contains(&r.repo.as_str())));
         assert!(!serde_json::to_string(&report).unwrap().contains("/Users/"));
     }
 }

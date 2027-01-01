@@ -275,6 +275,14 @@ fn generate(
 pub fn preview(path: &Path, exe: &Path, tool: Provider, remove: bool) -> Result<Preview> {
     generate(path, exe, tool, remove).map(|v| v.0)
 }
+/// A program that is being started at this moment may hold a copy of the open
+/// file for an instant, so the lock is given back by hand.
+struct Held(fs::File);
+impl Drop for Held {
+    fn drop(&mut self) {
+        let _ = FileExt::unlock(&self.0);
+    }
+}
 pub fn apply(
     path: &Path,
     exe: &Path,
@@ -314,6 +322,7 @@ pub fn apply(
         .map_err(|_| "Settings unavailable")?;
     lock.try_lock_exclusive()
         .map_err(|_| "Settings are being edited")?;
+    let _held = Held(lock);
     let (changes, original, replacement) = generate(path, exe, tool, remove)?;
     require(
         changes.plan == agreed && snapshot(path)? == original,
@@ -557,6 +566,18 @@ mod tests {
                 assert_eq!(snapshot(&path).unwrap(), damaged);
             }
         }
+    }
+    #[test]
+    fn a_program_started_meanwhile_does_not_keep_the_settings_locked() {
+        let temp = tempfile::tempdir().unwrap();
+        let open = || fs::File::create(temp.path().join(".crew-lock")).unwrap();
+        let held = Held(open());
+        held.0.try_lock_exclusive().unwrap();
+        let copy = held.0.try_clone().unwrap();
+        assert!(open().try_lock_exclusive().is_err());
+        drop(held);
+        assert!(open().try_lock_exclusive().is_ok());
+        drop(copy)
     }
     #[test]
     fn trust_never_equals_receipt_and_only_our_exact_rows_count() {

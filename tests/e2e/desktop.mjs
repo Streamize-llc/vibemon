@@ -7,9 +7,10 @@ import { spawn } from 'node:child_process'
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { createInterface } from 'node:readline'
 import { join } from 'node:path'
+import vm from 'node:vm'
 import assert from 'node:assert/strict'
 
-// The run has nine parts that don't need each other. `E2E_PART` picks one, so
+// The run has ten parts that don't need each other. `E2E_PART` picks one, so
 // they can run side by side; without it they run one after another.
 const only = process.env.E2E_PART
 // E2E_PLATFORM=windows draws the Windows screens on any computer.
@@ -1404,10 +1405,21 @@ try {
     main.evaluate(() => {
       const box = (k) => document.querySelector('.up ' + k)?.getBoundingClientRect()
       const [head, news, act] = [box('.upHead'), box('.upNews'), box('.upAct, .upNum')]
-      return news ? head.bottom <= news.top && news.bottom <= act.top : head.bottom <= act.top
+      const slime = box('.jumper')
+      const free = !news || !slime?.height || (head.bottom <= slime.top && slime.bottom <= news.top)
+      return free && (news ? head.bottom <= news.top && news.bottom <= act.top : head.bottom <= act.top)
     })
   check('what changed fits the smallest window', (await fits(main)) && (await apart()))
   await shot(main, 'main-update-done-small')
+  const tight = []
+  for (const words of [JSON.parse(readFileSync('ui/src/whatsnew.json', 'utf8'))[nowAt].en, upTold]) {
+    await main.evaluate((all) => document.querySelectorAll('.upNews p').forEach((p, i) => (p.textContent = all[i])), words)
+    for (const [width, height] of [[900, 600], [900, 700], [1230, 760], [1230, 789], [1230, 791], [1230, 800], [1440, 900], [1920, 1200]]) {
+      await main.setViewportSize({ width, height })
+      if (!(await fits(main)) || !(await apart())) tight.push(`${width}×${height} "${words[0]}"`)
+    }
+  }
+  check(['and every other one, with nothing over the button or the slime', ...tight].join(' '), !tight.length)
   await go(main, 'upSeen')
   await refresh(main)
   await upGone()
@@ -1451,6 +1463,32 @@ try {
   await held.context().close()
   await setUpdate({ channel: false, phase: 'off' }, main)
   await upGone()
+  // Nobody is signed in: the sign-in page is underneath, and the buttons of
+  // these screens are pressed for real.
+  await query({ op: 'stage', view: { real: true } })
+  await query({ op: 'shell', operation: 'logout' })
+  await main.reload()
+  await main.waitForSelector('[data-do="login:google"]')
+  const upStuck = []
+  const upPress = async (kind, command, over, left) => {
+    await setUpdate({ version: '0.3.0', words: upWords, ...over }, main)
+    if (kind === 'offer') await main.evaluate(() => window.dispatchEvent(new Event('focus')))
+    await upAt(kind)
+    await main.click(`.up [data-do="${command}"]`)
+    await main.waitForTimeout(80)
+    await refresh(main)
+    await (left ? upAt(left) : upGone()).catch(() => upStuck.push(`${kind} ${command}`))
+  }
+  await upPress('done', 'upSeen', { phase: 'idle', version: '', current: nowAt, after: true })
+  await upPress('offer', 'upLater', { phase: 'ready' })
+  await main.reload()
+  await main.waitForSelector('[data-do="login:google"]')
+  await upPress('offer', 'updateInstall', { phase: 'ready' }, 'switching')
+  check(['signed out, every button of the update screens works', ...upStuck].join(' / '), !upStuck.length)
+  await shot(main, 'main-update-signed-out')
+  await query({ op: 'reset', lang: 'ko' })
+  await main.reload()
+  await main.waitForSelector(pane('board'))
 
   // ---- first run ---------------------------------------------------------
   await query({ op: 'act', action: { op: 'restart' } })
@@ -1526,6 +1564,7 @@ try {
     await main.waitForFunction(i=>document.querySelector('.pageHead small')?.textContent===i+' / 4',i)
     check('First setup '+i+' fits',await fits(main))
     if(i===1)check('setup passes the accessibility rules', !(await inspect(main,'setup-1')).length)
+    if(i===3)check('before setup ends it says which two commands are added', await main.innerText('.plane').then((x)=>x.includes('/vibemon')&&x.includes('하나만 기억하세요')&&x.includes('끌 수 있어요')))
     await shot(main,'setup-'+i)
     await main.click('.page footer .btn.gold')
   }
@@ -1568,6 +1607,23 @@ try {
   await pop.click('.popBoard .noticeBox [data-do="resume"]')
   await pop.waitForSelector('.popBoard .noticeBox', { state: 'detached' })
   check('the small window says reading is paused and resumes it', true)
+  /** How often it reads the whole report when the app says this. */
+  const reads = (hidden, detail) =>
+    pop.evaluate(
+      async ([hidden, detail]) => {
+        Object.defineProperty(document, 'hidden', { configurable: true, get: () => hidden })
+        const own = window.crewTest
+        let n = 0
+        window.crewTest = (x) => ((n += Number(x.op === 'load')), own(x))
+        window.dispatchEvent(new CustomEvent('buddy-refresh', { detail }))
+        await new Promise((r) => setTimeout(r, 150))
+        window.crewTest = own
+        return n
+      },
+      [hidden, detail],
+    )
+  check('a small window that is closed leaves moving numbers alone', !(await reads(true, 'now')) && (await reads(true, 'change')) === 1)
+  check('and reads them when it opens', (await reads(true, 'open')) === 1 && (await reads(false, 'now')) === 1)
 
   }
 
@@ -2449,6 +2505,13 @@ try {
   await p.click('[data-do="bPut:rule"]')
   await p.waitForSelector('.detail [data-do="bCarry"]')
   check('one that repeats my words stays on this computer', (await p.isDisabled('.detail [data-do="bCarry"]')) && (await p.textContent('.detail')).includes('이 컴퓨터에서만'))
+  // Its sky and its night are the picture, so it does not take the board's.
+  await route(p, 'plugin:city')
+  await p.click('[data-do="bPut:city"]')
+  const tile = async (id) => (await read()).board.places.me.find((t) => t.plugin === id)
+  check('one in dots comes to the board in its own colours, and only that', await until(async () => (await tile('city'))?.raw === true) && !(await tile('pet')).raw && !(await tile('rule')).raw)
+  await visit(p, 'board')
+  check('and is drawn in them', await until(async () => (await p.locator('.tile[data-key="city"]').getAttribute('data-raw')) !== null))
   if (ax.length) console.log('MARKET SCREENS', ax.join(', '))
   check('every market screen fits and passes the accessibility rules', !ax.length)
   await p.close()
@@ -3029,20 +3092,22 @@ try {
   await t.click('.bMe [data-do="pref:general"]')
   await t.click('[data-do="pref:extensions"]')
   await t.waitForSelector('[data-do="workshop:on"]')
-  check('the command is off until the person switches it on', !(await t.$('[data-do^="copyCommand:"]')))
+  check('switched off, no command is shown', !(await t.$('[data-do^="copyCommand:"]')))
   await t.click('[data-do="workshop:on"]')
   await tell(t, 'accounts')
   await t.waitForSelector('[data-do="copyCommand:1"]')
   const settings = await t.innerText('.mainHost')
-  check('switched on, each tool shows what to type', settings.includes('/vibemon-plugin') && settings.includes('$vibemon-plugin'))
+  check('switched on, each tool shows what to type', settings.includes('/vibemon') && settings.includes('$vibemon') && !settings.includes('vibemon-plugin'))
+  await tell(t, 'greeted')
+  check('added by the app itself, it is said once with how to undo it', await until(async () => (await t.innerText('body')).includes('/vibemon 뒤에')))
   await t.click('[data-do="copyCommand:0"]')
-  check('and it is copied with room for the wish', (await t.evaluate(() => navigator.clipboard.readText())) === '/vibemon-plugin ')
+  check('and it is copied with room for the wish', (await t.evaluate(() => navigator.clipboard.readText())) === '/vibemon ')
   check('the switch passes the accessibility rules', !(await inspect(t, 'tool settings')).length)
   await shot(t, 'tool-settings')
   await visit(t, 'board')
   await t.click('.bNav nav [data-do="make:"]')
   await t.waitForSelector('.orTyped')
-  check('where a plugin is started the command is named as well', (await t.innerText('.orTyped')).includes('/vibemon-plugin'))
+  check('where a plugin is started the command is named as well', (await t.innerText('.orTyped')).includes('/vibemon'))
   check('and that passes the accessibility rules', !(await inspect(t, 'tool start')).length)
   await shot(t, 'tool-start')
 
@@ -3091,6 +3156,17 @@ try {
   const refused = await draws({ html: probe.replace('<div id="m">', '<img src="https://example.com/a.png"><div id="m">') })
   check('a page that reaches outside is refused in words the tool can act on', /colou|outside|https?:|address/.test(refused.failed ?? ''))
 
+  // The page the rules teach for a picture in dots, in the usual style.
+  const rules = readFileSync('src-tauri/src/maker/rules.md', 'utf8')
+  const dotted = rules.slice(rules.indexOf('<!doctype html>'), rules.indexOf('</html>') + 7)
+  const change = (from, to) => (assert(dotted.includes(from)), draws({ id: first.id, html: dotted.replace(from, to), fix: true }))
+  const whole = await draws({ id: first.id, html: dotted, fix: true })
+  check('a picture in dots fills the card and the full view', whole.text?.includes('nothing broken') && whole.pictures.length === 2)
+  whole.pictures.forEach((x, i) => writeFileSync(join(dir, `tool-dots-${i}.png`), Buffer.from(x, 'base64')))
+  check('words that are hard to read on the dots behind them are found', (await change('this.say(f), C.cream', 'this.say(f), C.stone')).text.includes('hard to read'))
+  check('and so are words on other words', (await change('const l = worst(f)\n      if (!l) return', "p.say('Too much', p.pad + 2, p.edge + 1, C.cream)\n      const l = worst(f)\n      if (!l) return")).text.includes('lies on other words'))
+  check('what a terminal does not have is refused', /uses document/.test((await change('const l = worst(f)\n      if (!l) return', 'const l = worst(f)\n      if (!document.title) return')).failed ?? ''))
+
   // Someone who is busy in the app is only told. The one the tool drew is
   // never put in front of what they are writing.
   await draws({ id: first.id, html: probe, fix: true })
@@ -3112,6 +3188,163 @@ try {
   check('coming over from the tool, the draft is open', (await t.innerText('.bHead')).includes('이번 주 나'))
   await shot(t, 'tool-draft')
   await t.context().close()
+  }
+
+  if (part('terminal')) {
+  await query({ op: 'reset', lang: 'ko' })
+  const t = await open('main', 1230, 900)
+  const shell = (operation, more) => query({ op: 'shell', operation, ...more })
+  await shell('login', { value: 'google' })
+  await tell(t, 'social')
+  await query({ op: 'stage', view: { real: true } })
+  await tell(t, 'change')
+  /** What the program in the terminal sends. The window is asked for the
+   * records on the way, as in the app. */
+  const says = (op, more = {}) => shell('terminalAsk', { args: { v: 1, op, ...more } })
+  const shows = async (ids, have = '', more = {}) => {
+    const first = await says('show', { ids, have, ...more })
+    if (!first.wish) return { ...first, read: false }
+    await tell(t, 'terminal:' + first.wish)
+    // On a busy computer the window takes longer than `tell` waits.
+    let next
+    await until(async () => (next = await says('show', { ids, have })).answer.state !== 'busy')
+    return { ...next, read: true }
+  }
+  check('switched off, the terminal gets nothing', await says('show', { ids: [] }).then((x) => x.answer.state === 'off' && !x.wish))
+  await t.click('.bMe [data-do="pref:general"]')
+  await t.click('[data-do="pref:extensions"]')
+  await t.waitForSelector('[data-do="terminal:on"][aria-checked="false"]')
+  check('and the switch names no command', !(await t.$('[data-do^="copyTerminal"]')))
+  await t.locator('[data-do="terminal:on"]').scrollIntoViewIfNeeded()
+  await shot(t, 'terminal-off')
+
+  // Something else has the name. It is said, and the switch stays off.
+  const taken = '~/.local/bin/vibemon'
+  await shell('terminalStage', { view: { fails: `이미 있어요: ${taken}` } })
+  await t.click('[data-do="terminal:on"]')
+  check('a command that could not be made says why', await until(async () => (await t.innerText('body')).includes(taken)))
+  check('and the switch is off', !!(await t.waitForSelector('[data-do="terminal:on"][aria-checked="false"]:not([disabled])')))
+
+  // A folder terminals do not look in yet: one line to add, by the person.
+  const line = 'export PATH="$HOME/.local/bin:$PATH"'
+  const made = { on: true, link: '/Users/example/.local/bin/vibemon', line: '', file: '' }
+  await shell('terminalStage', { view: { ...made, line, file: '~/.zshrc' } })
+  await t.click('[data-do="terminal:on"]')
+  await t.waitForSelector('[data-do="terminal:off"][aria-checked="true"]')
+  const settings = () => t.innerText('.mainHost')
+  check('switched on, it shows what to type, where it is and the line to add', await settings().then((x) => x.includes(line) && x.includes('~/.zshrc') && x.includes('.local/bin/vibemon')))
+  const copied = () => t.evaluate(() => navigator.clipboard.readText())
+  if (!safari) {
+    await t.click('[data-do="copyTerminal:command"]')
+    check('the command is copied', await until(async () => (await copied()) === 'vibemon'))
+    await t.click('[data-do="copyTerminal:line"]')
+    check('and so is the line, as it has to be written', await until(async () => (await copied()) === line))
+  }
+  check('the switch passes the accessibility rules', !(await inspect(t, 'terminal settings')).length)
+  await t.locator('[data-do="copyTerminal:line"]').scrollIntoViewIfNeeded()
+  await shot(t, 'terminal-line')
+  await t.setViewportSize({ width: 900, height: 700 })
+  check('nothing of it is wider than a small window', await t.evaluate(() => document.documentElement.scrollWidth <= innerWidth && [...document.querySelectorAll('[data-do^="copyTerminal"]')].every((x) => x.scrollWidth <= x.clientWidth + 1)))
+  await t.locator('[data-do="copyTerminal:line"]').scrollIntoViewIfNeeded()
+  await shot(t, 'terminal-small')
+  await t.setViewportSize({ width: 1230, height: 900 })
+  await shell('terminalStage', { view: made })
+  await t.click('.row[data-do="terminal:on"]')
+  check('looked at again, the line is gone once it is in', await until(async () => !(await t.$('[data-do="copyTerminal:line"]')) && !!(await t.$('[data-do="copyTerminal:command"]'))))
+  await shot(t, 'terminal-on')
+
+  // The page of a plugin says what to type for it, and only one drawn with
+  // dots does.
+  await t.click('.setnav [data-do="board"]')
+  await route(t, 'plugin:cost')
+  await t.waitForSelector('.sideCol')
+  const told = () => t.innerText('.sideCol')
+  check('a dot plugin says what to type for it', await until(async () => (await told()).includes('vibemon 비용')))
+  if (!safari) {
+    await t.click('[data-do="copyTerminal:cost"]')
+    check('and it can be copied', await until(async () => (await copied()) === 'vibemon 비용'))
+  }
+  await t.locator('.typed').scrollIntoViewIfNeeded()
+  await shot(t, 'terminal-plugin')
+  check('its page passes the accessibility rules', !(await inspect(t, 'plugin in the terminal')).length)
+  await route(t, 'plugin:diary')
+  check('any other plugin does not', await until(async () => (await told()).includes('오늘의 일기') && !(await told()).includes('vibemon')))
+  // One the person made may have the name of one of the fifteen.
+  const water = readFileSync('src-tauri/src/maker/rules.md', 'utf8').match(/<!doctype html>[^]*?<\/html>/)[0]
+  const { id: twin } = await shell('toolDraw', { args: { lang: 'ko', name: '비용', label: '첫 그림', request: '남은 한도', html: water } })
+  await tell(t, 'change')
+  await route(t, 'plugin:' + twin)
+  check('one with the name of another goes by its id', await until(async () => (await told()).includes('vibemon ' + twin)))
+  check('which a terminal knows', (await says('names')).answer.names.some((x) => x.id === twin && x.title === '비용'))
+  await query({ op: 'act', action: { op: 'board', change: { do: 'drop', id: twin } } })
+  await tell(t, 'change')
+  await route(t, 'pref:extensions')
+  await t.waitForSelector('[data-do="terminal:off"]')
+
+  // The records, drawn by the engine the terminal has.
+  const engine = readFileSync('crates/terminal/engine/dots.js', 'utf8')
+  const paints = (w, payload) => {
+    const box = vm.createContext({})
+    vm.runInContext(engine + ';globalThis.Dots = Dots', box)
+    vm.runInContext(w.code, box)
+    box.given = JSON.stringify([payload, w.kept])
+    return JSON.parse(vm.runInContext('const [f, k] = JSON.parse(given); Dots.feed(f, k ?? {}); Dots.clock(f.at + 5); const p = Dots.paint(90, 48, {}); JSON.stringify({ name: Dots.name(), words: p.words.map((x) => x.text), inks: new Set(p.dots).size })', box))
+  }
+  const before = await t.innerHTML('.mainHost')
+  // A hidden window: its timers and its painting stand still.
+  await t.evaluate(() => {
+    const hold = (window.held = { setTimeout: window.setTimeout, setInterval: window.setInterval, requestAnimationFrame: window.requestAnimationFrame })
+    for (const k of Object.keys(hold)) window[k] = () => 0
+  })
+  const one = await shows(['비용'])
+  await t.evaluate(() => Object.assign(window, window.held))
+  check('a widget asked for by its Korean name comes with the records, also from a hidden window', one.answer.state === 'ok' && one.answer.lang === 'ko' && one.answer.widgets[0].id === 'cost' && one.answer.payload.projects.length > 0)
+  check('it counts as being looked at', JSON.stringify(one.watched) === '["cost"]')
+  check('nothing that was not asked for goes along', !['sessions', 'pastDays', 'asks', 'agreed', 'posts', 'repeats'].some((k) => k in one.answer.payload) && one.answer.payload.at > 1.7e9)
+  check('the screen of the app stays as it was', (await t.innerHTML('.mainHost')) === before)
+  const drawn = paints(one.answer.widgets[0], one.answer.payload)
+  check('the shared engine draws it from that', drawn.name === '비용' && drawn.words.length > 0 && drawn.inks > 1)
+  const same = await shows(['cost'], one.answer.stamp)
+  check('while nothing changes the window is left alone and nothing is sent twice', !same.read && !same.answer.payload && !same.answer.widgets[0].code)
+  const again = await shows(['cost'], one.answer.stamp, { stale: true })
+  check('read again with nothing new, nothing is sent either', again.read && !again.answer.payload && again.answer.stamp === one.answer.stamp)
+  await query({ op: 'act', action: { op: 'level', key: 'language', value: 1 } })
+  await tell(t, 'change')
+  const english = await shows(['cost'], one.answer.stamp, { stale: true })
+  check('in another language it is all sent again', english.answer.lang === 'en' && english.answer.widgets[0].title === 'Cost' && english.answer.payload?.lang === 'en')
+  check('the switch reads as well in English', (await settings()).includes('Use Vibemon in the terminal'))
+  await t.locator('[data-do="copyTerminal:command"]').scrollIntoViewIfNeeded()
+  await shot(t, 'en-terminal-on')
+  await query({ op: 'act', action: { op: 'level', key: 'language', value: 2 } })
+  await tell(t, 'change')
+
+  const wall = await shows([], '', { stale: true })
+  check('without a name it is the wall, with a word on where to add more', wall.answer.widgets.map((w) => w.id).join() === 'turn,tank,city,clock,campfire' && !!wall.answer.note)
+  for (const w of wall.answer.widgets) paints(w, wall.answer.payload)
+  const names = (await says('names')).answer.names
+  check('the fifteen can be listed', names.length === 15 && names.every((n) => n.title && n.ask && !n.placed))
+  check('a name nobody has is said back', await says('show', { ids: ['없는 것'] }).then((x) => x.answer.state === 'unknown' && x.answer.note.includes('없는 것')))
+
+  // Something ticked off in the terminal is on the board and on the wall then.
+  const kept = { list: [{ id: 'a', text: '우유' }] }
+  const saved = (await says('keep', { id: 'todo', kept, base: null })).answer
+  check('what is kept in a terminal is kept by the app, on the board', saved.placed && !!saved.note && (await query({ op: 'load' })).board.places.me.some((x) => x.plugin === 'todo'))
+  check('and said only once', await says('keep', { id: 'todo', kept: { list: [...kept.list, { id: 'b' }] }, base: kept }).then((x) => !x.answer.note && x.answer.kept.list.length === 2))
+  const mine = await shows([], '', { stale: true })
+  check('the wall is the person’s own board from then on', mine.answer.widgets.map((w) => w.id).join() === 'todo' && mine.answer.widgets[0].kept.list.length === 2)
+  const record = one.answer.payload.now.find((x) => x.open)?.open
+  check('a record is opened only when it was shown', await says('open', { id: record ?? '' }).then((x) => x.shown === (record || null)) && (await says('open', { id: '1:nothing' })).shown === null)
+
+  // The window can be asked for something that is no question.
+  await tell(t, 'terminal:{"ticket":"old","days":false,"asks":false}')
+  await tell(t, 'terminal:nonsense')
+  check('a question that is none leaves the screen alone', !!(await t.$('[data-do="terminal:off"]')))
+  await query({ op: 'act', action: { op: 'flag', key: 'paused', on: true } })
+  check('paused, a terminal is told so', (await says('show', { ids: ['cost'] })).answer.state === 'paused')
+  await query({ op: 'act', action: { op: 'flag', key: 'paused', on: false } })
+  await t.click('[data-do="terminal:off"]')
+  await t.waitForSelector('[data-do="terminal:on"][aria-checked="false"]')
+  check('switched off, the terminal gets nothing', (await says('show', { ids: ['cost'] })).answer.state === 'off' && !(await t.$('[data-do^="copyTerminal"]')))
   }
 
   if (part('english')) {
@@ -3337,6 +3570,60 @@ try {
 
   }
 
+  // ---- facts that are read only for a page that asks for them ----------------
+  if (part('facts')) {
+  await query({ op: 'reset', lang: 'ko' })
+  const f = await open('main', 1230, 800)
+  const read = () => query({ op: 'load' })
+  const board = (change) => query({ op: 'act', action: { op: 'board', change } })
+  // One that follows the board and one that reads in the evening.
+  const page = `<!doctype html><html><head><style>p{margin:0;font-size:14px;color:#111;background:#fff}</style></head><body><p id="out"></p><script>(() => {
+    addEventListener('message', (e) => {
+      if (e.data?.type !== 'vibemon:data') return
+      const p = e.data.payload
+      out.textContent = [p.money.state, p.money.todayText, p.lines.addedText, p.deploys.state, p.deploys.rows.length, p.stars.state, p.race[0]?.name, p.now[0]?.tokensText].join(' | ')
+    })
+    parent.postMessage({ type: 'tile:ready' }, '*')
+  })()</script></body></html>`
+  for (const [id, fresh] of [['mine-f1', 'open'], ['mine-f2', 'night@2100']]) {
+    await board({ do: 'new', id, base: 'hours', name: '비용 ' + id, html: page, free: true, scope: 'all', fresh, span: 1, say: '', chips: [] })
+    await board({ do: 'put', board: 'me', plugin: id, span: 1, scope: 'all', fresh })
+  }
+  check('the app knows which pages ask', (await read()).board.own.every((o) => o.versions.some((v) => v.asks) === o.id.startsWith('mine-f')))
+  const tile = async (id) => (await read()).board.places.me.find((t) => t.plugin === id)
+  const said = async (id) => {
+    const box = await f.$(`[data-key="${id}"] iframe`)
+    return (await box?.contentFrame())?.textContent('#out').catch(() => '')
+  }
+  await query({ op: 'stage', view: { unread: true } })
+  await visit(f, 'board')
+  await tell(f, 'change')
+  check('a page says that the first look is not over', await until(async () => (await said('mine-f1'))?.startsWith('reading | $0.00 | 2,244줄 | ok | 3 | ok')))
+  check('one that reads once a day waits with its reading until it is over', (await until(async () => (await said('mine-f2'))?.startsWith('reading'))) && (await tile('mine-f2')).data === null)
+  await query({ op: 'stage', view: { unread: false } })
+  await tell(f, 'now')
+  check('then it shows the numbers', await until(async () => (await said('mine-f1'))?.startsWith('ok | $28.55 | 2,244줄 | ok | 3 | ok')))
+  check('and the other keeps them for the day', await until(async () => (await tile('mine-f2')).data?.money?.todayText === '$28.55'))
+  check('an open session says what it carries', (await said('mine-f1')).endsWith('토큰 29만'))
+  await shot(f, 'facts-board')
+
+  // The switch is with the other things that are read.
+  await f.click('.bMe [data-do="pref:general"]')
+  await f.click('[data-do="pref:projects"]')
+  const toggle = '[data-do="flag:outside"]'
+  check('GitHub and Vercel are asked until the person says no', (await f.getAttribute(toggle, 'aria-checked')) === 'true')
+  check('the switch passes the accessibility rules', !(await inspect(f, 'facts settings')).length)
+  await shot(f, 'facts-settings')
+  await f.click(toggle)
+  check('one press stops that', await until(async () => !(await read()).settings.outside && (await f.getAttribute(toggle, 'aria-checked')) === 'false'))
+  await visit(f, 'board')
+  check('and the pages say it is off, and keep the rest', await until(async () => (await said('mine-f1'))?.startsWith('ok | $28.55 | 2,244줄 | off | 0 | off')))
+  await f.click('.bMe [data-do="pref:general"]')
+  await f.click('[data-do="pref:projects"]')
+  await f.click(toggle)
+  await until(async () => (await read()).settings.outside)
+  }
+
   // The invented teammate's picture carries a script on purpose.
   // Chrome sometimes names the frame before its page is in it (about:blank).
   const blocked = /Blocked script execution in 'about:(srcdoc|blank)' because the document's frame is sandboxed/
@@ -3356,6 +3643,8 @@ try {
   )
   await browser?.close()
   await server.close()
+  // An answer nobody waits for any more may be cut in half.
+  lines.removeAllListeners('line')
   app.kill()
 }
 console.log(`UI_E2E passed=${tests.length}`)

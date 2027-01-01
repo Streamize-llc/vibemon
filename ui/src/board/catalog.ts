@@ -50,7 +50,7 @@ export type Plugin = {
   /** Shown under the name for a page that came from an example. */
   by: string
 }
-export type Goal = 'all' | 'miss' | 'look' | 'save' | 'tell' | 'fun' | 'team' | 'mine'
+export type Goal = 'all' | 'miss' | 'look' | 'save' | 'tell' | 'fun' | 'term' | 'team' | 'mine'
 export const goals = (): [Goal, string][] => [
   ['all', tr('All')],
   ['miss', tr('Miss nothing')],
@@ -59,6 +59,7 @@ export const goals = (): [Goal, string][] => [
   ['save', tr('Use less')],
   ['team', tr('Team')],
   ['fun', tr('Fun')],
+  ['term', tr('In the terminal too')],
 ]
 /** Saved sizes are numbers. What is not one of the three is the usual one. */
 export const sized = (n: number): Size => (n === 3 ? 3 : n === 2 ? 2 : 1)
@@ -367,6 +368,14 @@ export function mine(o: OwnPlugin): Plugin {
   const from = catalog().find((p) => p.id === o.base)
   const [g, b, e] = grounds[[...o.id].reduce((n, c) => n + c.charCodeAt(0), 0) % grounds.length]
   const first = o.versions[o.shown ?? o.cur]
+  const reads = from?.reads ?? [tr('Project and session names'), tr('Work time and dates'), tr('Test and commit results')]
+  // What a page reads can change with every look, and so does what is true.
+  const typed = tr('Your own words to the coding tools')
+  if (first?.quotes && !reads.includes(typed)) reads.push(typed)
+  if (first?.asks) reads.push(tr('Token counts, and what your own “git”, “gh” and “vercel” say about your projects, if it shows them'))
+  const never = [tr('Code and passwords')]
+  if (first?.asks) never.push(tr('Your sign-in to GitHub or Vercel'))
+  else never.push(tr('Sending anything to the internet'), tr('Running commands on this computer'))
   return {
     ...base,
     ...(from ?? {}),
@@ -383,7 +392,8 @@ export function mine(o: OwnPlugin): Plugin {
     b: from?.b ?? b,
     e: from?.e ?? e,
     look: from?.look ?? [...o.id].length % 4,
-    reads: from?.reads ?? [tr('Project and session names'), tr('Work time and dates'), tr('Test and commit results')],
+    reads,
+    never: first?.asks || first?.quotes ? never : (from?.never ?? []),
     ai: tr('Used only while you make or change it. After that it only counts.'),
     fixed: '',
     uses: false,

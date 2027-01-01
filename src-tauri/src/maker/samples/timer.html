@@ -1,0 +1,87 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Hourglass</title></head><body>
+<script>/*DOTS_JS*/</script>
+<script data-dots>
+dots(({ C, t, luck, num }) => {
+  const LONG = 25 * 60
+  /** An hour after it ran out, nobody is waiting for it any more. */
+  const OVER = 3600
+  // Only the moment it began is kept, so it goes on wherever it is looked at.
+  const stand = (f, m) => {
+    const long = num(m.kept.long) > 0 ? Math.min(m.kept.long, 86400) : LONG
+    const start = num(m.kept.start)
+    const gone = num(f.clock) - start
+    if (!(start > 0) || gone > long + OVER) return { at: 'idle', long, left: long }
+    if (gone >= long) return { at: 'done', long, left: 0 }
+    return { at: 'on', long, left: Math.min(long, long - gone) }
+  }
+  const two = n => String(n).padStart(2, '0')
+  const text = s => `${two(Math.floor(Math.ceil(s) / 60))}:${two(Math.ceil(s) % 60)}`
+  const span = s => (s >= 60 ? t(`${Math.ceil(s / 60)} min`, `${Math.ceil(s / 60)}분`) : t(`${Math.ceil(s)} s`, `${Math.ceil(s)}초`))
+  return {
+    name: ['Hourglass', '모래시계'],
+    ask: ['How long there is left to focus', '집중할 시간이 얼마나 남았나'],
+    press: ['Press to start or stop', '누르면 시작하거나 멈춰요'],
+    say(f, m) {
+      const s = stand(f, m)
+      if (s.at === 'on') return [t(`${span(s.left)} of focus left`, `집중 시간이 ${span(s.left)} 남았어요`), t(`${span(s.left)} left`, `${span(s.left)} 남았어요`)]
+      if (s.at === 'done') return [t(`${span(s.long)} are over, well done`, `${span(s.long)}이 끝났어요, 수고했어요`), t('Time is up', '다 됐어요')]
+      return [t(`Ready for ${span(s.long)} of focus`, `${span(s.long)} 동안 집중해 볼까요`), t(`${span(s.long)} of focus`, `${span(s.long)} 집중`)]
+    },
+    rows(f, m) {
+      const s = stand(f, m)
+      return [{ a: t(`Focus for ${span(s.long)}`, `집중 ${span(s.long)}`), b: text(s.left), v: s.left / s.long }]
+    },
+    tap(id, f, m) {
+      const on = stand(f, m).at === 'on'
+      m.kept = { ...m.kept, start: on ? 0 : Math.floor(num(f.clock)), long: stand(f, m).long }
+    },
+    draw(p, f, m) {
+      const s = stand(f, m)
+      const k = s.left / s.long
+      // A little deeper than clay, so that words can be read on it.
+      p.rect(0, 0, p.w, p.h, '#c9432b')
+      p.tap('turn', 0, 0, p.w, p.h)
+      const big = p.h >= (p.cell ? 40 : 56)
+      const right = s.at === 'on' ? t(`of ${span(s.long)}`, `${span(s.long)} 중`) : big ? (s.at === 'done' ? t('press to go again', '누르면 다시 시작해요') : t('press to start', '누르면 시작해요')) : ''
+      const y = p.head(this.say(f, m), C.cream, right, C.cream)
+      const word = text(s.left)
+      const tall = p.h > p.w * 1.25 || p.w < 36
+      const z = p.fit(word, tall ? p.w - 2 * p.pad - 2 : p.w * 0.56 - p.pad, (p.h - y) * (tall ? 0.3 : 0.6))
+      const y1 = tall ? y + 5 * z + (p.cell ? 3 : 6) : y
+      const R = Math.floor(Math.min((p.h - y1 - 6) / 2, p.w * (tall ? 0.36 : 0.17)))
+      if (R >= 2) {
+        const x = tall ? Math.floor(p.w / 2 - R - 2) : p.w - p.pad - 2 * R - 5
+        const y0 = y1 + Math.floor((p.h - y1 - 2 * R - 5) / 2)
+        const cx = x + R + 2
+        p.rect(x, y0, 2 * R + 5, 2, C.deep)
+        p.rect(x, y0 + 2 * R + 3, 2 * R + 5, 2, C.deep)
+        // The upper half empties from its top, the lower one fills up.
+        const up = R - Math.sqrt(k) * R
+        for (let r = 0; r <= R; r++) {
+          const half = R - r
+          p.rect(cx - half - 1, y0 + 2 + r, 2 * half + 3, 1, C.cream)
+          if (k > 0 && r >= up && half > 0) p.rect(cx - half, y0 + 2 + r, 2 * half + 1, 1, C.yellow)
+        }
+        for (let r = 0; r <= R; r++) {
+          const Y = y0 + 2 + R + r
+          p.rect(cx - r - 1, Y, 2 * r + 3, 1, C.cream)
+          if (k < 1 && R - r <= up && r > 0) p.rect(cx - r, Y, 2 * r + 1, 1, C.amber)
+        }
+        const sand = y0 + 2 + 2 * R - up
+        if (s.at === 'on') {
+          for (let Y = y0 + 2 + R; Y < sand; Y++) if ((Y + Math.floor(p.t * 14)) % 3) p.dot(cx, Y, C.yellow)
+          for (let i = 0; i < 5; i++) {
+            const h = (p.t * 1.6 + i / 5) % 1
+            p.dot(cx + (luck(i) - 0.5) * 7 * h, sand - Math.sin(h * Math.PI) * 3, C.yellow)
+          }
+        }
+        // Somebody is glad when it is over.
+        if (s.at === 'done' && y0 - y >= 0 && R >= 8) p.bug(cx - 8, y0 + 2 + R - 5 - Math.max(0, Math.sin(p.t * 5)) * 3, 1, C.ink)
+      }
+      p.num(word, p.pad + 1, tall ? y + (p.cell ? 1 : 2) : y + (p.h - y - 5 * z) / 2 - 1, z, C.cream)
+    },
+  }
+})
+</script>
+</body></html>

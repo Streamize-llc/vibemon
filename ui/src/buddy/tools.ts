@@ -2,6 +2,7 @@ import { tr } from '../i18n'
 import { I, inlineMark } from '../art'
 import { E, S } from '../kit'
 import { projects, toolKeys } from '../views'
+import { commandOn } from '../board/workshop'
 import { badge, chip, cta, group, ink, notice, row, seg, toggle } from './kit'
 
 export type Binding = {
@@ -44,12 +45,19 @@ const labels = () => [
     tr('Signal an update to the local reader. No prompts, code or external transmissions.'),
   ],
 ]
+/** The one command sums up a session in every project, and it comes with the
+ * first setup. Putting it into a single project is offered to those who
+ * switched it off, and stays where that was done. */
+const offered = () => {
+  const everywhere = commandOn() || S.R.setup < S.R.done
+  return labels().flatMap((l, i) => (i || !everywhere || tools.linked.some((b) => !b.kind) ? [[i, ...l] as const] : []))
+}
 export function extensions() {
   return (
     group(
       tr('Optional connections'),
-      labels()
-        .map(([name, ic, desc], i) => {
+      offered()
+        .map(([i, name, ic, desc]) => {
           const on = tools.linked.some((b) => b.kind === i && b.status === 'linked')
           return row(
             'extension:' + i,
@@ -63,7 +71,7 @@ export function extensions() {
     ) +
     notice(
       tr(
-        'You can see progress and post ideas using only local records. These three connections are optional.',
+        'You can see progress and post ideas using only local records. These connections are optional.',
       ),
     ) +
     group(
@@ -78,8 +86,8 @@ export function extensions() {
   )
 }
 export const compareTools = () =>
-  labels()
-    .map(([name, ic, , desc]) => row('', ic, name, desc))
+  offered()
+    .map(([, name, ic, , desc]) => row('', ic, name, desc))
     .join('')
 export function begin(kind: number) {
   const old = tools.linked.filter((b) => b.kind === kind && b.status !== 'paused')

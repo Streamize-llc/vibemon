@@ -907,6 +907,7 @@ fn after_login(app: &AppHandle) {
     attach(app);
     if unlocked(app) {
         super::start_tools(app);
+        super::greet(app);
         super::rescan(app)
     }
     changed(app, |v| {

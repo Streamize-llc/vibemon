@@ -150,6 +150,16 @@ mod tests {
         let out = merge(&Value::Null, &json!({"a": 1}), &json!({"b": 2}));
         assert_eq!(out, json!({"a": 1, "b": 2}));
     }
+    /// The game keeps its best round as a list for this reason.
+    #[test]
+    fn a_round_played_in_both_places_is_in_both_lists() {
+        let out = merge(
+            &json!({"best": [10]}),
+            &json!({"best": [15]}),
+            &json!({"best": [23]}),
+        );
+        assert!(out == json!({"best": [15, 23]}) || out == json!({"best": [23, 15]}));
+    }
     #[test]
     fn a_deletion_holds_unless_the_other_side_changed_the_thing() {
         let base = json!([{"id": "a", "t": 1}, {"id": "b", "t": 1}, {"id": "c", "t": 1}]);

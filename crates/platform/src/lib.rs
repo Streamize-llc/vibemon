@@ -13,7 +13,7 @@ pub use folder::FolderId;
 #[cfg(unix)]
 mod unix;
 #[cfg(unix)]
-pub use unix::{exchange, exchange_wide, listen, send, serve, serve_wide};
+pub use unix::{exchange, exchange_wide, listen, send, serve, serve_many, serve_wide};
 #[cfg(target_os = "macos")]
 mod macos;
 #[cfg(target_os = "macos")]
@@ -22,7 +22,7 @@ pub use macos::{forget_key, master_key};
 mod windows;
 #[cfg(windows)]
 pub use windows::{
-    exchange, exchange_wide, forget_key, listen, master_key, send, serve, serve_wide,
+    exchange, exchange_wide, forget_key, listen, master_key, send, serve, serve_many, serve_wide,
 };
 #[cfg(not(any(windows, target_os = "macos")))]
 pub fn master_key(_: &Path, _: bool) -> io::Result<Zeroizing<[u8; 32]>> {

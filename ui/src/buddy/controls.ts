@@ -7,6 +7,7 @@ import type { Action } from '../types'
 import { badge, cta, group, icon, ink, notice, profileName, row, time } from './kit'
 import { context, record, storyRow, waitingRows, workSearch } from './work'
 import { bounce, chapter } from './motion'
+import { terminalAct } from '../board/terminal'
 import { workshopAct } from '../board/workshop'
 import { accessForm, begin, compareTools, request, tools, type Binding } from './tools'
 
@@ -45,6 +46,10 @@ export function dispatch(cmd: string, c: Controller): boolean {
     case 'workshop':
     case 'copyCommand':
       workshopAct(c, k, arg)
+      break
+    case 'terminal':
+    case 'copyTerminal':
+      void terminalAct(c, k, arg)
       break
     case 'chapter':
       chapter(n)
@@ -85,7 +90,13 @@ export function dispatch(cmd: string, c: Controller): boolean {
             'Vibemon reads Claude Code and Codex records for the selected projects. Masked summaries, drafts and bookmarks are stored locally. Only projects with sync enabled are shared with your other devices.',
           ),
           'lock',
-        ),
+        ) +
+          notice(
+            tr(
+              'Some plugins show what tokens would cost, lines changed, checks, deploys and stars. These are read only for the projects you chose, and only while such a plugin is in use. Checks, deploys and stars are asked from GitHub and Vercel through the programs you signed in to yourself.',
+            ),
+            'activity',
+          ),
         cta('policy', tr('Privacy policy')),
       )
       break

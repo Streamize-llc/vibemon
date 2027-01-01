@@ -31,6 +31,8 @@ function gather(id, dir) {
   }
   return found
 }
+// Code of somebody else inside a crate, with a license file of its own.
+const inside = { 'rquickjs-sys': 'quickjs' }
 const crates = new Map()
 for (const [i, target] of targets.entries()) {
   const data = JSON.parse(
@@ -49,7 +51,9 @@ for (const [i, target] of targets.entries()) {
         license: p.license || 'review',
         source: 'https://crates.io/crates/' + p.name + '/' + p.version,
         targets: [],
-        files: gather('cargo ' + id, dirname(p.manifest_path)),
+        files: ['.', inside[p.name]]
+          .filter(Boolean)
+          .reduce((n, dir) => n + gather('cargo ' + id, join(dirname(p.manifest_path), dir)), 0),
       })
     const c = crates.get(id)
     assert.equal(c.license, p.license || 'review')

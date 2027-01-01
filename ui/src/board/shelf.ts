@@ -5,7 +5,7 @@ import type { Fresh } from '../types'
 import type { Goal, Plugin } from './catalog'
 
 type Ink = [ground: string, body: string, eyes?: string]
-type More = Partial<Pick<Plugin, 'fresh' | 'past' | 'quotes' | 'sends'>>
+type More = Partial<Pick<Plugin, 'fresh' | 'past' | 'quotes' | 'sends' | 'never'>>
 
 /** The ones the market opens with, best first. */
 export const FIRST = ['rule', 'left', 'stand', 'bill', 'pet']
@@ -40,6 +40,12 @@ export function pages(): (Partial<Plugin> & Pick<Plugin, 'id' | 'kind' | 'name' 
       ...more,
     }
   }
+  const open = tr('How many tokens each answer used')
+  const hub = tr('Your own “gh”, which asks GitHub about the repositories of your projects')
+  const none = tr('Nothing. It works on its own.')
+  // The app starts a program of the person's for these, so the usual promise
+  // that no command runs and nothing goes out would not be true.
+  const outside = [tr('Code and passwords'), tr('Your sign-in to GitHub or Vercel'), tr('Changing anything on GitHub or Vercel')]
   return [
     row('rule', 'save', tr('Make it a rule'), tr('Finds what you keep telling your agents, and has one write it into their rule file.'), [tr('Your own words to the coding tools'), names, typed], ['#e1d7ff', '#603cab'], { quotes: true, sends: true }),
     row('left', 'miss', tr('Left half done'), tr('Tells you which projects stopped days ago and what comes next in each.'), [names, time, next, typed], ['#ffdccf', '#a93a1e'], { past: true, sends: true }),
@@ -64,5 +70,21 @@ export function pages(): (Partial<Plugin> & Pick<Plugin, 'id' | 'kind' | 'name' 
     row('sheet', 'fun', tr('Game character sheet'), tr('Shows your class, your stats and your weak spot on a game screen.'), [names, time, tests, tr('Names of edited files'), tr('The allowance each tool reported'), typed], ['#2a2136', '#c8553d'], { past: true }),
     row('office', 'fun', tr('Pixel office'), tr('Gives each session a desk where someone works or takes a break.'), [names, live, said, typed], ['#f0dcc0', '#35568b'], { fresh: 'now' }),
     row('building', 'fun', tr('Vibe building'), tr('Gives each project a floor, with the agents at work on it.'), [names, live, time, said, typed], ['#211f4e', '#ffda61', '#211f4e'], { fresh: 'now', sends: true }),
+    // Drawn in dots, so that the terminal shows the same picture.
+    row('turn', 'term', tr('My turn'), tr('Shows which sessions wait for you, and for how long.'), [names, live, tr('How long it has waited')], ['#ffd84f', '#c8321a'], { fresh: 'now' }),
+    row('cost', 'term', tr('Cost'), tr('Shows what today’s tokens would cost at list price, project by project.'), [tr('Project names'), open], ['#2f6b4f', '#ffd84f', '#2f6b4f']),
+    row('tank', 'term', tr('Allowance'), tr('The water stands as high as what is left of your plan.'), [tr('The allowance each tool reported')], ['#2c261b', '#ffd84f', '#2c261b']),
+    row('city', 'term', tr('City'), tr('The more you worked on a project this week, the taller its building.'), [names, time], ['#1f2747', '#ffd84f', '#1f2747']),
+    row('clock', 'term', tr('Timetable'), tr('Colours the hours you work most, day by day.'), [time], ['#fff7dc', '#e2573a']),
+    row('memory', 'term', tr('Memory'), tr('Shows which open session carries the most with it and is getting heavy.'), [names, live, open], ['#7a4a2a', '#ffd84f', '#7a4a2a'], { fresh: 'now' }),
+    row('todo', 'term', tr('To do'), tr('Each thing you tick off takes the slime one step up.'), [typed], ['#bfe4bf', '#2f6b4f']),
+    row('deploy', 'term', tr('Deploys'), tr('Traffic lights for the checks and deploys of your projects.'), [tr('Project names'), hub, tr('Your own “vercel”, which asks Vercel about the projects you deploy there')], ['#bfe0ea', '#241f16'], { never: outside }),
+    row('rocket', 'term', tr('Rocket'), tr('Counts the days to your launch.'), [typed], ['#2a2350', '#fff7dc', '#2a2350']),
+    row('timer', 'term', tr('Hourglass'), tr('Twenty-five minutes of focus, running down as sand.'), [none], ['#e2573a', '#fff7dc', '#e2573a']),
+    row('race', 'term', tr('Race'), tr('Lets the models you used this week race by how long they worked.'), [tr('Model names'), time], ['#5fa36f', '#241f16']),
+    row('star', 'term', tr('Stars'), tr('Hangs the GitHub stars of your public repository in the sky.'), [tr('Project names'), hub], ['#1f2747', '#ffd84f', '#1f2747'], { never: [tr('Code and passwords'), tr('Your sign-in to GitHub'), tr('Changing anything on GitHub')] }),
+    row('lines', 'term', tr('Lines'), tr('Stacks up the lines you added this week and digs out the ones you removed.'), [tr('How many lines your commits added and removed'), tr('Your own “git”, which counts them')], ['#f3e2b0', '#7a4a2a'], { never: [tr('Code and passwords'), tr('Words and authors of commits'), tr('Sending anything to the internet')] }),
+    row('campfire', 'term', tr('Campfire'), tr('Burns for as many days as you worked without a break.'), [time], ['#1d1812', '#e2573a', '#fff7dc'], { past: true }),
+    row('jump', 'term', tr('Jump'), tr('A small game for while the agents work.'), [none], ['#bfe0ea', '#241f16']),
   ]
 }

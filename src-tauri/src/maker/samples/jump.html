@@ -1,0 +1,108 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Jump</title></head><body>
+<script>/*DOTS_JS*/</script>
+<script data-dots>
+dots(({ C, t, luck, comma, num }) => {
+  // In dots and seconds. A jump is always long enough for the next cactus.
+  const [FAST, GAP, AT, AIR, HIGH] = [27, 52, 9, 1.06, 18]
+  const cactus = i => ({ x: 60 + i * GAP + Math.floor(luck(i) * 18), h: 4 + Math.floor(luck(i * 3) * 3), w: 2 + Math.floor(luck(i * 7) * 2) })
+  const arc = u => (u > 0 && u < 1 ? 4 * HIGH * u * (1 - u) : 0)
+  const near = (far, w) => Array.from({ length: Math.ceil(w / GAP) + 3 }, (_, i) => cactus(Math.max(0, Math.floor((far - 90) / GAP)) + i))
+  const score = far => Math.max(0, Math.floor(far / 10))
+  // A list, so that a round played on the phone and one on the computer are
+  // both in it when the two are put together. The better one counts.
+  const best = m => Math.max(0, ...[m.kept.best].flat().map(n => Math.floor(num(n))))
+  /** Runs on from the last picture to this one in small steps, so that how
+   * often it is drawn does not decide who trips. */
+  const run = (m, at) => {
+    const gap = at - m.seen
+    if (gap < 0 || gap > 1) {
+      // It was put away for a while. It goes on where it was.
+      m.from += gap
+      m.up += gap
+      m.seen = at
+      return
+    }
+    for (let s = m.seen; s < at; ) {
+      s = Math.min(at, s + 1 / 60)
+      const far = (s - m.from) * FAST
+      const high = arc((s - m.up) / AIR)
+      const hit = near(far, 40).some(o => o.x - far < AT + 13 && o.x - far + o.w > AT + 2 && high < o.h - 1)
+      if (!hit) continue
+      m.over = s
+      m.playing = false
+      m.points = score(far)
+      m.top = m.points > best(m)
+      if (m.top) m.kept = { ...m.kept, best: [m.points] }
+      break
+    }
+    m.seen = at
+  }
+  return {
+    name: ['Jump', '점프'],
+    ask: ['One round while the AI works', 'AI가 일하는 동안 한 판'],
+    press: ['Press to jump', '누르면 뛰어넘어요'],
+    play: true,
+    say: (f, m) =>
+      m.playing
+        ? [t('Going well', '잘하고 있어요')]
+        : m.over
+          ? [m.top ? t('Your best yet! Press to go again', '최고 기록이에요! 누르면 다시 해요') : t('Ouch! Press to go again', '아이코! 누르면 다시 시작해요'), t('Press again', '누르면 다시')]
+          : [t('One round while you wait', '기다리는 동안 한 판 해요'), t('One round', '한 판 해요')],
+    rows: (f, m) => (best(m) ? [{ a: t('Your best', '최고 기록'), b: t(`${comma(best(m))} points`, `${comma(best(m))}점`), words: true, v: 0 }] : []),
+    tap(id, f, m, at) {
+      at = num(at)
+      if (m.playing) {
+        run(m, at)
+        if (m.playing && at - m.up > AIR) m.up = at
+        return
+      }
+      // A jump that came too late is not the wish to begin again.
+      if (m.over && at >= m.over && at - m.over < 0.5) return
+      Object.assign(m, { playing: true, from: at, seen: at, up: at - 9, over: 0, top: false })
+    },
+    draw(p, f, m) {
+      if (m.playing) run(m, p.t)
+      const mine = m.playing || m.over
+      const at = m.playing ? p.t : m.over || p.t
+      const far = Math.max(0, at - (mine ? m.from : 0)) * FAST
+      const g = Math.round(p.h - Math.max(6, p.h * (p.h > p.w ? 0.34 : 0.17)))
+      const list = near(far, p.w)
+      p.rect(0, 0, p.w, p.h, C.sky)
+      p.tap('jump', 0, 0, p.w, p.h)
+      // It plays by itself until someone does.
+      const high = mine ? arc((at - m.up) / AIR) : list.reduce((n, o) => Math.max(n, arc((far / FAST - (o.x - AT - 21) / FAST) / AIR)), 0)
+      const now = t(`${comma(score(far))} points`, `${comma(score(far))}점`)
+      const right = mine && !best(m) ? now : mine ? t(`best ${comma(best(m))} · ${now}`, `최고 ${comma(best(m))} · ${now}`) : best(m) ? t(`best ${comma(best(m))}`, `최고 ${comma(best(m))}`) : ''
+      const y = p.head(this.say(f, m), C.ink, right, C.ink)
+      p.rect(p.w - 15, y + 2, 7, 5, C.yellow)
+      p.rect(p.w - 14, y + 1, 5, 7, C.yellow)
+      for (let i = 0; i < 3 && y + 5 + i * 4 < g; i++) {
+        const x = p.w - ((far * 0.18 + i * 47) % (p.w + 16))
+        p.rect(x + 2, y + 1 + i * 4, 8, 2, C.white)
+        p.rect(x, y + 3 + i * 4, 13, 2, C.white)
+      }
+      for (let x = 0; x < p.w; x++) {
+        const h = 3 + Math.round(2.5 * Math.sin((x + far * 0.3) * 0.09) + 1.5 * Math.sin((x + far * 0.3) * 0.23))
+        p.rect(x, g - h, 1, h, '#a5cfae')
+      }
+      // Where the picture is too low it looks out from behind the ground.
+      const low = g - 11 < y - 1
+      const bug = () => p.bug(AT, Math.max(y - 1, g - 11 - Math.min(high, Math.max(0, g - 11 - y))), 1, m.over ? C.clay : C.ink, high > 0 ? 0 : Math.floor(p.t * 9) % 2)
+      if (low) bug()
+      p.rect(0, g, p.w, p.h - g, C.soil)
+      p.rect(0, g, p.w, 2, C.leaf)
+      for (let i = 0; i < (p.w * (p.h - g)) / 36; i++) p.rect(p.w - ((far + i * 31) % (p.w + 4)), g + 3 + ((i * 7) % Math.max(1, p.h - g - 3)), 2, 1, '#653b20')
+      for (const o of list) {
+        const x = o.x - far
+        if (x > p.w || x < -6) continue
+        p.rect(x, g - o.h - 1, o.w, o.h + 1, C.green)
+        p.rect(x - 1, g - o.h + 1, 1, 2, C.green)
+        p.rect(x + o.w, g - o.h, 1, 2, C.green)
+      }
+      if (!low) bug()
+    },
+  }
+})
+</script>
+</body></html>

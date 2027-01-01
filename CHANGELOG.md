@@ -1,5 +1,50 @@
 # Changelog
 
+## 0.10.1 · 2027-01-01
+
+Everything new in 0.10.0, listed below, and one fix.
+
+**Fixed**
+
+- If nobody was signed in, the buttons on the update screens did nothing, so "You're on the new version" could not be left. They work now. If you are on that screen in 0.9.0 or 0.10.0, quit Vibemon and open it again: this version is put in place when you quit.
+
+**New since 0.9.0**
+
+- Fifteen plugins drawn with dots, on your board, your phone and in the terminal.
+- Type `vibemon` in a terminal to see your plugins there. Add what you want to see, and your own Claude Code or Codex makes one.
+- In Claude Code it is `/vibemon`, in Codex `$vibemon`. Both are added to this computer now, and each has a switch in the settings.
+
+## 0.10.0 · 2027-01-01
+
+Plugins drawn with dots. They show on your board, on your phone and in the terminal.
+
+**In the terminal**
+
+- Type `vibemon` to see your plugins there. `vibemon cost` shows one, `vibemon list` names them all, and `vibemon --once` prints them and ends.
+- Type what you want to see, such as `vibemon show what I spent today`, and your own Claude Code or Codex opens right there and draws it. Leave it with `/exit`, and the new plugin shows in its place. `vibemon new` asks what you want to see.
+- Arrow keys choose one, Enter makes it large, and `q` leaves. What you add or tick there is on your board too.
+- The app has to be open. What the terminal shows stays on this computer.
+
+**One word: vibemon**
+
+- `vibemon` in a terminal shows your plugins. `/vibemon` in Claude Code, or `$vibemon` in Codex, and what you want to see makes one. It was `/vibemon-plugin` before, which is gone.
+- `/vibemon handoff` sums up a session for whoever goes on, now in every project without adding it to each. By itself, `/vibemon` says what it can do.
+- You no longer have to switch them on. They are added when the first setup is finished. If you update, they are added after you have read what is new.
+- Each has a switch in the settings, under the coding tools. Switched off, its command is removed and does not come back by itself. If you had switched the command for plugins off in an earlier version, switch it off once more: those versions kept no note of that.
+
+**Fifteen new plugins in the market**
+
+- My turn, Cost, Allowance, City, Timetable, Memory, To do, Deploys, Rocket, Hourglass, Race, Stars, Lines, Campfire and Jump, a small game.
+- Cost is an estimate at the public list price, not your bill.
+- Deploys and Stars ask GitHub and Vercel through your own `gh` and `vercel`, and only while they are on a board or in a terminal. One switch in the settings turns that off.
+- Ask for dots or the terminal when you make a plugin of your own, and it shows there too.
+
+**Fixed**
+
+- The picture of your own plugin on a team's board never names a file.
+- If another copy of the app held the connection to your coding tool when Vibemon started, making a plugin from that tool did not work until the next start. Now Vibemon tries again.
+- On Windows, work in a second working tree of a repository now counts for that repository.
+
 ## 0.9.0 · 2026-12-31
 
 Updates have their own full-window screens, and a downloaded update is put in place however you quit.

@@ -62,9 +62,14 @@ impl Writer {
 /// Folders a signed-in person usually has the program in. An app opened from
 /// the Dock or Start menu does not get the terminal's PATH, so the usual
 /// install folders are checked as well.
-fn folders(home: &Path, path_var: Option<&str>) -> Vec<PathBuf> {
+pub(crate) fn folders(home: &Path, path_var: Option<&str>) -> Vec<PathBuf> {
+    // One that depends on where the app was started could be anybody's.
     let mut dirs: Vec<PathBuf> = path_var
-        .map(|p| std::env::split_paths(p).collect())
+        .map(|p| {
+            std::env::split_paths(p)
+                .filter(|d| d.is_absolute())
+                .collect()
+        })
         .unwrap_or_default();
     for d in [
         ".local/bin",
@@ -93,6 +98,10 @@ fn folders(home: &Path, path_var: Option<&str>) -> Vec<PathBuf> {
 }
 
 pub fn find(writer: Writer, home: &Path, path_var: Option<&str>) -> Option<PathBuf> {
+    program(writer.program(), home, path_var)
+}
+/// Any other program the person installed for themselves, by its name.
+pub(crate) fn program(name: &str, home: &Path, path_var: Option<&str>) -> Option<PathBuf> {
     let names: &[&str] = if cfg!(windows) {
         &["exe", "cmd"]
     } else {
@@ -100,7 +109,7 @@ pub fn find(writer: Writer, home: &Path, path_var: Option<&str>) -> Option<PathB
     };
     folders(home, path_var).into_iter().find_map(|dir| {
         names.iter().find_map(|ext| {
-            let mut file = dir.join(writer.program());
+            let mut file = dir.join(name);
             if !ext.is_empty() {
                 file.set_extension(ext);
             }
@@ -780,6 +789,10 @@ echo "{\"type\":\"result\",\"is_error\":false,\"structured_output\":{\"dir\":\"$
     fn programs_are_found_in_the_usual_folders() {
         let home = tempfile::tempdir().unwrap();
         assert!(find(Writer::Claude, home.path(), Some("")).is_none());
+        // Not in the folder the app happens to be in.
+        let here = std::env::join_paths(["", ".", "src"]).unwrap();
+        assert!(Path::new("src/lib.rs").is_file());
+        assert_eq!(program("lib.rs", home.path(), here.to_str()), None);
         let bin = home.path().join(".local/bin");
         std::fs::create_dir_all(&bin).unwrap();
         let name = if cfg!(windows) {

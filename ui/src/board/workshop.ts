@@ -1,5 +1,5 @@
-/** Plugins made from inside the person's own coding tool: the switch, the
- * command to type, and a draft that arrives from there. */
+/** Vibemon inside the person's own coding tool: the switch, the one command to
+ * type, and a draft that arrives from there. */
 import { I } from '../art'
 import { tr } from '../i18n'
 import { B, S } from '../kit'
@@ -11,7 +11,7 @@ import { judge } from './runner'
 import { U } from './state'
 
 /** Claude Code takes a command after a slash, Codex after a dollar sign. */
-const typed = ['/vibemon-plugin', '$vibemon-plugin']
+const typed = ['/vibemon', '$vibemon']
 const names = ['Claude Code', 'Codex']
 const ready = () => [0, 1].filter((i) => S.R.settings.workshop[i])
 /** The tools on this computer, by the names a person knows. */
@@ -25,17 +25,17 @@ export const workshopGroup = () => {
   const wait = S.R.live.fitting
   return (
     group(
-      tr('Plugins'),
+      here(),
       toggle(
         'workshop:' + (on.length ? 'off' : 'on'),
         'code',
-        tr('Make plugins in {tool}', { tool: here() }),
-        wait ? tr('Setting up the command…') : tr('Type a command in the chat and the draft arrives in this app.'),
+        tr('Use Vibemon in {tool}', { tool: here() }),
+        wait ? tr('Setting up the command…') : tr('Say in the chat what you want to see, and a plugin for your board is drawn.'),
         !!on.length,
         false,
         wait,
       ) + on.map((i) => row('copyCommand:' + i, 'copy', `<code>${typed[i]}</code>`, names[i], tr('Copy'))).join(''),
-    ) + (on.length ? notice(tr('Type what you want to see after the command. Conversations that were already open need to be started again.')) : '')
+    ) + (on.length ? notice(tr('Type what you want to see after it, or handoff to sum up the session. Conversations that were already open need to be started again.')) : '')
   )
 }
 /** The same offer where a plugin is started. */
@@ -47,12 +47,40 @@ export const workshopLine = () => {
   if (!on.length)
     return line(tr('You can also make one without leaving {tool}.', { tool: here() }), B(tr('Turn on'), 'workshop:on', 'pale sm'))
   return line(
-    tr('You can also type {command} in {tool}.', { command: `<code>${typed[on[0]]}</code>`, tool: names[on[0]] }),
+    tr('You can also type {command} and what you want to see in {tool}.', { command: `<code>${typed[on[0]]}</code>`, tool: names[on[0]] }),
     B(I('copy') + tr('Copy'), 'copyCommand:' + on[0], 'pale sm'),
   )
 }
+/** How a session is summed up for whoever goes on. Without the command it is
+ * put into one project at a time. */
+export const handoffRow = (tool = '') => {
+  const on = ready()
+  if (!on.length) return row('extension:0', 'terminal', tr('Handoff command'), '/vibemon handoff')
+  const i = on.includes(names.indexOf(tool)) ? names.indexOf(tool) : on[0]
+  return row(`copyCommand:${i}-handoff`, 'terminal', tr('Handoff command'), `<code>${typed[i]} handoff</code>`, tr('Copy'))
+}
+export const commandOn = () => ready().length > 0
+
+/** The command comes switched on, in both places. Before the first setup ends
+ * it says what is added, and to what. */
+export const comes = () =>
+  notice(
+    tr('One word to remember: {make} in {tool} makes a plugin, and {show} in a terminal shows them. Both are added when setup is done. Each has a switch in Settings.', {
+      make: `<code>${typed[S.R.live.writers?.[0] || !S.R.live.writers?.[1] ? 0 : 1]}</code>`,
+      tool: here(),
+      show: '<code>vibemon</code>',
+    }),
+    'terminal',
+  )
+/** They were added just now. */
+export function greeted(c: Controller) {
+  const [i] = ready()
+  if (i !== undefined) c.toast(tr('Type {command} in {tool} and what you want to see. You can switch it off in Settings.', { command: typed[i], tool: names[i] }))
+  else if (S.R.settings.terminal.on) c.toast(tr('Type vibemon in a terminal to see your plugins. You can switch it off in Settings.'))
+}
 export function workshopAct(c: Controller, k: string, arg: string) {
-  if (k === 'copyCommand') c.copy((typed[Number(arg)] ?? typed[0]) + ' ')
+  const [i, more = ''] = arg.split('-')
+  if (k === 'copyCommand') c.copy((typed[Number(i)] ?? typed[0]) + ' ' + more)
   else void c.native('workshop', arg)
 }
 

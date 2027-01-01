@@ -22,6 +22,6 @@ These file formats are not a published contract. A row Vibemon does not recogniz
 
 ## What Vibemon does not do
 
-It does not read the login files of Claude Code or Codex, install hooks, or approve requests. It starts one of them only to write posts, after you agree, and to draw a box when you ask for one. It changes their settings only through the switch that adds the `vibemon-plugin` command, which is off at first. Existing hooks from other tools keep working untouched.
+It does not read the login files of Claude Code or Codex, install hooks, or approve requests. It starts one of them only to write posts, after you agree, and to draw a box when you ask for one. It changes one thing in their settings: it adds the command `/vibemon` and its connection `vibemon-plugin` when the first setup is finished. A switch in Settings takes it out for good. Existing hooks from other tools keep working untouched.
 
 Use local project folders on native macOS or Windows. WSL homes and UNC shares are not supported.

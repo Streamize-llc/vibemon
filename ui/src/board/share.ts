@@ -68,6 +68,13 @@ function flat(html: string, width: number): string {
  * projects they may see changed since. */
 const heldFor = (t: Tile, scope: string): unknown =>
   keeps(t.fresh) && t.away && t.away.of === idsOf(scope) ? t.away.data : null
+/** A team never sees the name of a file, whatever a page would do with it. */
+export function forTeam<T>(facts: T, crew: string): T {
+  if (!crew) return facts
+  const f = facts as { repeats?: unknown; rows?: unknown }
+  const named = (x: unknown) => Array.isArray(x) && x.some((r) => r && typeof r === 'object' && 'file' in r)
+  return { ...facts, ...(named(f.repeats) && { repeats: [] }), ...(named(f.rows) && { rows: [] }) }
+}
 /** One tile as a picture, read in the scope the reader is allowed to see. */
 async function draw(t: Tile, scope: string, crew: string): Promise<string> {
   const p = plugin(t.plugin)
@@ -85,11 +92,11 @@ async function draw(t: Tile, scope: string, crew: string): Promise<string> {
     // only when every project may.
     const facts = kind === 'chat' && t.data && projects().every((x) => holds(scope, x.id)) ? t.data : (held ?? factsOf(kind, scope, crew))
     const chat = kind === 'chat' ? chatFacts(facts) : null
-    html = flat(picture(kind, chat ?? facts, { span: t.span }, { h: 168, fs: 13 }), wide(t.span))
+    html = flat(picture(kind, chat ?? forTeam(facts, crew), { span: t.span }, { h: 168, fs: 13 }), wide(t.span))
   } else {
     const [path, at] = pagePath(p)
     const facts = held ? again(held as Payload, scope, spoken(v), 'away', !!v?.past) : payload(scope, spoken(v), 'away', !!v?.past)
-    html = await still(path, at, wide(t.span), facts, own?.id)
+    html = await still(path, at, wide(t.span), forTeam(facts, crew), own?.id)
   }
   // The phone gives a picture the colours of its box, unless this is in it.
   if (t.raw && html) html = '<style>.own-colours{}</style>' + html
@@ -336,7 +343,10 @@ async function arrange(send: Send, board: string): Promise<boolean> {
       const page = scope && (await draw(x, scope, id))
       drawn.set(board + x.plugin, page)
       tiles.push({ ...at, name: p.name.slice(0, 60), by: me(id), page: page || blank(p.name) })
-    } else if (p) tiles.push(at)
+    } else {
+      // One that only a newer version knows stays there for the others.
+      tiles.push(at)
+    }
   }
   return !!(await askTeam(send, { do: 'board', team: id, rev: t.board?.rev ?? 0, tiles }))
 }

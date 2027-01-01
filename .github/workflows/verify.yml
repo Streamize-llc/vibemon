@@ -7,7 +7,14 @@ on:
     paths-ignore: ["**.md", "docs/**"]
   pull_request:
     paths-ignore: ["**.md", "docs/**"]
+  # With `package`, the Windows installer of an official build is made here too,
+  # without any key. It is signed on the computer that holds the key
+  # (docs/releasing.md).
   workflow_dispatch:
+    inputs:
+      package:
+        description: The public values of an official build, as JSON in base64
+        default: ""
 permissions:
   contents: read
 concurrency:
@@ -56,4 +63,48 @@ jobs:
         run: |
           npm run test:scope
           git diff --exit-code
-
+  package:
+    if: github.event_name == 'workflow_dispatch' && inputs.package != ''
+    runs-on: windows-2025
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: bash
+    env:
+      CARGO_TERM_COLOR: never
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+          lfs: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version: "26.11.1"
+          package-manager-cache: false
+      # Every app carries these values, but the log need not repeat them.
+      - name: Take the public values
+        run: |
+          node -e '
+            const { readFileSync, appendFileSync } = require("node:fs")
+            const event = JSON.parse(readFileSync(process.env.GITHUB_EVENT_PATH, "utf8"))
+            const given = JSON.parse(Buffer.from(event.inputs.package, "base64").toString("utf8"))
+            const names = ["CREW_UPDATER_PUBKEY", "CREW_UPDATER_ENDPOINT", "VIBEMON_SUPABASE_URL", "VIBEMON_SUPABASE_ANON_KEY", "VIBEMON_ERRORS_DSN"]
+            for (const name of names) {
+              const value = given[name]
+              if (typeof value !== "string" || !/^[\x21-\x7e]+$/.test(value)) throw Error(name + " is missing")
+              console.log("::add-mask::" + value)
+              appendFileSync(process.env.GITHUB_ENV, name + "=" + value + "\n")
+            }'
+      - name: Install pinned compiler and dependencies
+        run: |
+          rustup toolchain install 1.94.1 --profile minimal --target x86_64-pc-windows-msvc
+          rustup override set 1.94.1
+          npm ci --ignore-scripts --no-audit --no-fund
+      - name: Build the Windows installer without a signature
+        run: node scripts/release.mjs build --target x86_64-pc-windows-msvc --out artifacts/release --sign-later
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-x86_64-pc-windows-msvc
+          path: artifacts/release/
+          if-no-files-found: error
+          retention-days: 1

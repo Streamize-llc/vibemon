@@ -8,7 +8,9 @@ cargo aead@0.5.2 | MIT OR Apache-2.0 | Mac,GNU,MSVC | 2 files | https://crates.i
 cargo aho-corasick@1.1.5 | Unlicense OR MIT | Mac,GNU,MSVC | 3 files | https://crates.io/crates/aho-corasick/1.1.5
 cargo alloc-no-stdlib@3.0.0 | BSD-3-Clause | Mac,GNU,MSVC | 1 files | https://crates.io/crates/alloc-no-stdlib/3.0.0
 cargo alloc-stdlib@0.3.0 | BSD-3-Clause | Mac,GNU,MSVC | 0 files | https://crates.io/crates/alloc-stdlib/0.3.0
+cargo allocator-api2@0.2.22 | MIT OR Apache-2.0 | Mac,GNU,MSVC | 2 files | https://crates.io/crates/allocator-api2/0.2.22
 cargo anyhow@1.0.105 | MIT OR Apache-2.0 | Mac,GNU,MSVC | 2 files | https://crates.io/crates/anyhow/1.0.105
+cargo approx@0.5.1 | Apache-2.0 | Mac,GNU,MSVC | 1 files | https://crates.io/crates/approx/0.5.1
 cargo atomic-waker@1.1.2 | Apache-2.0 OR MIT | Mac,GNU,MSVC | 3 files | https://crates.io/crates/atomic-waker/1.1.2
 cargo auto-launch@0.6.1 | MIT | Mac,GNU,MSVC | 1 files | https://crates.io/crates/auto-launch/0.6.1
 cargo autocfg@1.5.2 | Apache-2.0 OR MIT | Mac,GNU,MSVC | 2 files | https://crates.io/crates/autocfg/1.5.2
@@ -24,6 +26,7 @@ cargo block2@0.6.2 | MIT | Mac | 0 files | https://crates.io/crates/block2/0.6.2
 cargo brotli-decompressor@6.4.2 | BSD-3-Clause/MIT | Mac,GNU,MSVC | 1 files | https://crates.io/crates/brotli-decompressor/6.4.2
 cargo brotli@9.1.6 | BSD-3-Clause AND MIT | Mac,GNU,MSVC | 2 files | https://crates.io/crates/brotli/9.1.6
 cargo bs58@0.5.1 | MIT/Apache-2.0 | Mac,GNU,MSVC | 2 files | https://crates.io/crates/bs58/0.5.1
+cargo by_address@1.2.1 | MIT OR Apache-2.0 | Mac,GNU,MSVC | 2 files | https://crates.io/crates/by_address/1.2.1
 cargo bytemuck@1.25.2 | Zlib OR Apache-2.0 OR MIT | Mac,GNU,MSVC | 3 files | https://crates.io/crates/bytemuck/1.25.2
 cargo byteorder-lite@0.1.0 | Unlicense OR MIT | Mac,GNU,MSVC | 2 files | https://crates.io/crates/byteorder-lite/0.1.0
 cargo byteorder@1.5.1 | Unlicense OR MIT | Mac,GNU,MSVC | 3 files | https://crates.io/crates/byteorder/1.5.1
@@ -32,6 +35,7 @@ cargo camino@1.2.6 | MIT OR Apache-2.0 | Mac,GNU,MSVC | 2 files | https://crates
 cargo cargo-platform@0.1.9 | MIT OR Apache-2.0 | Mac,GNU,MSVC | 2 files | https://crates.io/crates/cargo-platform/0.1.9
 cargo cargo_metadata@0.19.2 | MIT | Mac,GNU,MSVC | 1 files | https://crates.io/crates/cargo_metadata/0.19.2
 cargo cargo_toml@1.0.1 | Apache-2.0 OR MIT | Mac,GNU,MSVC | 1 files | https://crates.io/crates/cargo_toml/1.0.1
+cargo castaway@0.2.4 | MIT | Mac,GNU,MSVC | 1 files | https://crates.io/crates/castaway/0.2.4
 cargo cc@1.14.0 | MIT OR Apache-2.0 | Mac,GNU,MSVC | 2 files | https://crates.io/crates/cc/1.14.0
 cargo cfb@0.14.0 | MIT | Mac,GNU,MSVC | 1 files | https://crates.io/crates/cfb/0.14.0
 cargo cfg-if@1.0.5 | MIT OR Apache-2.0 | Mac,GNU,MSVC | 2 files | https://crates.io/crates/cfg-if/1.0.5
@@ -41,8 +45,10 @@ cargo chacha20@0.9.1 | Apache-2.0 OR MIT | Mac,GNU,MSVC | 2 files | https://crat
 cargo chacha20poly1305@0.10.1 | Apache-2.0 OR MIT | Mac,GNU,MSVC | 2 files | https://crates.io/crates/chacha20poly1305/0.10.1
 cargo chrono@0.4.46 | MIT OR Apache-2.0 | Mac,GNU,MSVC | 1 files | https://crates.io/crates/chrono/0.4.46
 cargo cipher@0.4.4 | MIT OR Apache-2.0 | Mac,GNU,MSVC | 2 files | https://crates.io/crates/cipher/0.4.4
+cargo compact_str@0.9.1 | MIT | Mac,GNU,MSVC | 1 files | https://crates.io/crates/compact_str/0.9.1
 cargo const-oid@0.10.3 | Apache-2.0 OR MIT | Mac,GNU,MSVC | 2 files | https://crates.io/crates/const-oid/0.10.3
 cargo constant_time_eq@0.6.2 | CC0-1.0 OR MIT-0 OR Apache-2.0 | GNU,MSVC | 3 files | https://crates.io/crates/constant_time_eq/0.6.2
+cargo convert_case@0.10.0 | MIT | Mac,GNU,MSVC | 1 files | https://crates.io/crates/convert_case/0.10.0
 cargo cookie@0.18.4 | MIT OR Apache-2.0 | Mac,GNU,MSVC | 2 files | https://crates.io/crates/cookie/0.18.4
 cargo core-foundation-sys@0.8.7 | MIT OR Apache-2.0 | Mac | 2 files | https://crates.io/crates/core-foundation-sys/0.8.7
 cargo core-foundation@0.10.1 | MIT OR Apache-2.0 | Mac | 2 files | https://crates.io/crates/core-foundation/0.10.1
@@ -55,6 +61,8 @@ cargo crash-handler@0.8.1 | MIT OR Apache-2.0 | Mac,GNU,MSVC | 2 files | https:/
 cargo crc32fast@1.5.6 | MIT OR Apache-2.0 | Mac,GNU,MSVC | 2 files | https://crates.io/crates/crc32fast/1.5.6
 cargo crossbeam-channel@0.5.17 | MIT OR Apache-2.0 | Mac,GNU,MSVC | 3 files | https://crates.io/crates/crossbeam-channel/0.5.17
 cargo crossbeam-utils@0.8.23 | MIT OR Apache-2.0 | Mac,GNU,MSVC | 2 files | https://crates.io/crates/crossbeam-utils/0.8.23
+cargo crossterm@0.29.0 | MIT | Mac,GNU,MSVC | 1 files | https://crates.io/crates/crossterm/0.29.0
+cargo crossterm_winapi@0.9.1 | MIT | GNU,MSVC | 1 files | https://crates.io/crates/crossterm_winapi/0.9.1
 cargo crypto-common@0.1.7 | MIT OR Apache-2.0 | Mac,GNU,MSVC | 2 files | https://crates.io/crates/crypto-common/0.1.7
 cargo crypto-common@0.2.2 | MIT OR Apache-2.0 | Mac,GNU,MSVC | 2 files | https://crates.io/crates/crypto-common/0.2.2
 cargo cssparser-macros@0.7.1 | MPL-2.0 | Mac,GNU,MSVC | 1 files | https://crates.io/crates/cssparser-macros/0.7.1
@@ -75,12 +83,14 @@ cargo dirs@6.0.0 | MIT OR Apache-2.0 | Mac | 2 files | https://crates.io/crates/
 cargo dirs@7.0.0 | MIT OR Apache-2.0 | Mac,GNU,MSVC | 2 files | https://crates.io/crates/dirs/7.0.0
 cargo dispatch2@0.3.1 | Zlib OR Apache-2.0 OR MIT | Mac | 0 files | https://crates.io/crates/dispatch2/0.3.1
 cargo displaydoc@0.2.7 | MIT OR Apache-2.0 | Mac,GNU,MSVC | 2 files | https://crates.io/crates/displaydoc/0.2.7
+cargo document-features@0.2.12 | MIT OR Apache-2.0 | Mac,GNU,MSVC | 2 files | https://crates.io/crates/document-features/0.2.12
 cargo dom_query@0.28.0 | MIT | Mac,GNU,MSVC | 1 files | https://crates.io/crates/dom_query/0.28.0
 cargo dpi@0.1.2 | Apache-2.0 AND MIT | Mac,GNU,MSVC | 2 files | https://crates.io/crates/dpi/0.1.2
 cargo dtoa-short@0.3.5 | MPL-2.0 | Mac,GNU,MSVC | 1 files | https://crates.io/crates/dtoa-short/0.3.5
 cargo dtoa@1.0.11 | MIT OR Apache-2.0 | Mac,GNU,MSVC | 2 files | https://crates.io/crates/dtoa/1.0.11
 cargo dunce@1.0.5 | CC0-1.0 OR MIT-0 OR Apache-2.0 | Mac,GNU,MSVC | 1 files | https://crates.io/crates/dunce/1.0.5
 cargo dyn-clone@1.0.20 | MIT OR Apache-2.0 | Mac,GNU,MSVC | 2 files | https://crates.io/crates/dyn-clone/1.0.20
+cargo either@1.19.0 | MIT OR Apache-2.0 | Mac,GNU,MSVC | 2 files | https://crates.io/crates/either/1.19.0
 cargo embed-resource@3.0.12 | MIT | Mac,GNU,MSVC | 1 files | https://crates.io/crates/embed-resource/3.0.12
 cargo embed_plist@1.2.2 | MIT OR Apache-2.0 | Mac | 2 files | https://crates.io/crates/embed_plist/1.2.2
 cargo equivalent@1.0.3 | Apache-2.0 OR MIT | Mac,GNU,MSVC | 2 files | https://crates.io/crates/equivalent/1.0.3
@@ -142,9 +152,12 @@ cargo idna_adapter@1.2.2 | Apache-2.0 OR MIT | Mac,GNU,MSVC | 2 files | https://
 cargo image@0.25.10 | MIT OR Apache-2.0 | Mac,GNU,MSVC | 2 files | https://crates.io/crates/image/0.25.10
 cargo indexmap@1.9.3 | Apache-2.0 OR MIT | Mac,GNU,MSVC | 2 files | https://crates.io/crates/indexmap/1.9.3
 cargo indexmap@2.15.0 | Apache-2.0 OR MIT | Mac,GNU,MSVC | 2 files | https://crates.io/crates/indexmap/2.15.0
+cargo indoc@2.0.9 | MIT OR Apache-2.0 | Mac,GNU,MSVC | 2 files | https://crates.io/crates/indoc/2.0.9
 cargo infer@0.22.0 | MIT | Mac,GNU,MSVC | 1 files | https://crates.io/crates/infer/0.22.0
 cargo inout@0.1.4 | MIT OR Apache-2.0 | Mac,GNU,MSVC | 2 files | https://crates.io/crates/inout/0.1.4
+cargo instability@0.3.14 | MIT | Mac,GNU,MSVC | 1 files | https://crates.io/crates/instability/0.3.14
 cargo ipnet@2.12.3 | MIT OR Apache-2.0 | Mac,GNU,MSVC | 2 files | https://crates.io/crates/ipnet/2.12.3
+cargo itertools@0.14.0 | MIT OR Apache-2.0 | Mac,GNU,MSVC | 2 files | https://crates.io/crates/itertools/0.14.0
 cargo itoa@1.0.19 | MIT OR Apache-2.0 | Mac,GNU,MSVC | 2 files | https://crates.io/crates/itoa/1.0.19
 cargo jiff-core@0.1.8 | Unlicense OR MIT | Mac,GNU,MSVC | 3 files | https://crates.io/crates/jiff-core/0.1.8
 cargo jiff-core@1.1.1 | Unlicense OR MIT | Mac,GNU,MSVC | 3 files | https://crates.io/crates/jiff-core/1.1.1
@@ -157,13 +170,18 @@ cargo jiff@1.1.1 | Unlicense OR MIT | Mac,GNU,MSVC | 3 files | https://crates.io
 cargo json-patch@4.2.0 | MIT/Apache-2.0 | Mac,GNU,MSVC | 2 files | https://crates.io/crates/json-patch/4.2.0
 cargo jsonc-parser@0.32.4 | MIT | Mac,GNU,MSVC | 1 files | https://crates.io/crates/jsonc-parser/0.32.4
 cargo jsonptr@0.7.1 | MIT OR Apache-2.0 | Mac,GNU,MSVC | 2 files | https://crates.io/crates/jsonptr/0.7.1
+cargo kasuari@0.4.16 | MIT OR Apache-2.0 | Mac,GNU,MSVC | 2 files | https://crates.io/crates/kasuari/0.4.16
 cargo keyboard-types@0.7.0 | MIT OR Apache-2.0 | Mac,GNU,MSVC | 2 files | https://crates.io/crates/keyboard-types/0.7.0
 cargo keyboard-types@0.8.3 | MIT OR Apache-2.0 | Mac,GNU,MSVC | 2 files | https://crates.io/crates/keyboard-types/0.8.3
 cargo libc@0.2.191 | MIT OR Apache-2.0 | Mac,GNU,MSVC | 2 files | https://crates.io/crates/libc/0.2.191
+cargo libm@0.2.16 | MIT | Mac,GNU,MSVC | 1 files | https://crates.io/crates/libm/0.2.16
 cargo libsqlite3-sys@0.41.0 | MIT | Mac,GNU,MSVC | 1 files | https://crates.io/crates/libsqlite3-sys/0.41.0
+cargo line-clipping@0.3.9 | MIT OR Apache-2.0 | Mac,GNU,MSVC | 2 files | https://crates.io/crates/line-clipping/0.3.9
 cargo litemap@0.8.3 | Unicode-3.0 | Mac,GNU,MSVC | 1 files | https://crates.io/crates/litemap/0.8.3
+cargo litrs@1.1.0 | MIT OR Apache-2.0 | Mac,GNU,MSVC | 2 files | https://crates.io/crates/litrs/1.1.0
 cargo lock_api@0.4.14 | MIT OR Apache-2.0 | Mac,GNU,MSVC | 2 files | https://crates.io/crates/lock_api/0.4.14
 cargo log@0.4.35 | MIT OR Apache-2.0 | Mac,GNU,MSVC | 2 files | https://crates.io/crates/log/0.4.35
+cargo lru@0.18.5 | MIT | Mac,GNU,MSVC | 1 files | https://crates.io/crates/lru/0.18.5
 cargo mac-notification-sys@0.6.16 | MIT/Apache-2.0 | Mac | 0 files | https://crates.io/crates/mac-notification-sys/0.6.16
 cargo mach2@0.6.0 | BSD-2-Clause OR MIT OR Apache-2.0 | Mac | 3 files | https://crates.io/crates/mach2/0.6.0
 cargo markup5ever@0.39.0 | MIT OR Apache-2.0 | Mac,GNU,MSVC | 2 files | https://crates.io/crates/markup5ever/0.39.0
@@ -182,6 +200,7 @@ cargo nix@0.31.4 | MIT | Mac | 1 files | https://crates.io/crates/nix/0.31.4
 cargo notify-rust@4.19.0 | MIT OR Apache-2.0 | Mac,GNU,MSVC | 2 files | https://crates.io/crates/notify-rust/4.19.0
 cargo num-conv@0.2.2 | MIT OR Apache-2.0 | Mac,GNU,MSVC | 2 files | https://crates.io/crates/num-conv/0.2.2
 cargo num-traits@0.2.19 | MIT OR Apache-2.0 | Mac,GNU,MSVC | 2 files | https://crates.io/crates/num-traits/0.2.19
+cargo num_threads@0.1.8 | MIT OR Apache-2.0 | Mac | 2 files | https://crates.io/crates/num_threads/0.1.8
 cargo objc2-app-kit@0.3.2 | Zlib OR Apache-2.0 OR MIT | Mac | 0 files | https://crates.io/crates/objc2-app-kit/0.3.2
 cargo objc2-core-foundation@0.3.2 | Zlib OR Apache-2.0 OR MIT | Mac | 0 files | https://crates.io/crates/objc2-core-foundation/0.3.2
 cargo objc2-core-graphics@0.3.2 | Zlib OR Apache-2.0 OR MIT | Mac | 0 files | https://crates.io/crates/objc2-core-graphics/0.3.2
@@ -201,6 +220,9 @@ cargo open@5.4.5 | MIT | Mac,GNU,MSVC | 1 files | https://crates.io/crates/open/
 cargo option-ext@0.2.0 | MPL-2.0 | Mac,GNU,MSVC | 1 files | https://crates.io/crates/option-ext/0.2.0
 cargo os_info@3.15.0 | MIT | Mac | 1 files | https://crates.io/crates/os_info/3.15.0
 cargo osakit@0.3.1 | MIT OR Apache-2.0 | Mac | 2 files | https://crates.io/crates/osakit/0.3.1
+cargo palette@0.7.7 | MIT OR Apache-2.0 | Mac,GNU,MSVC | 2 files | https://crates.io/crates/palette/0.7.7
+cargo palette_derive@0.7.7 | MIT OR Apache-2.0 | Mac,GNU,MSVC | 2 files | https://crates.io/crates/palette_derive/0.7.7
+cargo palette_math@0.7.7 | MIT OR Apache-2.0 | Mac,GNU,MSVC | 2 files | https://crates.io/crates/palette_math/0.7.7
 cargo parking_lot@0.12.5 | MIT OR Apache-2.0 | Mac,GNU,MSVC | 2 files | https://crates.io/crates/parking_lot/0.12.5
 cargo parking_lot_core@0.9.12 | MIT OR Apache-2.0 | Mac,GNU,MSVC | 2 files | https://crates.io/crates/parking_lot_core/0.9.12
 cargo percent-encoding@2.3.2 | MIT OR Apache-2.0 | Mac,GNU,MSVC | 2 files | https://crates.io/crates/percent-encoding/2.3.2
@@ -214,6 +236,7 @@ cargo pkg-config@0.3.34 | MIT OR Apache-2.0 | Mac,GNU,MSVC | 2 files | https://c
 cargo plist@1.10.5 | MIT | Mac,GNU,MSVC | 1 files | https://crates.io/crates/plist/1.10.5
 cargo png@0.18.1 | MIT OR Apache-2.0 | Mac,GNU,MSVC | 2 files | https://crates.io/crates/png/0.18.1
 cargo poly1305@0.8.0 | Apache-2.0 OR MIT | Mac,GNU,MSVC | 2 files | https://crates.io/crates/poly1305/0.8.0
+cargo portable-atomic@1.15.0 | Apache-2.0 OR MIT | Mac,GNU,MSVC | 2 files | https://crates.io/crates/portable-atomic/1.15.0
 cargo potential_utf@0.1.6 | Unicode-3.0 | Mac,GNU,MSVC | 1 files | https://crates.io/crates/potential_utf/0.1.6
 cargo powerfmt@0.2.1 | MIT OR Apache-2.0 | Mac,GNU,MSVC | 2 files | https://crates.io/crates/powerfmt/0.2.1
 cargo ppv-lite86@0.2.21 | MIT OR Apache-2.0 | Mac,GNU,MSVC | 2 files | https://crates.io/crates/ppv-lite86/0.2.21
@@ -227,6 +250,10 @@ cargo rand@0.8.8 | MIT OR Apache-2.0 | Mac,GNU,MSVC | 2 files | https://crates.i
 cargo rand_chacha@0.3.1 | MIT OR Apache-2.0 | Mac,GNU,MSVC | 2 files | https://crates.io/crates/rand_chacha/0.3.1
 cargo rand_core@0.10.1 | MIT OR Apache-2.0 | Mac,GNU,MSVC | 2 files | https://crates.io/crates/rand_core/0.10.1
 cargo rand_core@0.6.4 | MIT OR Apache-2.0 | Mac,GNU,MSVC | 2 files | https://crates.io/crates/rand_core/0.6.4
+cargo ratatui-core@0.1.2 | MIT | Mac,GNU,MSVC | 1 files | https://crates.io/crates/ratatui-core/0.1.2
+cargo ratatui-crossterm@0.1.2 | MIT | Mac,GNU,MSVC | 1 files | https://crates.io/crates/ratatui-crossterm/0.1.2
+cargo ratatui-widgets@0.3.2 | MIT | Mac,GNU,MSVC | 1 files | https://crates.io/crates/ratatui-widgets/0.3.2
+cargo ratatui@0.30.2 | MIT | Mac,GNU,MSVC | 1 files | https://crates.io/crates/ratatui/0.30.2
 cargo raw-window-handle@0.6.2 | MIT OR Apache-2.0 OR Zlib | Mac,GNU,MSVC | 3 files | https://crates.io/crates/raw-window-handle/0.6.2
 cargo ref-cast-impl@1.0.27 | MIT OR Apache-2.0 | Mac,GNU,MSVC | 2 files | https://crates.io/crates/ref-cast-impl/1.0.27
 cargo ref-cast@1.0.27 | MIT OR Apache-2.0 | Mac,GNU,MSVC | 2 files | https://crates.io/crates/ref-cast/1.0.27
@@ -237,6 +264,9 @@ cargo reqwest@0.12.28 | MIT OR Apache-2.0 | Mac,GNU,MSVC | 2 files | https://cra
 cargo reqwest@0.13.5 | MIT OR Apache-2.0 | Mac,GNU,MSVC | 2 files | https://crates.io/crates/reqwest/0.13.5
 cargo rfd@0.17.2 | MIT | Mac,GNU,MSVC | 1 files | https://crates.io/crates/rfd/0.17.2
 cargo ring@0.17.14 | Apache-2.0 AND ISC | Mac,GNU,MSVC | 3 files | https://crates.io/crates/ring/0.17.14
+cargo rquickjs-core@0.15.0 | MIT | Mac,GNU,MSVC | 0 files | https://crates.io/crates/rquickjs-core/0.15.0
+cargo rquickjs-sys@0.15.0 | MIT | Mac,GNU,MSVC | 1 files | https://crates.io/crates/rquickjs-sys/0.15.0
+cargo rquickjs@0.15.0 | MIT | Mac,GNU,MSVC | 1 files | https://crates.io/crates/rquickjs/0.15.0
 cargo rusqlite@0.44.0 | MIT | Mac,GNU,MSVC | 1 files | https://crates.io/crates/rusqlite/0.44.0
 cargo rustc-hash@2.1.5 | Apache-2.0 OR MIT | Mac,GNU,MSVC | 2 files | https://crates.io/crates/rustc-hash/2.1.5
 cargo rustc_version@0.4.1 | MIT OR Apache-2.0 | Mac,GNU,MSVC | 2 files | https://crates.io/crates/rustc_version/0.4.1
@@ -245,7 +275,7 @@ cargo rustls-pki-types@1.16.0 | MIT OR Apache-2.0 | Mac,GNU,MSVC | 2 files | htt
 cargo rustls-platform-verifier@0.7.1 | MIT OR Apache-2.0 | Mac,GNU,MSVC | 2 files | https://crates.io/crates/rustls-platform-verifier/0.7.1
 cargo rustls-webpki@0.103.17 | ISC | Mac,GNU,MSVC | 1 files | https://crates.io/crates/rustls-webpki/0.103.17
 cargo rustls@0.23.49 | Apache-2.0 OR ISC OR MIT | Mac,GNU,MSVC | 3 files | https://crates.io/crates/rustls/0.23.49
-cargo rustversion@1.0.23 | MIT OR Apache-2.0 | GNU,MSVC | 2 files | https://crates.io/crates/rustversion/1.0.23
+cargo rustversion@1.0.23 | MIT OR Apache-2.0 | Mac,GNU,MSVC | 2 files | https://crates.io/crates/rustversion/1.0.23
 cargo ruzstd@0.9.1 | MIT | Mac,GNU,MSVC | 1 files | https://crates.io/crates/ruzstd/0.9.1
 cargo ryu@1.0.23 | Apache-2.0 OR BSL-1.0 | Mac,GNU,MSVC | 2 files | https://crates.io/crates/ryu/1.0.23
 cargo same-file@1.0.6 | Unlicense/MIT | Mac,GNU,MSVC | 3 files | https://crates.io/crates/same-file/1.0.6
@@ -277,7 +307,9 @@ cargo servo_arc@0.4.3 | MIT OR Apache-2.0 | Mac,GNU,MSVC | 2 files | https://cra
 cargo sha2@0.10.9 | MIT OR Apache-2.0 | Mac,GNU,MSVC | 2 files | https://crates.io/crates/sha2/0.10.9
 cargo sha2@0.11.3 | MIT OR Apache-2.0 | Mac,GNU,MSVC | 2 files | https://crates.io/crates/sha2/0.11.3
 cargo shlex@2.0.1 | MIT OR Apache-2.0 | Mac,GNU,MSVC | 2 files | https://crates.io/crates/shlex/2.0.1
+cargo signal-hook-mio@0.2.5 | MIT OR Apache-2.0 | Mac | 2 files | https://crates.io/crates/signal-hook-mio/0.2.5
 cargo signal-hook-registry@1.4.9 | MIT OR Apache-2.0 | Mac | 2 files | https://crates.io/crates/signal-hook-registry/1.4.9
+cargo signal-hook@0.3.18 | Apache-2.0/MIT | Mac | 2 files | https://crates.io/crates/signal-hook/0.3.18
 cargo simd-adler32@0.3.10 | MIT | Mac,GNU,MSVC | 1 files | https://crates.io/crates/simd-adler32/0.3.10
 cargo siphasher@1.0.5 | MIT OR Apache-2.0 | Mac,GNU,MSVC | 3 files | https://crates.io/crates/siphasher/1.0.5
 cargo slab@0.4.12 | MIT | Mac,GNU,MSVC | 1 files | https://crates.io/crates/slab/0.4.12
@@ -286,10 +318,13 @@ cargo smappservice-rs@0.1.3 | MIT | Mac | 1 files | https://crates.io/crates/sma
 cargo socket2@0.6.7 | MIT OR Apache-2.0 | Mac,GNU,MSVC | 2 files | https://crates.io/crates/socket2/0.6.7
 cargo softbuffer@0.4.8 | MIT OR Apache-2.0 | GNU,MSVC | 2 files | https://crates.io/crates/softbuffer/0.4.8
 cargo stable_deref_trait@1.2.1 | MIT OR Apache-2.0 | Mac,GNU,MSVC | 2 files | https://crates.io/crates/stable_deref_trait/1.2.1
+cargo static_assertions@1.1.0 | MIT OR Apache-2.0 | Mac,GNU,MSVC | 2 files | https://crates.io/crates/static_assertions/1.1.0
 cargo static_vcruntime@3.0.0 | MIT OR Apache-2.0 OR Zlib | Mac,GNU,MSVC | 4 files | https://crates.io/crates/static_vcruntime/3.0.0
 cargo string_cache@0.9.0 | MIT OR Apache-2.0 | Mac,GNU,MSVC | 2 files | https://crates.io/crates/string_cache/0.9.0
 cargo string_cache_codegen@0.6.1 | MIT OR Apache-2.0 | Mac,GNU,MSVC | 2 files | https://crates.io/crates/string_cache_codegen/0.6.1
 cargo strsim@0.11.1 | MIT | Mac,GNU,MSVC | 1 files | https://crates.io/crates/strsim/0.11.1
+cargo strum@0.28.0 | MIT | Mac,GNU,MSVC | 1 files | https://crates.io/crates/strum/0.28.0
+cargo strum_macros@0.28.0 | MIT | Mac,GNU,MSVC | 1 files | https://crates.io/crates/strum_macros/0.28.0
 cargo subtle@2.6.1 | BSD-3-Clause | Mac,GNU,MSVC | 1 files | https://crates.io/crates/subtle/2.6.1
 cargo swift-rs@1.0.9 | MIT OR Apache-2.0 | Mac | 2 files | https://crates.io/crates/swift-rs/1.0.9
 cargo syn@2.0.119 | MIT OR Apache-2.0 | Mac,GNU,MSVC | 2 files | https://crates.io/crates/syn/2.0.119
@@ -348,6 +383,8 @@ cargo typenum@1.20.1 | MIT OR Apache-2.0 | Mac,GNU,MSVC | 3 files | https://crat
 cargo unicase@2.10.0 | MIT OR Apache-2.0 | Mac,GNU,MSVC | 2 files | https://crates.io/crates/unicase/2.10.0
 cargo unicode-ident@1.0.27 | (MIT OR Apache-2.0) AND Unicode-3.0 | Mac,GNU,MSVC | 3 files | https://crates.io/crates/unicode-ident/1.0.27
 cargo unicode-segmentation@1.14.0 | MIT OR Apache-2.0 | Mac,GNU,MSVC | 2 files | https://crates.io/crates/unicode-segmentation/1.14.0
+cargo unicode-truncate@2.0.1 | MIT OR Apache-2.0 | Mac,GNU,MSVC | 2 files | https://crates.io/crates/unicode-truncate/2.0.1
+cargo unicode-width@0.2.3 | MIT OR Apache-2.0 | Mac,GNU,MSVC | 2 files | https://crates.io/crates/unicode-width/0.2.3
 cargo universal-hash@0.5.1 | MIT OR Apache-2.0 | Mac,GNU,MSVC | 2 files | https://crates.io/crates/universal-hash/0.5.1
 cargo untrusted@0.9.0 | ISC | Mac,GNU,MSVC | 1 files | https://crates.io/crates/untrusted/0.9.0
 cargo url@2.5.9 | MIT OR Apache-2.0 | Mac,GNU,MSVC | 2 files | https://crates.io/crates/url/2.5.9

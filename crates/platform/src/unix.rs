@@ -4,7 +4,7 @@ use std::{
         fs::{FileTypeExt, PermissionsExt},
         net::{UnixListener, UnixStream},
     },
-    time::Duration,
+    time::{Duration, Instant},
 };
 fn endpoint(dir: &Path) -> PathBuf {
     dir.join("crew.sock")
@@ -77,10 +77,12 @@ fn carry(
     if !user_owned(&stream) {
         return Err(denied());
     }
+    // Both before anything is sent: macOS refuses this once the answer is
+    // there and the other side is done, and on a busy computer it can be.
     stream.set_write_timeout(Some(hand))?;
+    stream.set_read_timeout(Some(wait))?;
     stream.write_all(bytes)?;
     stream.shutdown(std::net::Shutdown::Write)?;
-    stream.set_read_timeout(Some(wait))?;
     let mut reply = Vec::new();
     stream.take(most as u64 + 1).read_to_end(&mut reply)?;
     if reply.is_empty() || reply.len() > most {
@@ -100,7 +102,7 @@ pub fn serve(dir: &Path, mut answer: impl FnMut(&[u8]) -> Option<Vec<u8>>) -> io
     for incoming in listener.incoming() {
         let Ok(stream) = incoming else { continue };
         let limits = (Duration::from_millis(40), Duration::from_millis(200));
-        reply(stream, limits, (MAX_PACKET, MAX_REPLY), &mut answer)
+        reply(stream, None, limits, (MAX_PACKET, MAX_REPLY), &mut answer)
     }
     Ok(())
 }
@@ -108,6 +110,14 @@ pub fn serve(dir: &Path, mut answer: impl FnMut(&[u8]) -> Option<Vec<u8>>) -> io
 /// because taking a picture lasts seconds.
 pub fn serve_wide(
     dir: &Path,
+    answer: impl Fn(&[u8]) -> Option<Vec<u8>> + Send + Sync + 'static,
+) -> io::Result<()> {
+    serve_many(dir, WIDE_AT_ONCE, answer)
+}
+/// The same for as many at once as this says. One more is turned away.
+pub fn serve_many(
+    dir: &Path,
+    at_once: usize,
     answer: impl Fn(&[u8]) -> Option<Vec<u8>> + Send + Sync + 'static,
 ) -> io::Result<()> {
     use std::sync::{
@@ -118,7 +128,7 @@ pub fn serve_wide(
     let (answer, busy) = (Arc::new(answer), Arc::new(AtomicUsize::new(0)));
     for incoming in listener.incoming() {
         let Ok(stream) = incoming else { continue };
-        if busy.load(Ordering::Acquire) >= WIDE_AT_ONCE {
+        if busy.load(Ordering::Acquire) >= at_once {
             continue;
         }
         busy.fetch_add(1, Ordering::AcqRel);
@@ -126,7 +136,11 @@ pub fn serve_wide(
         std::thread::spawn(move || {
             let run = std::panic::AssertUnwindSafe(|| {
                 let sizes = (WIDE_PACKET, WIDE_REPLY);
-                reply(stream, (WIDE_HAND, WIDE_HAND), sizes, &mut |b| answer(b))
+                // A few bytes now and then would hold this place for ever.
+                let until = Some(Instant::now() + WIDE_HAND);
+                reply(stream, until, (WIDE_HAND, WIDE_HAND), sizes, &mut |b| {
+                    answer(b)
+                })
             });
             let _ = std::panic::catch_unwind(run);
             busy.fetch_sub(1, Ordering::AcqRel);
@@ -134,19 +148,36 @@ pub fn serve_wide(
     }
     Ok(())
 }
+/// Reads a request to its end. Each part of it may take `each`, and all of it
+/// no longer than `until`.
+fn request(stream: &UnixStream, until: Option<Instant>, each: Duration, most: usize) -> Vec<u8> {
+    let (mut data, mut part) = (Vec::new(), [0; 16 * 1024]);
+    loop {
+        let left = until.map_or(each, |u| u.saturating_duration_since(Instant::now()));
+        if left.is_zero() || stream.set_read_timeout(Some(left.min(each))).is_err() {
+            return Vec::new();
+        }
+        match (&mut &*stream).read(&mut part) {
+            Ok(0) => return data,
+            Ok(n) if data.len() + n <= most => data.extend_from_slice(&part[..n]),
+            Err(e) if e.kind() == io::ErrorKind::Interrupted => {}
+            _ => return Vec::new(),
+        }
+    }
+}
 /// Reads one request of this user's and writes what comes back.
 fn reply(
     mut stream: UnixStream,
+    until: Option<Instant>,
     (read, write): (Duration, Duration),
     (most, largest): (usize, usize),
     answer: &mut dyn FnMut(&[u8]) -> Option<Vec<u8>>,
 ) {
-    if !user_owned(&stream) || stream.set_read_timeout(Some(read)).is_err() {
+    if !user_owned(&stream) {
         return;
     }
-    let mut data = Vec::new();
-    let got = (&stream).take(most as u64 + 1).read_to_end(&mut data);
-    if got.is_err() || data.is_empty() || data.len() > most {
+    let data = request(&stream, until, read, most);
+    if data.is_empty() {
         return;
     }
     if let Some(out) = answer(&data).filter(|b| b.len() <= largest) {
@@ -202,5 +233,84 @@ mod tests {
         assert_eq!(slow.join().unwrap(), b"late");
         assert!(exchange_wide(&dir, &vec![7u8; WIDE_PACKET + 1]).is_err());
         assert!(exchange_wide(&dir, b"").is_err());
+    }
+    #[test]
+    fn as_many_are_answered_at_once_as_were_asked_for_and_a_dawdler_is_let_go() {
+        let temp = tempfile::Builder::new()
+            .prefix("vb")
+            .tempdir_in("/tmp")
+            .unwrap();
+        let dir = temp.path().join("m");
+        let at = dir.clone();
+        std::thread::spawn(move || {
+            serve_many(&at, 8, |b| {
+                std::thread::sleep(Duration::from_millis(300));
+                Some(b.to_vec())
+            })
+        });
+        while !endpoint(&dir).exists() {
+            std::thread::sleep(Duration::from_millis(5))
+        }
+        let started = Instant::now();
+        std::thread::scope(|all| {
+            for i in 1..=8u8 {
+                let dir = &dir;
+                all.spawn(move || assert_eq!(exchange_wide(dir, &[i]).unwrap(), [i]));
+            }
+        });
+        assert!(started.elapsed() < Duration::from_millis(1500));
+        // One byte after another, each in time but never done.
+        let mut slow = UnixStream::connect(endpoint(&dir)).unwrap();
+        let started = Instant::now();
+        while slow.write_all(b"x").is_ok() && started.elapsed() < WIDE_HAND * 2 {
+            std::thread::sleep(Duration::from_millis(200))
+        }
+        assert!(started.elapsed() < WIDE_HAND + Duration::from_secs(2));
+        // More than fits is refused before all of it was taken.
+        let mut large = UnixStream::connect(endpoint(&dir)).unwrap();
+        let piece = vec![7u8; 64 * 1024];
+        assert!((0..64).any(|_| large.write_all(&piece).is_err()));
+        assert_eq!(exchange_wide(&dir, b"on").unwrap(), b"on");
+    }
+    #[test]
+    fn an_answer_that_is_there_before_it_is_waited_for_still_counts() {
+        use std::sync::atomic::{AtomicUsize, Ordering};
+        let temp = tempfile::Builder::new()
+            .prefix("vb")
+            .tempdir_in("/tmp")
+            .unwrap();
+        let dir = temp.path().join("f");
+        let at = dir.clone();
+        std::thread::spawn(move || serve_many(&at, usize::MAX, |b| Some(b.to_vec())));
+        while !endpoint(&dir).exists() {
+            std::thread::sleep(Duration::from_millis(5))
+        }
+        let (asked, lost) = (AtomicUsize::new(0), AtomicUsize::new(0));
+        let until = Instant::now() + Duration::from_secs(3);
+        std::thread::scope(|all| {
+            for _ in 0..48 {
+                all.spawn(|| {
+                    // Whoever asks is in the background and often loses its
+                    // turn between two steps. Whoever answers does not.
+                    #[cfg(target_os = "macos")]
+                    // SAFETY: a plain call, and only for this thread.
+                    unsafe {
+                        libc::setpriority(libc::PRIO_DARWIN_THREAD, 0, libc::PRIO_DARWIN_BG)
+                    };
+                    while Instant::now() < until {
+                        asked.fetch_add(1, Ordering::Relaxed);
+                        // Only this: being late is allowed on such a day. Who
+                        // loses its turn for as long as the other side waits
+                        // finds it gone, which has the same name.
+                        let began = Instant::now();
+                        let kind = exchange_wide(&dir, b"?").map_err(|e| e.kind());
+                        if kind == Err(io::ErrorKind::InvalidInput) && began.elapsed() < WIDE_HAND {
+                            lost.fetch_add(1, Ordering::Relaxed);
+                        }
+                    }
+                });
+            }
+        });
+        assert_eq!(lost.into_inner(), 0, "of {asked:?}");
     }
 }

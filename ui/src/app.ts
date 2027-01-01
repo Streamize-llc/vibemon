@@ -20,7 +20,8 @@ import { bindArrange, holdPaint } from './board/arrange'
 import { fullView, myBoard, ownWindow, teamBoard } from './board/board'
 import { askWork } from './board/hand'
 import { making, offer, prove } from './board/make'
-import { drafted, look } from './board/workshop'
+import { tell } from './board/terminal'
+import { drafted, greeted, look } from './board/workshop'
 import { detail, market } from './board/market'
 import { morph } from './board/morph'
 import { toneVars } from './board/tones'
@@ -364,6 +365,7 @@ const flags = (key: string) => {
       autoUpdate: s.autoUpdate,
       waiting: s.waiting,
       scripted: s.scripted,
+      outside: s.outside,
       personaShift: !S.R.persona.quiet,
       personalize: s.personalize,
     } as Record<string, boolean>
@@ -417,6 +419,12 @@ export function route(command: string): unknown {
       'win',
       'main',
       'hide',
+      // An update covers the sign-in page too.
+      'updateInstall',
+      'upOffer',
+      'upLater',
+      'upSeen',
+      'upSite',
     ].includes(k)
   )
     return
@@ -1246,6 +1254,7 @@ export async function start() {
   await on('buddy-refresh', (why) => {
     // A coding tool waits for the photographs.
     if (why.startsWith('proof:')) return S.win === 'main' ? void look(why.slice('proof:'.length)) : undefined
+    if (why.startsWith('terminal:')) return S.win === 'main' ? void tell(why.slice('terminal:'.length)) : undefined
     if (why === 'social')
       return void shell('account')
         .then(async (next) => {
@@ -1288,6 +1297,9 @@ export async function start() {
     if (S.win === 'main' && (why === 'work' || why.startsWith('kept:'))) carrySoon(shell)
     // This window saved it and already shows it.
     if (why === 'kept:' + S.win) return
+    // The small window reads everything when it opens. Until then a number
+    // that moves every few seconds is not worth a whole report.
+    if (why === 'now' && S.win === 'pop' && document.hidden) return
     const drawing = S.R.live.making
     void load().then((r) => {
       S.R = r
@@ -1299,6 +1311,7 @@ export async function start() {
       }
       if (S.win === 'main') {
         if (why === 'made') void made(drawing || S.R.board.open)
+        if (why === 'greeted') greeted(controller)
         if (why.startsWith('draft:')) drafted(controller, why.slice('draft:'.length), typing())
         void readTiles()
       }

@@ -75,6 +75,17 @@ fn locations() -> Vec<PathBuf> {
     }
     candidates
 }
+/// A Mac without these has a `git` that only opens a window to install them.
+#[cfg(target_os = "macos")]
+fn developer_tools() -> bool {
+    [
+        "/Library/Developer/CommandLineTools/usr/bin/git",
+        "/var/db/xcode_select_link/usr/bin/git",
+        "/Applications/Xcode.app/Contents/Developer/usr/bin/git",
+    ]
+    .iter()
+    .any(|p| Path::new(p).is_file())
+}
 pub fn locate(program: &str, selected: Option<&Path>) -> Result<PathBuf> {
     require(
         ["codex", "claude", "node", "git"].contains(&program),
@@ -102,6 +113,10 @@ pub fn locate(program: &str, selected: Option<&Path>) -> Result<PathBuf> {
                 continue;
             }
             if p.is_file() {
+                #[cfg(target_os = "macos")]
+                if p == Path::new("/usr/bin/git") && !developer_tools() {
+                    continue;
+                }
                 #[cfg(unix)]
                 {
                     use std::os::unix::fs::PermissionsExt;

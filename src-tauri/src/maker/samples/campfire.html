@@ -1,0 +1,72 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Campfire</title></head><body>
+<script>/*DOTS_JS*/</script>
+<script data-dots>
+dots(({ C, t, luck, comma, digits, old, num }) => {
+  const days = f => Math.max(0, Math.floor(num(f.streak?.days)))
+  const today = f => f.streak?.today === true
+  return {
+    name: ['Campfire', '모닥불'],
+    ask: ['Days in a row you built something', '며칠째 쉬지 않고 만들었나'],
+    say(f) {
+      const n = days(f)
+      if (n > 0) return [t(`The fire has burned for ${comma(n)} day${n === 1 ? '' : 's'}`, `${comma(n)}일째 불이 꺼지지 않았어요`), t(`${comma(n)} day${n === 1 ? '' : 's'} in a row`, `${comma(n)}일째 이어졌어요`), t(`${comma(n)} day${n === 1 ? '' : 's'}`, `${comma(n)}일째`)]
+      return f.streak ? [t('Work today and the fire is lit', '오늘 일하면 불이 붙어요'), t('Work today to light it', '오늘 일하면 붙어요'), t('Not lit yet', '아직 꺼져 있어요')] : [t('Not counted yet', '아직 세지 않았어요')]
+    },
+    rows: f => (days(f) ? [{ a: t('In a row', '이어진 날'), b: t(`${comma(days(f))} day${days(f) === 1 ? '' : 's'}`, `${comma(days(f))}일`), v: Math.min(1, days(f) / 30) }] : []),
+    draw(p, f) {
+      const n = days(f)
+      p.rect(0, 0, p.w, p.h, '#1d1812')
+      // Yesterday's fire is still warm. It wants wood before the day ends.
+      const y = p.head(this.say(f), C.cream, !n || old(f) ? '' : today(f) ? t('days with any work', '매일 한 번이라도 일한 날') : t('no wood yet today', '오늘은 아직이에요'), today(f) || old(f) ? C.sub : C.hot, old(f))
+      const floor = Math.max(4, Math.round((p.h - y) * 0.13))
+      const g = p.h - floor
+      const tall = p.h > p.w * 1.25
+      const cx = Math.round(p.w * (tall ? 0.42 : 0.6))
+      const hot = n ? Math.min(1, 0.45 + n / 40) * (today(f) ? 1 : 0.7) : 0
+      const H = Math.max(0, Math.min(g - y - 1, p.w) * hot)
+      const W = Math.max(3, n ? Math.min(p.w * (tall ? 0.28 : 0.17), H * 0.5) : Math.min(p.w * 0.12, 12))
+      // The light it gives, in two rings.
+      const far = H * 1.25 + Math.sin(p.t * 5) * 1.5
+      if (H > 2)
+        for (const [c, R] of [['#33220f', far], ['#4a2c14', far * 0.55]])
+          for (let j = Math.floor(y); j < g; j++) {
+            const half = 1.5 * Math.sqrt(Math.max(0, R * R - (j - g) ** 2))
+            if (half) p.rect(cx - half, j, 2 * half + 1, 1, c)
+          }
+      p.rect(0, g, p.w, floor, C.stone)
+      p.rect(0, g, p.w, 1, '#6a5a35')
+      // Flames: three tongues, each in three heats.
+      if (H > 2) {
+        for (const [c, k] of [[C.clay, 1], ['#f5a02f', 0.72], [C.yellow, 0.42]])
+          for (let i = -Math.floor(W); i <= W; i++) {
+            const u = i / W
+            const a = Math.max(0, 1 - u * u) * (0.62 + 0.38 * Math.abs(Math.sin(u * 3.6 + p.t * 2.3))) * (0.86 + 0.14 * Math.sin(p.t * 9 + i * 1.3))
+            const h = Math.abs(u) < k + 0.15 ? H * k * a : 0
+            p.rect(cx + i, g - h, 1, h, c)
+          }
+        for (let i = 0; i < 7; i++) {
+          const k = (p.t * 0.45 + luck(i * 3)) % 1
+          const at = g - H * 0.6 - k * H * 0.6
+          if (at >= y) p.dot(cx + (luck(i) - 0.5) * W * 2 + Math.sin(k * 6 + i) * 2, at, k < 0.6 ? C.yellow : C.clay)
+        }
+      } else
+        // Cold wood, and a little smoke.
+        for (let i = 0; i < 5; i++) {
+          const k = (p.t * 0.2 + i / 5) % 1
+          const at = g - 6 - k * Math.max(0, g - y - 8)
+          if (at > y) p.dot(cx + Math.sin(k * 7 + i) * 2.5, at, C.stone)
+        }
+      p.rect(cx - W - 2, g - 2, 2 * W + 5, 2, C.soil)
+      p.rect(cx - W * 0.6, g - 4, 1.2 * W, 2, '#5d371d')
+      const s = Math.max(1, tall ? 1 : Math.floor((g - y) / 26))
+      if (cx + W + 18 * s < p.w) p.bug(p.w - p.pad - 16 * s, g - 11 * s, s, C.cream)
+      if (!n) return
+      const text = String(n)
+      const z = tall ? p.fit(text, p.w * 0.6, p.h * 0.28) : p.fit(text, cx - W - p.pad - 5, (g - y) * 0.75)
+      if (tall || digits(text) * z <= cx - W - p.pad - 2) p.num(text, p.pad + 1, tall ? y + (p.cell ? 1 : 3) : g - 5 * z - 2, z, C.yellow)
+    },
+  }
+})
+</script>
+</body></html>

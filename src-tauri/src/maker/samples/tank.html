@@ -1,0 +1,67 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Allowance</title></head><body>
+<script>/*DOTS_JS*/</script>
+<script data-dots>
+dots(({ C, t, ago, digits, old, rows, num }) => {
+  const window = h => (h === 168 ? t('weekly', '일주일') : h === 24 ? t('daily', '하루') : h > 24 && h % 24 === 0 ? t(`${h / 24}-day`, `${h / 24}일`) : h > 0 ? t(`${h}-hour`, `${h}시간`) : '')
+  const name = l => String(l.tool ?? '').replace(/ Code$/, '') || 'AI'
+  // Once it has filled up again, what was left before says nothing any more.
+  const over = (f, l) => num(l.resets) > 0 && l.resets <= num(f.clock)
+  /** The one that runs out first leads. */
+  const split = f => {
+    const all = rows(f.limits).filter(l => Number.isFinite(l.left)).map(l => ({ ...l, left: Math.round(Math.max(0, Math.min(100, l.left))) }))
+    return [all.filter(l => !over(f, l)).sort((a, b) => a.left - b.left), all.filter(l => over(f, l))]
+  }
+  const back = (f, l) => (over(f, l) ? t('full again', '다시 찼어요') : num(l.resets) > 0 ? t(`back in ${ago(l.resets - num(f.clock))}`, `${ago(l.resets - num(f.clock))} 뒤 다시 참`) : String(l.resetText ?? ''))
+  const both = l => `${name(l)} ${window(num(l.window))}`.trim()
+  return {
+    name: ['Allowance', '한도'],
+    ask: ['How much AI you have left', 'AI를 얼마나 더 쓸 수 있나'],
+    say(f) {
+      const [now, past] = split(f)
+      const l = now[0]
+      if (!l && past.length) return [t('It has filled up since the last look', '마지막으로 본 뒤에 다시 찼어요'), t('Full again', '다시 찼어요')]
+      if (!l) return [t('No allowance on record yet', '아직 한도 기록이 없어요'), t('None yet', '기록이 없어요')]
+      if (!l.left) return [t(`${name(l)} is used up for now`, `${name(l)} 한도를 다 썼어요`), t('Used up', '다 썼어요')]
+      const w = window(num(l.window))
+      return [w ? t(`${name(l)}’s ${w} limit: ${l.left}% left`, `${name(l)} ${w} 한도가 ${l.left}% 남았어요`) : '', t(`${name(l)} has ${l.left}% left`, `${name(l)} 한도 ${l.left}% 남았어요`), t(`${l.left}% left`, `${l.left}% 남았어요`)].filter(Boolean)
+    },
+    rows: f => split(f).flat().map(l => (over(f, l) ? { a: both(l), b: back(f, l), words: true, v: 0 } : { a: both(l), b: [`${l.left}%`, back(f, l)].filter(Boolean).join(' · '), v: l.left / 100 })),
+    draw(p, f) {
+      const [now, past] = split(f)
+      const l = now[0]
+      p.rect(0, 0, p.w, p.h, C.deep)
+      const y = p.head(this.say(f), C.cream, l ? back(f, l) : '', C.sub, old(f))
+      // The others stand on a shelf below, where there is room for one.
+      const rest = [...now.slice(1), ...past]
+      const most = p.h >= (p.cell ? 40 : 56) && l ? Math.min(rest.length, Math.floor((p.h * 0.3) / p.line)) : 0
+      const g = p.h - (most ? most * p.line + 2 : 0)
+      // The height of the water is what is left.
+      const part = l ? l.left / 100 : past.length ? 1 : 0
+      const low = Math.round(g - (g - y - 9) * part)
+      const s = Math.max(1, Math.floor(Math.min(p.w / 56, (g - y) / 20)))
+      const up = Math.max(y, Math.min(low, g - 6))
+      const wave = x => up + Math.round(Math.sin(x * 0.16 + p.t * 1.8) * 1.2)
+      const bx = p.w - 16 * s - p.pad - 2 + Math.round(Math.sin(p.t * 0.6) * 2)
+      const by = wave(bx + 8 * s) - 8 * s
+      const under = p.edge + p.top
+      if (by > under) p.bug(bx, by, s, C.cream)
+      if (l || past.length) for (let x = 0; x < p.w; x++) p.rect(x, wave(x), 1, g - wave(x), C.yellow)
+      else p.rect(0, g - 3, p.w, 3, C.stone)
+      if (by <= under) p.bug(bx, Math.max(by, under), 1, C.cream)
+      if (l && l.left) for (let i = 0; i < p.w / 7; i++) p.dot((i * 23) % p.w, g - ((p.t * 0.12 + i * 0.37) % 1) * (g - up - 3), C.amber)
+      if (most) {
+        p.rect(0, g, p.w, p.h - g, C.deep)
+        p.list(rest.map(r => ({ a: both(r), b: [over(f, r) ? '' : `${r.left}%`, back(f, r)].filter(Boolean).join(' · ') })), g + 1, most, C.cream, C.sub)
+      }
+      if (!l) return
+      const text = l.left + '%'
+      const room = g - up - 5
+      if (room < 3) return
+      const z = p.fit(text, Math.min(p.w * 0.72, p.w - 2 * p.pad - 2), Math.max(5, room * 0.78))
+      p.num(text, p.pad + 1, up + 3 + Math.max(0, (room - 5 * z) / 2), z, C.ink)
+    },
+  }
+})
+</script>
+</body></html>

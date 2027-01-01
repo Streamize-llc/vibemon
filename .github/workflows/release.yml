@@ -93,6 +93,14 @@ jobs:
       - name: Verify app and helper on macOS
         if: matrix.target == 'aarch64-apple-darwin'
         run: node tests/platform/smoke.mjs target/aarch64-apple-darwin/release/bundle/macos/VibeMon.app/Contents/MacOS/vibemon-desktop
+      - name: Start the Intel programs, without a window
+        if: matrix.target == 'x86_64-apple-darwin'
+        run: |
+          if arch -x86_64 /usr/bin/true; then
+            node tests/platform/smoke.mjs target/x86_64-apple-darwin/release/bundle/macos/VibeMon.app/Contents/MacOS/vibemon-desktop --programs
+          else
+            echo "::warning::This computer can't start Intel programs, so they were only built."
+          fi
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: release-${{ matrix.target }}

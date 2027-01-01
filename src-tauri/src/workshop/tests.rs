@@ -197,6 +197,7 @@ fn what_was_found_and_the_photographs_go_back() {
         version: 0,
         free: true,
         full: false,
+        dots: false,
         lang: "en".into(),
         example: Value::Null,
     };

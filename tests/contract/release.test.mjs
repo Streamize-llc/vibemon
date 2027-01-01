@@ -3,7 +3,10 @@
 // deleted right after; it signs the bytes "hello\n".
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
+import { createHash } from 'node:crypto'
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import {
   TARGETS,
   check,
@@ -13,12 +16,15 @@ import {
   promote,
   publicKey,
   renote,
+  signLater,
   verifySignature,
   version,
   versions,
   withdraw,
 } from '../../scripts/release.mjs'
 import { PLATFORMS, feed, page, validate } from '../../packaging/releases/site.mjs'
+import { settings } from '../../scripts/stage-relay.mjs'
+import { imports, missing } from '../platform/imports.mjs'
 
 const KEY =
   'dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEVBREQzNTk3QTlBOEY1NjQKUldSazlhaXBselhkNm8yMHgvMGdBRnoxeWRCemNQOHdFam45UURTY2tNRnlyM1owNUJtNlRqR2QK'
@@ -48,6 +54,41 @@ test('changed bytes, a changed version or another key are refused', () => {
   ).toString('base64')
   assert.throws(() => verifySignature(other, DATA, SIG), /different key|not match/)
   assert.throws(() => publicKey('bm90IGEga2V5'), /public key/)
+})
+
+test('a package built without the key is signed only if it is the one described', (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'vibemon-sign-'))
+  const was = process.env.CREW_UPDATER_PUBKEY
+  process.env.CREW_UPDATER_PUBKEY = KEY
+  t.after(() => {
+    rmSync(dir, { recursive: true, force: true })
+    if (was === undefined) delete process.env.CREW_UPDATER_PUBKEY
+    else process.env.CREW_UPDATER_PUBKEY = was
+  })
+  const path = join(dir, 'manifest-x86_64-pc-windows-msvc.json')
+  const file = join(dir, 'setup.exe')
+  const put = (more, signature = '') => {
+    const sha256 = createHash('sha256').update(DATA).digest('hex')
+    const updater = { file: 'setup.exe', sha256, size: DATA.length, signature }
+    writeFileSync(path, JSON.stringify({ target: 'x86_64-pc-windows-msvc', version: version(), updater, ...more }))
+  }
+  let asked = 0
+  // The throwaway signature is for another version, so it has to be refused.
+  const sign = (p) => (asked++, writeFileSync(p + '.sig', SIG))
+  const dated = !/unreleased/.test(notes(version()).heading)
+  if (!dated) return assert.throws(() => signLater(dir, sign), /Date the changelog/)
+  writeFileSync(file, DATA)
+  put({}, SIG)
+  assert.throws(() => signLater(dir, sign), /Nothing .* waits/)
+  put({ version: '0.0.1' })
+  assert.throws(() => signLater(dir, sign), /was built as 0.0.1/)
+  put({})
+  writeFileSync(file, 'hello!\n')
+  assert.throws(() => signLater(dir, sign), /missing or changed/)
+  assert.equal(asked, 0)
+  writeFileSync(file, DATA)
+  assert.throws(() => signLater(dir, sign), /signed for 0.3.0/)
+  assert.equal(JSON.parse(readFileSync(path, 'utf8')).updater.signature, '')
 })
 
 test('every version file agrees and release numbers have no suffix', () => {
@@ -213,4 +254,59 @@ test('the download page escapes release text and has no scripts', () => {
     html.includes('https://github.com/example/releases/releases/download/v0.3.0/VibeMon_0.3.0_0.dmg'),
   )
   assert(page([empty], 'example/releases').includes('No version is out yet'))
+})
+
+test('the programs next to the app start on a Windows without Visual C++', () => {
+  const own = '-Ctarget-feature=+crt-static'
+  const windows = 'x86_64-pc-windows-msvc'
+  const paths = '--remap-path-prefix=a=b' + String.fromCharCode(31) + '--remap-path-prefix=c d=e'
+  // What the build scripts set for all of it stays.
+  assert.equal(
+    settings(windows, true, { CARGO_ENCODED_RUSTFLAGS: paths }).CARGO_ENCODED_RUSTFLAGS,
+    paths + String.fromCharCode(31) + own,
+  )
+  assert.deepEqual(settings(windows, true, { RUSTFLAGS: '-Cx=y' }), { RUSTFLAGS: '-Cx=y ' + own })
+  assert.equal(settings(windows, true, {}).CARGO_ENCODED_RUSTFLAGS, own)
+  const env = { CARGO_ENCODED_RUSTFLAGS: paths }
+  for (const [triple, release] of [[windows, false], ['aarch64-apple-darwin', true], ['x86_64-pc-windows-gnu', true]])
+    assert.equal(settings(triple, release, env), env)
+  assert.match(readFileSync('scripts/stage-relay.mjs', 'utf8'), /env: settings\(triple, release\)/)
+})
+
+test('the libraries a Windows program needs are read from its file', () => {
+  // The smallest program that names two of them.
+  const file = Buffer.alloc(1024)
+  const text = (at, words) => file.write(words, at, 'latin1')
+  file.writeUInt32LE(0x40, 0x3c)
+  text(0x40, 'PE')
+  file.writeUInt16LE(1, 0x46) // one section
+  file.writeUInt16LE(240, 0x54) // the head behind this one
+  file.writeUInt16LE(0x20b, 0x58)
+  file.writeUInt32LE(0x1000, 0x58 + 120)
+  const section = 0x58 + 240
+  for (const [value, at] of [[0x1000, 12], [512, 16], [512, 20]]) file.writeUInt32LE(value, section + at)
+  file.writeUInt32LE(0x1100, 512 + 12)
+  file.writeUInt32LE(0x1120, 512 + 20 + 12)
+  text(512 + 0x100, 'KERNEL32.dll')
+  text(512 + 0x120, 'VCRUNTIME140.dll')
+  assert.deepEqual(imports(file), ['KERNEL32.dll', 'VCRUNTIME140.dll'])
+  assert.deepEqual(missing(file), ['VCRUNTIME140.dll'])
+  assert.throws(() => imports(Buffer.alloc(512)), /Not a Windows program/)
+})
+
+test('the list of licenses keeps up with the packages of the app', () => {
+  const list = readFileSync('licenses/dependencies.txt', 'utf8')
+  const known = new Set([...list.matchAll(/^cargo (\S+) \| /gm)].map((m) => m[1]))
+  const lock = readFileSync('Cargo.lock', 'utf8').replaceAll('\r\n', '\n').split('\n[[package]]\n').slice(1)
+  const value = (entry, key) => entry.match(new RegExp(`^${key} = "(.*)"$`, 'm'))?.[1]
+  const ours = lock.filter((entry) => !value(entry, 'source'))
+  const all = lock.filter((entry) => value(entry, 'source')).map((entry) => `${value(entry, 'name')}@${value(entry, 'version')}`)
+  // "name", or "name version" where there are several of that name.
+  const asked = ours.flatMap((entry) => [...(entry.match(/\ndependencies = \[([^\]]*)\]/)?.[1] ?? '').matchAll(/^ "([^" ]+)(?: ([^" ]+))?/gm)])
+  const own = new Set(ours.map((entry) => value(entry, 'name')))
+  const wanted = asked.filter(([, name]) => !own.has(name)).map(([, name, version]) => (version ? `${name}@${version}` : all.find((id) => id.startsWith(name + '@'))))
+  assert(wanted.length > 40)
+  const review = 'run `npm run notices -- --write` and review what changed: '
+  assert.deepEqual([...new Set(wanted)].filter((id) => !known.has(id)), [], review)
+  assert.deepEqual([...known].filter((id) => !all.includes(id)), [], review)
 })

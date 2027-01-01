@@ -25,6 +25,14 @@ const files = (dir, ext) =>
 const hangul = /[\uAC00-\uD7A3\u3131-\u318E]/
 const jsString = String.raw`'((?:\\.|[^'\\\n])*)'|"((?:\\.|[^"\\\n])*)"|\x60((?:\\.|[^\x60\\$])*)\x60`
 const rustString = String.raw`"((?:\\.|[^"\\])*)"`
+const rust = {
+  one: new RegExp(String.raw`\btrf?\(\s*${rustString}`, 'g'),
+  plural: new RegExp(String.raw`\btrn\(\s*[^,]+,\s*${rustString}\s*,\s*${rustString}`, 'g'),
+  unescape: (s) =>
+    s
+      .replace(/\\u\{([0-9a-fA-F]+)\}/g, (_, h) => String.fromCodePoint(parseInt(h, 16)))
+      .replace(/\\(.)/g, (_, c) => ({ n: '\n', t: '\t', r: '\r', 0: '\0' })[c] ?? c),
+}
 const sides = [
   {
     name: 'ui',
@@ -43,12 +51,13 @@ const sides = [
     // What the 0.2 app runs. The earlier engine crates and the examples
     // are not shown to anyone.
     sources: [...files('crates/buddy/src', ['.rs']), ...files('src-tauri/src', ['.rs'])],
-    one: new RegExp(String.raw`\btrf?\(\s*${rustString}`, 'g'),
-    plural: new RegExp(String.raw`\btrn\(\s*[^,]+,\s*${rustString}\s*,\s*${rustString}`, 'g'),
-    unescape: (s) =>
-      s
-        .replace(/\\u\{([0-9a-fA-F]+)\}/g, (_, h) => String.fromCodePoint(parseInt(h, 16)))
-        .replace(/\\(.)/g, (_, c) => ({ n: '\n', t: '\t', r: '\r', 0: '\0' })[c] ?? c),
+    ...rust,
+  },
+  {
+    name: 'terminal',
+    catalogs: 'crates/terminal/locales',
+    sources: files('crates/terminal/src', ['.rs']),
+    ...rust,
   },
 ]
 

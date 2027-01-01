@@ -1,0 +1,94 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Rocket</title></head><body>
+<script>/*DOTS_JS*/</script>
+<script data-dots>
+dots(({ C, t, luck, num }) => {
+  const SHIP = ['....r....', '...rrr...', '..ccccc..', '..cbbbc..', '..cbbbc..', '..ccccc..', '..ccccc..', '..ccccc..', '.rcccccr.', 'rrcccccrr', 'rr.yyy.rr']
+  const two = n => String(n).padStart(2, '0')
+  /** A real day, or nothing. The 31st of February is not one. */
+  const day = (y, m, d) => {
+    const at = new Date(y, m - 1, d)
+    return y > 1999 && y < 2200 && at.getMonth() === m - 1 && at.getDate() === d ? `${y}-${two(m)}-${two(d)}` : ''
+  }
+  const kept = m => /^(\d{4})-(\d\d)-(\d\d)$/.exec(String(m.kept.date ?? ''))?.slice(1).map(Number)
+  const today = f => new Date(num(f.clock) * 1000)
+  /** Days until then. Below zero once it is over, nothing while no day is set. */
+  const left = (f, m) => {
+    const d = kept(m)
+    if (!d || !day(...d)) return null
+    const now = today(f)
+    return Math.round((Date.UTC(d[0], d[1] - 1, d[2]) - Date.UTC(now.getFullYear(), now.getMonth(), now.getDate())) / 864e5)
+  }
+  const name = m => String(m.kept.name ?? '').trim()
+  const sign = n => (n > 0 ? `D-${n}` : n < 0 ? `D+${-n}` : 'D-DAY')
+  return {
+    name: ['Rocket', '로켓'],
+    ask: ['Days until the launch', '출시까지 며칠 남았나'],
+    say(f, m) {
+      const n = left(f, m)
+      const who = name(m)
+      const s = Math.abs(n) === 1 ? '' : 's'
+      if (n === null) return [t('Pick the day of your launch', '출시하는 날을 정해 보세요'), t('Pick a day', '날을 정해 보세요')]
+      if (n > 0) return [who ? t(`${n} day${s} until ${who}`, `${who}까지 ${n}일 남았어요`) : t(`${n} day${s} until the launch`, `출시까지 ${n}일 남았어요`), t(`${n} day${s} left`, `${n}일 남았어요`)]
+      if (!n) return [who ? t(`Today is the day: ${who}`, `오늘이에요! ${who}`) : t('Today is the day', '오늘 출시해요'), t('It is today', '오늘이에요')]
+      return [who ? t(`${-n} day${s} since ${who}`, `${who}, ${-n}일 지났어요`) : t(`${-n} day${s} since the launch`, `출시한 지 ${-n}일 됐어요`), t(`${-n} day${s} ago`, `${-n}일 지났어요`)]
+    },
+    rows(f, m) {
+      const n = left(f, m)
+      return n === null ? [] : [{ a: name(m) || t('Launch', '출시'), b: sign(n), v: n > 0 ? 1 - Math.min(1, n / 30) : 1 }]
+    },
+    form: (f, m) => [
+      { id: 'name', kind: 'text', label: t('What launches', '무엇을 출시하나요'), hint: t('For example, version 1.0', '예: 1.0 버전'), value: name(m), max: 40 },
+      { id: 'date', kind: 'date', label: t('Day', '날짜'), hint: day(today(f).getFullYear(), 12, 31), value: kept(m) ? String(m.kept.date) : '', max: 10 },
+    ],
+    put(id, value, f, m) {
+      if (id === 'name') m.kept.name = [...value].slice(0, 40).join('')
+      if (id !== 'date') return
+      // A page gives 2027-01-31. In a terminal it is typed, as 2027.1.31 or 1/31.
+      const n = (/^\d{8}$/.test(value) ? [value.slice(0, 4), value.slice(4, 6), value.slice(6)] : (value.match(/\d+/g) ?? [])).map(Number)
+      const now = today(f)
+      let at = ''
+      if (n.length === 3) at = day(...n)
+      if (n.length === 2) {
+        at = day(now.getFullYear(), ...n)
+        // A day that is over this year is meant for the next one.
+        if (at && at < day(now.getFullYear(), now.getMonth() + 1, now.getDate())) at = day(now.getFullYear() + 1, ...n)
+      }
+      if (at || !value) m.kept.date = at
+    },
+    draw(p, f, m) {
+      const n = left(f, m)
+      p.rect(0, 0, p.w, p.h, '#2a2350')
+      const y = p.head(this.say(f, m), C.cream)
+      const floor = Math.max(3, Math.round(p.h * 0.08))
+      const g = p.h - floor
+      for (let i = 0; i < (p.w * p.h) / 90; i++) if (Math.sin(p.t * 1.6 + i * 1.7) > -0.5) p.dot(luck(i * 5) * p.w, y + luck(i * 11) * (g - y) * 0.85, i % 5 ? '#5a4f8c' : C.sand)
+      p.rect(0, g, p.w, floor, '#4a3f78')
+      p.rect(0, g, p.w, 1, C.sub)
+      const tall = p.h > p.w * 1.25 || p.w < 36
+      const s = Math.max(1, Math.floor(tall ? Math.min((p.w * 0.62) / 11, (g - y) / 20) : Math.min((g - y - 3) / 12, (p.w * 0.34) / 9)))
+      const x = tall ? Math.round((p.w - 10 * s) / 2) : p.w - p.pad - 11 * s - 2
+      // The tower stays. The rocket leaves it on the day and is gone after.
+      p.rect(x + 10 * s + 1, g - 10 * s, Math.max(1, s), 10 * s, C.stone)
+      for (let k = 1; k < 5; k++) p.rect(x + 8 * s, g - k * 2 * s, 3 * s, 1, C.stone)
+      const away = n === 0 ? ((p.t * 0.25) % 1) ** 2 * (g - y + 2 * s) : n < 0 ? Math.max(0, g - y - 11 * s - 2) : 0
+      if (n === null || n >= 0)
+        for (let i = 0; i < 9; i++) {
+          const k = (p.t * 0.5 + i / 9) % 1
+          const d = (i % 2 ? 1 : -1) * k * 9 * s
+          p.rect(x + 4 * s + d, g - 2 - k * 3 * s, 2 + k * 2 * s, 2 + k * s, k < 0.5 ? C.sub : '#6a5f98')
+        }
+      const shake = p.still || n < 0 ? 0 : Math.round(Math.sin(p.t * 19) * 0.6)
+      const up = Math.round(g - 11 * s - 1 - away)
+      if (away) p.rect(x + 3 * s, up + 11 * s, 3 * s, Math.min(4 * s, g - up - 11 * s) * (0.7 + 0.3 * Math.sin(p.t * 23)), C.hot)
+      // It flies out behind the sentence, never over it.
+      SHIP.forEach((r, j) => up + j * s >= y - 1 && p.art([r], x + shake, up + j * s, s, { r: C.clay, c: C.cream, b: C.blue, y: C.yellow }))
+      if (n === null) return
+      const text = sign(n)
+      const z = p.fit(text, tall ? p.w - 2 * p.pad - 2 : x - 2 * p.pad - 6, (g - y) * (tall ? 0.25 : 0.7))
+      if (!tall || g - 11 * s > y + 5 * z + 1) p.num(text, p.pad + 1, tall ? y + (p.cell ? 1 : 3) : y + (g - y - 5 * z) / 2, z, C.yellow)
+    },
+  }
+})
+</script>
+</body></html>

@@ -2,7 +2,7 @@
   "$schema": "../node_modules/@tauri-apps/cli/config.schema.json",
   "productName": "VibeMon",
   "identifier": "com.vibemon.crew",
-  "version": "0.9.0",
+  "version": "0.10.1",
   "build": {
     "beforeDevCommand": "npm run dev",
     "devUrl": "http://127.0.0.1:1420",
@@ -81,11 +81,13 @@
     "windows": {
       "nsis": {
         "installMode": "currentUser",
-        "installerIcon": "icons/icon.ico"
+        "installerIcon": "icons/icon.ico",
+        "installerHooks": "../packaging/windows/installer.nsh"
       }
     },
     "externalBin": [
-      "sidecars/vibemon-relay"
+      "sidecars/vibemon-relay",
+      "sidecars/vibemon-terminal"
     ],
     "resources": {
       "../readers/claude/reader.mjs": "readers/claude/reader.mjs"

@@ -9,9 +9,15 @@ use crate::{
     mask::clip,
     merge::merge,
     pace,
+    readings::Wants,
 };
+use regex::Regex;
 use serde::{Deserialize, Serialize};
-use std::collections::BTreeMap;
+use std::{
+    collections::{BTreeMap, BTreeSet, HashMap},
+    hash::{DefaultHasher, Hash, Hasher},
+    sync::{LazyLock, Mutex},
+};
 
 /// The board that belongs to the person rather than to a team.
 pub const MINE: &str = "me";
@@ -91,21 +97,107 @@ pub struct Version {
     /// -1 no, 0 not looked at yet.
     pub fit: i8,
 }
-/// Whether a page has a look of its own for the full view.
+/// Whether a page has a look of its own for the full view. One drawn in dots
+/// always has, because the app draws it at any size.
 pub fn draws_full(html: &str) -> bool {
-    [".full", "'full'", "\"full\""]
+    [".full", "'full'", "\"full\"", "<script data-dots>"]
         .iter()
         .any(|x| html.contains(x))
+}
+fn dotted(html: &str) -> bool {
+    html.contains("data-dots>")
 }
 impl Version {
     /// Shows what the person typed. Such a picture never leaves this computer.
     pub fn quotes(&self) -> bool {
-        self.html.contains("asks")
+        // As a word of its own: a page with "tasks" on it quotes nothing.
+        let word = |c: char| c.is_ascii_alphanumeric() || c == '_';
+        let mut all = self.html.match_indices("asks");
+        all.any(|(at, _)| !self.html[..at].ends_with(word))
+    }
+    /// Drawn with dots.
+    pub fn dots(&self) -> bool {
+        dotted(&self.html)
     }
     /// Shows days from before this week.
     pub fn past(&self) -> bool {
-        self.html.contains("pastDays")
+        self.html.contains("pastDays") || asked(&self.html, "streak")
     }
+    /// The facts nobody reads before a page asks for them. The app wants to
+    /// know every two seconds, so a page is only read through once.
+    pub fn wants(&self) -> Wants {
+        static KNOWN: LazyLock<Mutex<HashMap<u64, Wants>>> = LazyLock::new(Mutex::default);
+        let mut sum = DefaultHasher::new();
+        self.html.hash(&mut sum);
+        let Ok(mut known) = KNOWN.lock() else {
+            return self.read_through();
+        };
+        if known.len() > 1_000 {
+            known.clear()
+        }
+        *known
+            .entry(sum.finish())
+            .or_insert_with(|| self.read_through())
+    }
+    fn read_through(&self) -> Wants {
+        let asks = |field| asked(&self.html, field);
+        Wants {
+            money: asks("money"),
+            tokens: asks("tokens"),
+            lines: asks("lines"),
+            deploys: asks("deploys"),
+            stars: asks("stars"),
+        }
+    }
+}
+/// Facts a page may ask for: the name, the parts it has, and words only this
+/// fact has.
+const FACTS: [(&str, &str, &str); 6] = [
+    (
+        "money",
+        r"\s*\??\.\s*(state|today|hour|projects|models)",
+        "todayText|hourText|unpriced",
+    ),
+    ("tokens", "(Text)?", "tokensText"),
+    (
+        "lines",
+        r"\s*\??\.\s*(state|days|today|added|removed|commits)",
+        "addedText|removedText",
+    ),
+    ("deploys", r"\s*\??\.\s*(state|rows|missing)", "deploys"),
+    ("stars", r"\s*\??\.\s*(state|rows)", "repo"),
+    ("streak", r"\s*\??\.\s*(days|today)", "streak=never"),
+];
+/// Whether a page reads one of them from what the app hands it. A page can
+/// keep "money" or draw "stars" of its own, so the word alone does not say
+/// it: `data.money.today` does, and so does `money` taken out of the data
+/// next to a word only this fact has. In a page of dots `f.money` is always
+/// the app's.
+fn asked(html: &str, field: &str) -> bool {
+    static RULES: LazyLock<Vec<(&str, [Regex; 3])>> = LazyLock::new(|| {
+        let rule = |text: String| Regex::new(&text).expect("fixed words");
+        let rules = FACTS.map(|(f, part, own)| {
+            // `{ money, stars = {} } = data`, or the same in a function's head.
+            let any = r"(?:[^{}()]|\{\})*";
+            let taken = format!(r"\{{{any}\b{f}\b{any}\}}\s*(=[^=>]|[,)])");
+            let named = format!(r#"\.{f}\b|\[['"]{f}['"]\]|{taken}"#);
+            (
+                f,
+                [
+                    rule(format!(r"\.{f}{part}\b")),
+                    rule(named),
+                    rule(format!(r"\b({own})\b")),
+                ],
+            )
+        });
+        rules.into()
+    });
+    let Some((_, [direct, named, own])) = RULES.iter().find(|(f, _)| *f == field) else {
+        return false;
+    };
+    html.contains(field)
+        && (direct.is_match(html)
+            || (html.contains("data-dots") || own.is_match(html)) && named.is_match(html))
 }
 /// Work a plugin handed to a session, and how it went.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -521,7 +613,22 @@ const SCENES: [&str; 12] = [
     "gameboy", "wrap",
 ];
 
+/// The pages of the market that are drawn with dots.
+pub const DOTS: [&str; 15] = [
+    "turn", "cost", "tank", "city", "clock", "memory", "todo", "deploy", "rocket", "timer", "race",
+    "star", "lines", "campfire", "jump",
+];
+
 impl Board {
+    /// Whether a plugin comes to a board in its own colours. A picture in dots
+    /// does: its sky, grass and night are gone in the colours of the board.
+    /// The person changes that as for any other.
+    fn vivid(&self, id: &str) -> bool {
+        let shown = self
+            .own(id)
+            .and_then(|o| o.versions.get(o.shown.unwrap_or(o.cur)));
+        shown.map_or(DOTS.contains(&id), Version::dots)
+    }
     /// A board from before boxes had sizes gets one or two large ones, so it
     /// looks put together the first time. The person changes them as any other.
     pub fn box_sizes(&mut self) {
@@ -619,6 +726,7 @@ impl Board {
                     fresh: mine.unwrap_or(&s.fresh).clone(),
                     ..kept.unwrap_or(Tile {
                         scope: "all".into(),
+                        raw: self.vivid(&s.plugin),
                         ..Tile::default()
                     })
                 }
@@ -670,6 +778,17 @@ impl Board {
             .filter(|t| !matches!(t.plugin.as_str(), "twait" | "tnow"))
             .any(|t| self.due(t, now, offset))
     }
+    /// What the pages on the boards ask to be read, and those a terminal
+    /// shows by the names in `watched`.
+    pub fn wants(&self, watched: &[String]) -> Wants {
+        let placed = self.places.values().flatten().map(|t| t.plugin.as_str());
+        let ids: BTreeSet<&str> = placed.chain(watched.iter().map(String::as_str)).collect();
+        let shown = ids.iter().filter_map(|id| {
+            let own = self.own(id)?;
+            own.versions.get(own.shown.unwrap_or(own.cur))
+        });
+        shown.fold(Wants::default(), |sum, v| sum | v.wants())
+    }
     /// Whether a plugin that shows older days may keep them after the records
     /// are gone. One from the market counts only while it is on a board.
     pub fn looks_back(&self) -> bool {
@@ -703,6 +822,7 @@ impl Board {
                     self.pace(&plugin, &fresh)?;
                     self.at(&plugin)?.span = span
                 }
+                let vivid = self.vivid(&plugin);
                 let tiles = self.board(&board)?;
                 if let Some(tile) = tiles.iter_mut().find(|t| t.plugin == plugin) {
                     if tile.scope != scope {
@@ -717,7 +837,7 @@ impl Board {
                         span,
                         scope,
                         fresh,
-                        raw: raw.unwrap_or(false),
+                        raw: raw.unwrap_or(vivid),
                         ..Tile::default()
                     })
                 }
@@ -748,6 +868,10 @@ impl Board {
                             plugin: id,
                             scope: own.scope.clone(),
                             fresh: own.fresh.clone(),
+                            raw: own
+                                .versions
+                                .get(own.shown.unwrap_or(own.cur))
+                                .is_some_and(Version::dots),
                             ..Tile::default()
                         },
                         _ => continue,
@@ -889,26 +1013,35 @@ impl Board {
             Change::Show { id, board } => {
                 let own = self.at(&id)?;
                 ensure(own.cur < own.versions.len())?;
-                own.shown = Some(own.cur);
-                let (span, scope, fresh, base) = (
+                let (span, scope, fresh, base, dots) = (
                     own.span,
                     own.scope.clone(),
                     own.fresh.clone(),
                     own.base.clone(),
+                    own.versions[own.cur].dots(),
                 );
-                let most = largest(&board);
-                let tiles = self.board(&board)?;
                 // A changed copy takes the place of the plugin it came from.
+                let tiles = self.places.get(&board).map_or(&[][..], Vec::as_slice);
                 let place = tiles
                     .iter()
                     .position(|t| t.plugin == id)
                     .or_else(|| tiles.iter().position(|t| t.plugin == base));
+                // The colours stay as they are. Drawn with dots for the first
+                // time, it comes in its own like any other in dots.
+                let raw = match place.map(|at| &tiles[at]) {
+                    Some(old) => old.raw || dots && !self.vivid(&old.plugin),
+                    None => dots,
+                };
+                let most = largest(&board);
+                let own = self.at(&id)?;
+                own.shown = Some(own.cur);
+                let tiles = self.board(&board)?;
                 let tile = Tile {
                     plugin: id,
                     span: span.min(most),
                     scope,
                     fresh,
-                    raw: place.is_some_and(|at| tiles[at].raw),
+                    raw,
                     ..Tile::default()
                 };
                 match place {
@@ -1125,6 +1258,8 @@ impl Board {
             .take_while(char::is_ascii_alphabetic)
             .take(3)
             .collect();
+        // What is pressed and typed in a picture in dots is in its full view.
+        let full = made.full || dotted(&made.html);
         let version = Version {
             label: line(&made.label, 24),
             html: made.html,
@@ -1132,7 +1267,7 @@ impl Board {
             at: now,
             name: own.name.clone(),
             lang: lang.to_ascii_lowercase(),
-            full: made.full,
+            full,
             fit: 0,
         };
         match own.versions.last_mut().filter(|_| fixing) {
@@ -1222,6 +1357,10 @@ pub struct VersionView {
     pub quotes: bool,
     /// Shows days from before this week.
     pub past: bool,
+    /// Shows facts that are read only for the pages that ask for them.
+    pub asks: bool,
+    /// Drawn with dots, so a terminal can show it as well.
+    pub dots: bool,
     pub full: bool,
     pub fit: i8,
 }
@@ -1329,6 +1468,8 @@ impl Board {
                             lang: v.lang.clone(),
                             quotes: v.quotes(),
                             past: v.past(),
+                            asks: v.wants().any(),
+                            dots: v.dots(),
                             full: v.full,
                             fit: v.fit,
                         })
@@ -1419,6 +1560,129 @@ mod tests {
             lang: "en".into(),
             ..Made::default()
         }
+    }
+
+    #[test]
+    fn a_page_is_read_for_what_it_asks() {
+        let page = |html: &str| Version {
+            html: html.into(),
+            ..Version::default()
+        };
+        let wants = |html: &str| {
+            let w = page(html).wants();
+            let all = [w.money, w.tokens, w.lines, w.deploys, w.stars];
+            let names = ["money", "tokens", "lines", "deploys", "stars"];
+            let on = names.into_iter().zip(all).filter(|x| x.1);
+            on.map(|x| x.0).collect::<Vec<_>>().join(" ")
+        };
+        // Pages of dots are handed the app's facts and nothing else.
+        let dots = |body: &str| {
+            wants(&format!(
+                "<script data-dots>dots(({{t}}) => ({{ {body} }}))</script>"
+            ))
+        };
+        assert_eq!(dots("say: (f) => [usd(f.money.today)]"), "money");
+        assert_eq!(
+            dots("say: (f) => { const m = f.money ?? {}; return m.x }"),
+            "money"
+        );
+        assert_eq!(
+            dots("rows: ({ now, stars }) => stars.rows.map(x => x)"),
+            "stars"
+        );
+        assert_eq!(
+            dots("rows(f) { const { lines, deploys = {} } = f; }"),
+            "lines deploys"
+        );
+        assert_eq!(dots("rows: (f) => f.now.map((x) => x.tokens)"), "tokens");
+        assert_eq!(
+            dots("draw(p, f) { p.text('money', f.limits, stars, lines) }"),
+            ""
+        );
+        // Any other page has names of its own.
+        assert_eq!(
+            wants("<script>const b = data.money?.state === 'ok'</script>"),
+            "money"
+        );
+        assert_eq!(
+            wants("<script>const m = data.money; show(m.todayText)</script>"),
+            "money"
+        );
+        assert_eq!(
+            wants("<script>const { lines } = data; show(lines.addedText)</script>"),
+            "lines"
+        );
+        assert_eq!(
+            wants("<script>for (const r of data.deploys.rows) go(r)</script>"),
+            "deploys"
+        );
+        assert_eq!(
+            wants("<script>const s = data['stars']; show(s.rows[0].repo)</script>"),
+            "stars"
+        );
+        assert_eq!(
+            wants("<script>const won = kept.money || 'usd'; h('b', T.money)</script>"),
+            ""
+        );
+        assert_eq!(
+            wants("<style>.stars{top:0}.card .lines b{top:0}</style><b>money</b>"),
+            ""
+        );
+        assert_eq!(
+            wants("<script>film.stars = 5; text.lines.push(1)</script>"),
+            ""
+        );
+        // Days in a row reach back before this week.
+        assert!(page("<script data-dots>f.streak.days</script>").past());
+        assert!(page("<script>data.streak.days</script>").past());
+        assert!(page("<script>data.pastDays</script>").past());
+        assert!(!page("<script>const run = streak(list); data.year.streak</script>").past());
+    }
+
+    #[test]
+    fn only_pages_on_a_board_or_watched_are_asked() {
+        let mut b = Board::default();
+        b.places.clear();
+        let mut add = |id: &str, html: &str| {
+            b.change(new(id, ""), 10).unwrap();
+            b.made(id, made(html), false, 11).unwrap();
+        };
+        add("mine-1", "<p>data.money.state</p>");
+        add("mine-2", "<p>data.stars.rows</p>");
+        assert_eq!(b.wants(&[]), Wants::default());
+        assert!(b.wants(&["mine-2".into(), "gone".into()]).stars);
+        b.lay(
+            "t-1",
+            &[Spot {
+                plugin: "mine-1".into(),
+                span: 1,
+                fresh: "open".into(),
+            }],
+        );
+        assert!(b.wants(&[]).money && !b.wants(&[]).stars);
+        let both = b.wants(&["mine-2".into()]);
+        assert!(both.money && both.stars);
+        // The look on the board counts, not a newer one still being talked
+        // about, until that one is put there.
+        b.change(
+            Change::Show {
+                id: "mine-1".into(),
+                board: "t-1".into(),
+            },
+            12,
+        )
+        .unwrap();
+        b.made("mine-1", made("<p>nothing</p>"), false, 13).unwrap();
+        assert!(b.wants(&[]).money);
+        b.change(
+            Change::Show {
+                id: "mine-1".into(),
+                board: "t-1".into(),
+            },
+            14,
+        )
+        .unwrap();
+        assert_eq!(b.wants(&[]), Wants::default());
     }
 
     #[test]
@@ -1592,6 +1856,92 @@ mod tests {
         assert_eq!(b.places[MINE][0].span, 3);
         assert!(b.change(arrange(&[("chat", 4)], &[]), 9).is_err());
         assert!(b.change(arrange(&[("../x", 1)], &[]), 9).is_err());
+    }
+
+    #[test]
+    fn a_picture_in_dots_comes_in_its_own_colours() {
+        const PAGE: &str = "<canvas></canvas><script data-dots>dots(() => ({}))</script>";
+        let quotes = |html: &str| {
+            Version {
+                html: html.into(),
+                ..Version::default()
+            }
+            .quotes()
+        };
+        assert!(quotes("p.asks[0]") && quotes("{asks}") && !quotes("3 tasks left"));
+        let mut b = Board::default();
+        let put = |plugin: &str, page: &str, raw| Change::Put {
+            board: MINE.into(),
+            plugin: plugin.into(),
+            span: 1,
+            scope: "all".into(),
+            fresh: "open".into(),
+            page: Some(page.to_owned()).filter(|p| !p.is_empty()),
+            raw,
+        };
+        let show = |id: &str| Change::Show {
+            id: id.into(),
+            board: MINE.into(),
+        };
+        let own = |b: &Board, id: &str| {
+            let tile = b.places[MINE].iter().find(|t| t.plugin == id);
+            tile.map(|t| t.raw).unwrap()
+        };
+        b.change(put("city", PAGE, None), 1).unwrap();
+        b.change(put("pet", "<p>1</p>", None), 1).unwrap();
+        b.change(put("hours", "", None), 1).unwrap();
+        assert_eq!(
+            ["city", "pet", "hours"].map(|id| own(&b, id)),
+            [true, false, false]
+        );
+        // What the person chose stays, also for the copy that takes its place.
+        b.change(put("city", PAGE, Some(false)), 2).unwrap();
+        b.change(put("city", PAGE, None), 3).unwrap();
+        assert!(!own(&b, "city"));
+        b.change(new("mine-1", "city"), 4).unwrap();
+        // It draws a full view, also when the tool did not say so.
+        b.made(
+            "mine-1",
+            Made {
+                full: false,
+                ..made(PAGE)
+            },
+            false,
+            5,
+        )
+        .unwrap();
+        assert!(b.own("mine-1").unwrap().versions.last().unwrap().full);
+        b.change(show("mine-1"), 6).unwrap();
+        assert!(!own(&b, "mine-1"));
+        // Off the board and on it again it is as new, whichever way it comes.
+        let arrange = |tiles: &[(&str, u8)], off: &[&str]| Change::Arrange {
+            board: MINE.into(),
+            tiles: tiles.iter().map(|(id, n)| ((*id).into(), *n)).collect(),
+            off: off.iter().map(|id| (*id).into()).collect(),
+        };
+        b.change(arrange(&[], &["mine-1"]), 7).unwrap();
+        b.change(arrange(&[("mine-1", 1)], &[]), 8).unwrap();
+        assert!(own(&b, "mine-1"));
+        b.change(arrange(&[], &["mine-1"]), 9).unwrap();
+        b.change(show("mine-1"), 10).unwrap();
+        assert!(own(&b, "mine-1"));
+        // One that was drawn otherwise so far has its own once it is in dots.
+        b.change(new("mine-2", "hours"), 11).unwrap();
+        b.made("mine-2", made("<p>2</p>"), false, 12).unwrap();
+        b.change(show("mine-2"), 13).unwrap();
+        assert!(!own(&b, "mine-2"));
+        b.made("mine-2", made(PAGE), false, 14).unwrap();
+        b.change(show("mine-2"), 15).unwrap();
+        assert!(own(&b, "mine-2"));
+        // A team's board as a colleague laid it out.
+        let spot = |id: &str| Spot {
+            plugin: id.into(),
+            span: 1,
+            fresh: "open".into(),
+        };
+        b.lay("t-1", &[spot("rocket"), spot("hours")]);
+        let raws: Vec<bool> = b.places["t-1"].iter().map(|t| t.raw).collect();
+        assert_eq!(raws, [true, false]);
     }
 
     #[test]

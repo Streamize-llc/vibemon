@@ -11,7 +11,7 @@ use buddy::{
 };
 use regex::Regex;
 use serde_json::{json, Value};
-use std::{sync::LazyLock, time::Duration};
+use std::{borrow::Cow, sync::LazyLock, time::Duration};
 
 pub const TIMEOUT: Duration = Duration::from_secs(300);
 const RULES: &str = include_str!("maker/rules.md");
@@ -25,16 +25,32 @@ const HELPER: &str = include_str!("maker/helper.js");
 const RECALL: usize = 12;
 
 /// The pages the market has with a full view. On a board each gets a record
-/// of its own, so it can keep things and open on the phone.
-pub const SHELF: [&str; 23] = [
+/// of its own, so it can keep things and open on the phone. From "turn" on
+/// they are the widgets of dots, which a terminal can show as well.
+pub const SHELF: [&str; 38] = [
     "away", "bill", "building", "cal", "cockpit", "diary", "first10", "grow", "king", "left",
     "nerf", "news", "now", "office", "pet", "receipt", "rule", "run", "school", "sheet", "stand",
-    "worth", "wrap",
+    "worth", "wrap", "turn", "cost", "tank", "city", "clock", "memory", "todo", "deploy", "rocket",
+    "timer", "race", "star", "lines", "campfire", "jump",
 ];
 /// What the pages of the market have in common, so that each file holds only
 /// what is its own. A copy the person changes gets all of it.
 const PAGE_CSS: &str = include_str!("maker/samples/page.css");
 const PAGE_JS: &str = include_str!("maker/samples/page.js");
+/// What draws the widgets of dots, and what shows them on a page. They are put
+/// in when a page is served, so a stored one is small and gets the drawing of
+/// the app's own version.
+const DOTS_JS: &str = include_str!("../../crates/terminal/engine/dots.js");
+const DOTS_PAGE: &str = include_str!("../../crates/terminal/engine/page.js");
+const DOTS: &str = "/*DOTS_JS*/";
+/// A page with what the app adds to it.
+fn whole(html: &str) -> Cow<'_, str> {
+    if !html.contains(DOTS) {
+        return html.into();
+    }
+    html.replacen(DOTS, &format!("{DOTS_JS}{DOTS_PAGE}"), 1)
+        .into()
+}
 
 /// The pages that come with the app.
 pub fn sample(name: &str) -> Option<String> {
@@ -65,6 +81,21 @@ pub fn sample(name: &str) -> Option<String> {
         "stand" => include_str!("maker/samples/stand.html"),
         "worth" => include_str!("maker/samples/worth.html"),
         "wrap" => include_str!("maker/samples/wrap.html"),
+        "turn" => include_str!("maker/samples/turn.html"),
+        "cost" => include_str!("maker/samples/cost.html"),
+        "tank" => include_str!("maker/samples/tank.html"),
+        "city" => include_str!("maker/samples/city.html"),
+        "clock" => include_str!("maker/samples/clock.html"),
+        "memory" => include_str!("maker/samples/memory.html"),
+        "todo" => include_str!("maker/samples/todo.html"),
+        "deploy" => include_str!("maker/samples/deploy.html"),
+        "rocket" => include_str!("maker/samples/rocket.html"),
+        "timer" => include_str!("maker/samples/timer.html"),
+        "race" => include_str!("maker/samples/race.html"),
+        "star" => include_str!("maker/samples/star.html"),
+        "lines" => include_str!("maker/samples/lines.html"),
+        "campfire" => include_str!("maker/samples/campfire.html"),
+        "jump" => include_str!("maker/samples/jump.html"),
         _ => return None,
     };
     Some(
@@ -98,8 +129,10 @@ pub fn fill(action: &mut buddy::state::Action) {
 pub const POLICY: &str = "sandbox allow-scripts; default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; font-src data:; form-action 'none'; base-uri 'none'; frame-src 'none'; child-src 'none'; worker-src 'none'; frame-ancestors tauri: http://tauri.localhost https://tauri.localhost http://127.0.0.1:1420";
 
 /// The page the closed frame draws: the helper first, then the app's own
-/// look unless the plugin has its own, then the plugin.
+/// look unless the plugin has its own, then the plugin. A picture in dots
+/// always has its own: it fills the box, and the look would push it aside.
 pub fn document(html: &str, free: bool) -> String {
+    let free = free || html.contains(DOTS);
     let helper = if free {
         HELPER.replacen("const OWN = false", "const OWN = true", 1)
     } else {
@@ -113,9 +146,10 @@ pub fn document(html: &str, free: bool) -> String {
             format!("<style>{KIT_CSS}</style>")
         }
     );
+    let html = whole(html);
     let mut page = String::with_capacity(head.len() + html.len());
     page.push_str(&head);
-    page.push_str(html);
+    page.push_str(&html);
     page
 }
 
@@ -134,8 +168,11 @@ static OUTSIDE: LazyLock<Regex> = LazyLock::new(|| {
     )
     .expect("a fixed pattern")
 });
+/// The last part is a tag as a browser reads one: its name right after the
+/// bracket, and then the end of the name. `x < base` in a script is none, and
+/// neither is `i<form.length`. A quote may end a piece of one put together.
 static REACH: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r"(?i)RTCPeerConnection|RTCDataChannel|WebTransport|WebSocket|EventSource|sendBeacon|XMLHttpRequest|\bfetch\s*\(|\bimport\s*\(|srcdoc|webkit\s*\.\s*messageHandlers|__TAURI|chrome\s*\.\s*webview|serviceWorker|<\s*(?:iframe|object|embed|base|link|form|frame|portal)\b|http-equiv")
+    Regex::new(r"(?i)RTCPeerConnection|RTCDataChannel|WebTransport|WebSocket|EventSource|sendBeacon|XMLHttpRequest|\bfetch\s*\(|\bimport\s*\(|srcdoc|webkit\s*\.\s*messageHandlers|__TAURI|chrome\s*\.\s*webview|serviceWorker|</?(?:iframe|object|embed|base|link|form|frame|portal)(?:[\s/>\x22'`\\$]|$)|http-equiv")
         .expect("a fixed pattern")
 });
 static COLOUR: LazyLock<Regex> = LazyLock::new(|| {
@@ -149,27 +186,82 @@ static ORNAMENT: LazyLock<Regex> = LazyLock::new(|| {
         .expect("a fixed pattern")
 });
 
+/// What keeps a picture in dots from being drawn, in the app or in a terminal,
+/// which has nothing of a browser.
+fn undotted(html: &str) -> Vec<String> {
+    static BROWSER: LazyLock<Regex> = LazyLock::new(|| {
+        Regex::new(r"(?:^|[^.\w$])(?:(document|window|globalThis|localStorage|console|Intl)\s*\.\s*[A-Za-z]|(parent\.postMessage|setTimeout|setInterval|requestAnimationFrame|addEventListener|getComputedStyle)\s*\()")
+            .expect("a fixed pattern")
+    });
+    let mut out = Vec::new();
+    if !html.contains(DOTS) {
+        out.push(format!(
+            "The first script has to stay exactly as it is: <script>{DOTS}</script>"
+        ));
+    }
+    let code = crate::terminal::code(html).filter(|_| html.contains("<script data-dots>"));
+    let Some(code) = code else {
+        out.push("The drawing has to be in one script after that, which begins exactly with <script data-dots>.".into());
+        return out;
+    };
+    // Words for the person may say anything, so they are left out.
+    static QUOTED: LazyLock<Regex> = LazyLock::new(|| {
+        Regex::new(r#"'(?:\\.|[^'\\\n])*'|"(?:\\.|[^"\\\n])*"|//[^\n]*"#).expect("a fixed pattern")
+    });
+    let code = QUOTED.replace_all(code, "''");
+    let mut seen: Vec<&str> = BROWSER
+        .captures_iter(&code)
+        .filter_map(|c| c.get(1).or(c.get(2)))
+        .map(|m| m.as_str())
+        // A name of its own, such as the window of an allowance.
+        .filter(|name| {
+            let named = format!(
+                r"\b(?:const|let|var)\s[^;\n]*\b{name}\s*=|[(,]\s*{name}\s*[,)]|\b{name}\s*=>"
+            );
+            !Regex::new(&named).is_ok_and(|r| r.is_match(&code))
+        })
+        .collect();
+    seen.sort_unstable();
+    seen.dedup();
+    if !seen.is_empty() {
+        seen.truncate(5);
+        out.push(format!(
+            "The drawing uses {}, which is not there in a terminal. Use only what the rules name for a picture in dots.",
+            seen.join(", ")
+        ));
+    }
+    out
+}
+
 /// What is wrong with a page before it is ever drawn, for the tool to fix.
 pub fn faults(html: &str, free: bool, full: bool) -> Vec<String> {
     let mut out = Vec::new();
-    if full && !buddy::board::draws_full(html) {
+    let dots = html.contains(DOTS) || html.contains("data-dots");
+    let free = free || dots;
+    if dots {
+        out.extend(undotted(html))
+    }
+    if full && !dots && !buddy::board::draws_full(html) {
         out.push("\"full\" is true but the page draws nothing of its own when <html> has the class \"full\".".into());
     }
-    // Drawing in SVG needs its namespace address, which loads nothing.
+    // Judged as it will be drawn, with what the app puts in. Drawing in SVG
+    // needs its namespace address, which loads nothing.
+    let drawn = whole(html).replace("http://www.w3.org/", "");
     let plain = html.replace("http://www.w3.org/", "");
     if html.len() > PAGE {
         out.push(format!("The page is larger than {} KB.", PAGE / 1024));
     }
-    if !html.to_lowercase().contains("<script") || !html.contains("vibemon:data") {
+    let deaf = !html.to_lowercase().contains("<script") || !drawn.contains("vibemon:data");
+    if deaf && !dots {
         out.push("The page never listens for vibemon:data, so it cannot show anything.".into());
     }
-    if let Some(m) = OUTSIDE.find(&plain) {
+    if let Some(m) = OUTSIDE.find(&drawn) {
         out.push(format!(
             "It uses an outside address ({}). Remove it.",
             m.as_str()
         ));
     }
-    if let Some(m) = REACH.find(&plain) {
+    if let Some(m) = REACH.find(&drawn) {
         out.push(format!(
             "It uses {}, which is not allowed. Remove it.",
             m.as_str()
@@ -215,21 +307,22 @@ pub fn spoken(own: &Own) -> Lang {
 pub fn example(language: Lang) -> Value {
     let ko = language == Lang::Ko;
     let t = |en: &'static str, ko_text: &'static str| if ko { ko_text } else { en };
-    json!({
+    let mut all = json!({
         "lang": if ko { "ko" } else { "en" },
         "totalText": t("10 h 15 min", "10시간 15분"), // i18n-ok
         "totalMinutes": 615,
         "today": "2026-12-18",
         "readText": t("Dec 18, 9:00 PM", "12월 18일 21:00"), // i18n-ok
+        "at": 1797595200,
         "days": [{"date": "2026-12-12", "label": t("Sat", "토"), "minutes": 20, "text": t("20 min", "20분"), "today": false}, {"date": "2026-12-13", "label": t("Sun", "일"), "minutes": 60, "text": t("1 h", "1시간"), "today": false}, {"date": "2026-12-14", "label": t("Mon", "월"), "minutes": 130, "text": t("2 h 10 min", "2시간 10분"), "today": false}, {"date": "2026-12-15", "label": t("Tue", "화"), "minutes": 145, "text": t("2 h 25 min", "2시간 25분"), "today": false}, {"date": "2026-12-16", "label": t("Wed", "수"), "minutes": 110, "text": t("1 h 50 min", "1시간 50분"), "today": false}, {"date": "2026-12-17", "label": t("Thu", "목"), "minutes": 35, "text": t("35 min", "35분"), "today": false}, {"date": "2026-12-18", "label": t("Fri", "금"), "minutes": 115, "text": t("1 h 55 min", "1시간 55분"), "today": true}], // i18n-ok
         "projects": [{"name": "framekit", "minutes": 400, "text": t("6 h 40 min", "6시간 40분"), "minutesByDay": [0, 60, 85, 120, 40, 0, 95], "minutesByHour": ["… 7 lists, one a day, each with the minutes of its 24 hours"], "sessions": 6, "restText": t("Worked today", "오늘 작업"), "state": t("Deploy command ran", "배포 명령 실행됨"), "title": t("Shorten the render", "렌더링 시간 단축"), "nextText": t("Measure three more clips", "영상 3편 더 재기")}, "… paperboat with 170 minutes, northlight with 45"], // i18n-ok
         "waiting": [{"title": t("Refund button", "환불 버튼"), "project": "northlight", "tool": "Codex", "kindText": t("Approval", "승인"), "minutes": 12, "text": t("for 12 min", "12분째"), "open": ""}], // i18n-ok
         "working": 1,
-        "now": [{"title": t("Refund button", "환불 버튼"), "project": "northlight", "tool": "Codex", "state": "waiting", "kindText": t("Approval", "승인"), "minutes": 12, "text": t("12 min", "12분"), "open": ""}, "… one more that is working"], // i18n-ok
+        "now": [{"title": t("Refund button", "환불 버튼"), "project": "northlight", "tool": "Codex", "state": "waiting", "kindText": t("Approval", "승인"), "minutes": 12, "text": t("12 min", "12분"), "since": 1797594480, "tokens": 41000, "tokensText": t("41k tokens", "토큰 4.1만"), "open": ""}, "… one more that is working"], // i18n-ok
         "fails": {"total": 9, "totalText": t("9 times", "9번"), "days": [{"date": "2026-12-12", "label": t("Sat", "토"), "today": false, "count": 0, "text": t("0 times", "0번")}, {"date": "2026-12-13", "label": t("Sun", "일"), "today": false, "count": 0, "text": t("0 times", "0번")}, {"date": "2026-12-14", "label": t("Mon", "월"), "today": false, "count": 3, "text": t("3 times", "3번")}, {"date": "2026-12-15", "label": t("Tue", "화"), "today": false, "count": 2, "text": t("2 times", "2번")}, {"date": "2026-12-16", "label": t("Wed", "수"), "today": false, "count": 4, "text": t("4 times", "4번")}, {"date": "2026-12-17", "label": t("Thu", "목"), "today": false, "count": 0, "text": t("0 times", "0번")}, {"date": "2026-12-18", "label": t("Fri", "금"), "today": true, "count": 0, "text": t("0 times", "0번")}], "projects": [{"name": "framekit", "count": 5, "text": t("5 times", "5번")}, {"name": "paperboat", "count": 4, "text": t("4 times", "4번")}]}, // i18n-ok
         "sessions": [{"title": t("Reuse converted frames", "변환한 프레임 다시 쓰기"), "project": "framekit", "tool": "Claude Code", "date": "2026-12-18", "at": 1797568200, "whenText": "13:30", "minutes": 40, "text": t("40 min", "40분"), "tests": "passed", "committed": true, "pushed": true, "deployed": false, "edits": 6, "summary": t("One video went from 100 seconds to 57.", "영상 하나가 100초에서 57초로 줄었어요."), "nextText": t("Measure three more clips", "영상 3편 더 재기"), "open": "4:9f2c"}, "… 12 in this week"], // i18n-ok
         "hours": [{"hour": 0, "minutes": 0, "text": t("12 a.m.", "0시")}, "… 24 rows, minutes worked this week by hour of the day"], // i18n-ok
-        "limits": [{"tool": "Claude Code", "left": 62, "text": "62%", "resetText": t("back in 2 h", "2시간 뒤 다시 참")}], // i18n-ok
+        "limits": [{"tool": "Claude Code", "left": 62, "text": "62%", "resetText": t("back in 2 h", "2시간 뒤 다시 참"), "resets": 1797602400, "window": 5}], // i18n-ok
         "models": [{"model": "opus-5", "tool": "Claude Code", "weeksAgo": 0, "sessions": 14, "tested": 9, "passed": 7}],
         "repeats": [{"file": "render.ts", "project": "framekit", "times": 5, "text": t("5th time", "5번째")}], // i18n-ok
         "asks": [{"words": t("Open it in Chrome", "크롬으로 열어줘"), "project": "framekit", "times": 6, "text": t("6 times", "6번"), "sessions": 4, "sessionsText": t("in 4 sessions", "세션 4개에서"), "whenText": "13:30", "open": "4:9f2c"}], // i18n-ok
@@ -238,7 +331,21 @@ pub fn example(language: Lang) -> Value {
         "pastDays": [{"date": "2026-12-16", "label": t("Dec 16, Wed", "12월 16일 수"), "minutes": 110, "text": t("1 h 50 min", "1시간 50분"), "sessions": 2, "fails": 4, "projects": [{"name": "paperboat", "minutes": 70, "text": t("1 h 10 min", "1시간 10분")}, {"name": "framekit", "minutes": 40, "text": t("40 min", "40분")}], "work": [{"title": t("First screen on the phone", "휴대폰 첫 화면"), "project": "paperboat", "tool": "Claude Code", "minutes": 70, "text": t("1 h 10 min", "1시간 10분")}]}, "… one row for every day with work, oldest first"], // i18n-ok
         "all": {"since": "2026-06-02", "days": 131, "minutes": 27840, "text": t("464 h", "464시간"), "sessions": 512, "fails": 96, "streak": 18, "best": {"date": "2026-09-10", "minutes": 611, "text": t("10 h 11 min", "10시간 11분")}, "projects": [{"name": "framekit", "minutes": 9100, "text": t("151 h 40 min", "151시간 40분")}]}, // i18n-ok
         "year": "… the same as all, for the days of this calendar year only"
-    })
+    });
+    // In a second piece, because one macro only holds so much.
+    let mut more = json!({
+        "heat": ["… 7 lists, one a day, today last, each with the minutes of its 24 hours over all projects"],
+        "race": [{"model": "claude-opus-5-6", "name": "Opus 5.6", "minutes": 470, "text": t("7 h 50 min", "7시간 50분"), "sessions": 8}], // i18n-ok
+        "streak": {"days": 9, "today": true},
+        "money": {"state": "ok", "today": 28.55, "todayText": "$28.55", "hour": 3.12, "hourText": "$3.12", "projects": [{"name": "framekit", "usd": 21.75, "text": "$21.75"}], "models": [{"model": "claude-opus-5-6", "name": "Opus 5.6", "usd": 21.4, "text": "$21.40"}], "unpriced": [], "prices": "2026-12-31"},
+        "lines": {"state": "ok", "days": [{"date": "2026-12-12", "label": t("Sat", "토"), "today": false, "added": 210, "removed": 30, "commits": 2}, "… 7 days, today last"], "added": 1605, "removed": 601, "commits": 15, "addedText": t("1,605 lines", "1,605줄"), "removedText": t("601 lines", "601줄")}, // i18n-ok
+        "deploys": {"state": "ok", "rows": [{"name": "framekit", "project": "framekit", "what": "check", "state": "ok", "at": 1797593300, "text": t("Checks passed", "검사 통과")}, {"name": "framekit-web", "project": "framekit", "what": "deploy", "state": "bad", "at": 1797590000, "text": t("Deploy failed", "배포 실패")}], "missing": []}, // i18n-ok
+        "stars": {"state": "ok", "rows": [{"repo": "framekit", "project": "framekit", "stars": 128, "since": "2026-05-18", "days": 214}]},
+    });
+    if let (Some(all), Some(more)) = (all.as_object_mut(), more.as_object_mut()) {
+        all.append(more)
+    }
+    all
 }
 
 fn schema() -> Value {
@@ -619,6 +726,7 @@ mod tests {
             let page = shelf(name).unwrap();
             assert_eq!(faults(&page, true, true), Vec::<String>::new(), "{name}");
             assert!(!page.contains("/*PAGE_"), "{name}");
+            assert!(!document(&page, true).contains("_JS*/"), "{name}");
             let v = Version {
                 html: page,
                 ..Version::default()
@@ -626,9 +734,94 @@ mod tests {
             // Only this one repeats what the person typed. The others may be
             // drawn for the phone.
             assert_eq!(v.quotes(), name == "rule", "{name}");
+            // Those in dots come to a board in their own colours.
+            let dots = buddy::board::DOTS.contains(&name);
+            assert_eq!(v.dots(), dots, "{name}");
+            // Words such as "stars" or "money" in a page that does not show
+            // these facts must not start their readers. A page of dots says
+            // which it shows.
+            if !v.html.contains("data-dots") {
+                assert_eq!(v.wants(), Default::default(), "{name}");
+                assert_eq!(v.past(), v.html.contains("pastDays"), "{name}");
+            }
         }
         assert!(shelf("neonclock").is_none());
         assert!(sample("other").is_none());
+    }
+
+    #[test]
+    fn the_rules_teach_a_page_of_dots_that_passes() {
+        let from = RULES.find("<!doctype html>").unwrap();
+        let page = &RULES[from..RULES.find("</html>").unwrap() + 7];
+        assert!(page.contains(DOTS) && buddy::board::draws_full(page));
+        for free in [false, true] {
+            assert_eq!(faults(page, free, true), Vec::<String>::new());
+        }
+        assert!(crate::terminal::code(page).is_some());
+        // It fills its box, so the app's own look stays away from it.
+        assert!(!document(page, false).contains(KIT_CSS));
+        assert!(document(page, false).contains("const OWN = true"));
+        for (from, to, said) in [
+            ("<script>/*DOTS_JS*/</script>", "", "first script"),
+            (
+                "<script data-dots>",
+                "<script data-dots=\"\">",
+                "begins exactly",
+            ),
+            ("<script data-dots>", "<script>", "begins exactly"),
+            ("p.rect(0,", "document.title = 'x'; p.rect(0,", "document"),
+            ("p.rect(0,", "setTimeout(() => 1); p.rect(0,", "setTimeout"),
+            ("p.rect(0,", "parent.postMessage(1); p.rect(0,", "parent"),
+        ] {
+            assert!(page.contains(from), "{from}");
+            let found = faults(&page.replacen(from, to, 1), false, true);
+            assert!(
+                found.len() == 1 && found[0].contains(said),
+                "{to}: {found:?}"
+            );
+        }
+        // The same words may be said to the person, or be names of its own.
+        let words = "const window = num(l.window), a = `Open the document.`, b = 'console.log', c = window.toFixed(1); ";
+        let fine = page.replacen("p.rect(0,", &format!("{words}p.rect(0,"), 1);
+        assert_eq!(faults(&fine, false, true), Vec::<String>::new());
+        // Every colour that is named there is one the drawing knows.
+        let named = RULES
+            .split("Colours are the names in C and nothing else: ")
+            .nth(1);
+        let named = named.unwrap().split('.').next().unwrap();
+        for name in named.split_whitespace() {
+            assert!(DOTS_JS.contains(&format!("{name}: '#")), "{name}");
+        }
+    }
+    #[test]
+    fn a_page_drawn_by_the_example_starts_the_readers_it_needs() {
+        // The rules tell the tools to write these in full. The app finds what
+        // to read by just that.
+        for (word, field) in [
+            ("payload.money.state", "money"),
+            ("payload.lines.days", "lines"),
+            ("payload.deploys.missing", "deploys"),
+            ("payload.stars.rows", "stars"),
+            ("row.tokensText", "tokens"),
+        ] {
+            let html = GOOD.replace("e.data.payload.totalText", word);
+            let v = Version {
+                html,
+                ..Version::default()
+            };
+            assert_ne!(v.wants(), Default::default(), "{field}");
+            for language in [Lang::En, Lang::Ko] {
+                let facts = example(language);
+                let place = if field == "tokens" {
+                    &facts["now"][0]
+                } else {
+                    &facts
+                };
+                assert!(!place[field].is_null(), "{field}");
+            }
+        }
+        assert!(RULES.contains("payload.money.state"));
+        assert_eq!(own(false).versions[0].wants(), Default::default());
     }
 
     #[test]
@@ -641,9 +834,31 @@ mod tests {
             "<script>fetch('/x')</script>",
             "<script>webkit.messageHandlers.ipc.postMessage('x')</script>",
             "<meta http-equiv=refresh content='0;url=x'>",
+            "<base href=x>",
+            "<BASE/href=x>",
+            "<base>",
+            "<Form\n action=x>",
+            "<form\tid=a>",
+            "<form\u{c}id=a>",
+            "<link rel=x>",
+            "<object data=x>",
+            "</form>",
+            "<script>a.innerHTML='<form'+' id=a>'</script>",
+            "<script>a.innerHTML=`<base${x}`</script>",
         ] {
             let page = GOOD.replace("<body>", &format!("<body>{bad}"));
             assert!(!faults(&page, true, false).is_empty(), "{bad}");
+        }
+        // A comparison is no tag, however it is spaced.
+        for fine in [
+            "if (x < base) x++",
+            "for(i=0;i<form.length;i++)x++",
+            "while(a<link)a++",
+            "y = a <base? 1 : 2",
+            "z = a < object && b<frames",
+        ] {
+            let page = GOOD.replace("<body>", &format!("<body><script>{fine}</script>"));
+            assert_eq!(faults(&page, true, false), Vec::<String>::new(), "{fine}");
         }
         assert!(faults(GOOD, false, false).is_empty());
         // A full view that is promised has to be drawn.
@@ -660,6 +875,32 @@ mod tests {
         let coloured = GOOD.replace("<body>", "<body style='color:#fff'>");
         assert_eq!(faults(&coloured, false, false).len(), 1);
         assert!(faults(&coloured, true, false).is_empty());
+    }
+
+    #[test]
+    fn a_page_of_dots_gets_its_drawing_when_it_is_served() {
+        let stored = shelf("cost").unwrap();
+        assert!(stored.contains(DOTS) && stored.len() < 12 * 1024);
+        assert!(buddy::board::draws_full(&stored));
+        let served = page(&Board::default(), "/sample/cost").unwrap();
+        // The helper first, then the drawing, the page, and the widget last.
+        let at = |x: &str| served.find(x).unwrap();
+        assert!(at("RTCPeerConnection") < at("const Dots ="));
+        assert!(at("const Dots =") < at("post('tile:ready')"));
+        assert!(at("post('tile:ready')") < at("<script data-dots>"));
+        // One the person has on the board is served the same way, and so is
+        // one they changed in the app's own look.
+        let mut board = Board::default();
+        board.own.push(own(true));
+        board.own[0].versions[0].html = stored.clone();
+        assert_eq!(page(&board, "/own/mine-1/0").unwrap(), served);
+        assert!(document(&stored, false).contains("const Dots ="));
+        // It is judged with that drawing in it.
+        assert!(!stored.contains("vibemon:data"));
+        assert!(faults(&stored, true, true).is_empty());
+        let bad = stored.replace("draw(p, f) {", "draw(p, f) { fetch('/x')");
+        assert_eq!(faults(&bad, true, true).len(), 1);
+        assert_eq!(faults(&stored.replace(DOTS, ""), true, true).len(), 1);
     }
 
     #[test]

@@ -5,6 +5,7 @@ import { S, dayOf, dotted, hhmm, monthDay, span, stamp, weekday, when } from '..
 import { kindOf } from '../persona'
 import type { Day, Event, Fresh, Gauge, Loop, Now, Overlap, OwnPlugin, Project, Repeat, Tests, Tile } from '../types'
 import { openIdeas, projects } from '../views'
+import { asked, askedBlank, askedCut, askedLong, carried, hourly, tokensText } from './asked'
 import { everyone, nameOf, near } from './people'
 import { products } from './state'
 import { choosing, standing } from './week'
@@ -371,7 +372,7 @@ export function toKeep(scope: string, words: Lang, to: 'full' | 'phone' | 'away'
 /** A kept reading for one of its readers, with the days before it. */
 export const again = (kept: Payload, scope: string, words: Lang, to: Reader, past: Past): Payload =>
   inLang(words, () => {
-    const p = { ...kept }
+    const p = filled(kept)
     if (to !== 'full') {
       cut(p, rowsOf(to))
       p.waiting = p.waiting.map((r) => ({ ...r, open: '' }))
@@ -381,13 +382,21 @@ export const again = (kept: Payload, scope: string, words: Lang, to: Reader, pas
     }
     return withDays(p, scope, to, past)
   })
+/** A reading that was kept before some of these facts were known: they are
+ * told as not read, never as nothing. */
+const filled = (kept: Payload): Payload => ({
+  ...askedBlank(0, kept.days, 'off'),
+  ...kept,
+  now: (kept.now ?? []).map((r) => ({ ...r, since: r.since ?? 0, tokens: r.tokens ?? 0, tokensText: r.tokensText ?? '' })),
+  limits: kept.limits.map((r) => ({ ...r, resets: r.resets ?? 0, window: r.window ?? 0 })),
+})
 const ROOM = 120 * 1024
 const weight = (v: unknown) => new TextEncoder().encode(JSON.stringify(v)).length
 function cut(p: Payload, most: number) {
   p.projects = p.projects.slice(0, most)
   p.waiting = p.waiting.slice(0, most)
-  // A reading from before this was told has none.
-  p.now = (p.now ?? []).slice(0, most)
+  p.now = p.now.slice(0, most)
+  askedCut(p, most)
   p.sessions = p.sessions.slice(0, most)
   p.asks = p.asks.slice(0, most)
   p.posts = { ...p.posts, titles: p.posts.titles.slice(0, most) }
@@ -539,7 +548,7 @@ function reading(scope: string, known: string[], to: Reader) {
         minutes: minutes(sum(p.days)),
         text: span(sum(p.days)),
         minutesByDay: p.days.map(minutes),
-        minutesByHour: byHour(p, days),
+        minutesByHour: hourly(p.heat),
         sessions: p.counts[0],
         restText: rest(p),
         state: said[known.indexOf(p.state)] ?? p.state,
@@ -568,6 +577,9 @@ function reading(scope: string, known: string[], to: Reader) {
         kindText: r.waits ? kindWord(r.status) : '',
         minutes: r.since ? minutes(Math.max(0, S.R.now - r.since)) : 0,
         text: r.since ? span(Math.max(0, S.R.now - r.since)) : '',
+        since: r.since,
+        tokens: carried(r.session),
+        tokensText: tokensText(carried(r.session)),
         open: full ? live(r.id) : '',
       })),
     fails: {
@@ -610,6 +622,8 @@ function reading(scope: string, known: string[], to: Reader) {
       left: g.left,
       text: g.left + '%',
       resetText: refill(g),
+      resets: g.resets,
+      window: g.window,
     })),
     models: byModel(list),
     repeats: read.loop(scope).rows.map((l) => ({
@@ -635,6 +649,7 @@ function reading(scope: string, known: string[], to: Reader) {
       wrongText: times(agree.wrong),
     },
     posts: { ready: posts.length, titles: posts.slice(0, most).map(([, i]) => i.title || tr('Untitled')) },
+    ...asked(scope, most),
     pastDays: [] as PastDay[],
     all: NONE,
     year: NONE,
@@ -651,13 +666,6 @@ const openNow = (scope: string): Now[] =>
 type Stand = 'waiting' | 'working' | 'done'
 const ranks: Stand[] = ['waiting', 'working', 'done']
 const standNow = (r: Now): Stand => (r.status === 'done' ? 'done' : ['working', 'background'].includes(r.status) ? 'working' : 'waiting')
-/** Minutes worked in each hour of the last seven days, today last. The records
- * hold them by weekday, Monday first. */
-const byHour = (p: Project, days: number[]) =>
-  days.map((at) => {
-    const from = ((new Date((at + S.R.offset * 60) * 1000).getUTCDay() + 6) % 7) * 24
-    return Array.from({ length: 24 }, (_, h) => minutes(p.heat[from + h] || 0))
-  })
 /** How the tests of each model's sessions ended, week by week for a month. */
 function byModel(list: Project[]) {
   const rows = new Map<string, { model: string; tool: string; weeksAgo: number; sessions: number; tested: number; passed: number }>()
@@ -703,6 +711,7 @@ function blank(p: Payload): Payload {
     asks: [],
     agreed: { count: 0, text: times(0), wrong: 0, wrongText: times(0) },
     posts: { ready: 0, titles: [] },
+    ...askedBlank(p.at, p.days),
     pastDays: [],
     all: { ...NONE, text: span(0) },
     year: { ...NONE, text: span(0) },
@@ -756,6 +765,9 @@ function long(to: Reader, past: Past, p: Payload): Payload {
       kindText: i % 3 ? '' : tr('Question'),
       minutes: 1445 - i * 60,
       text: span((1445 - i * 60) * 60),
+      since: S.R.now - (1445 - i * 60) * 60,
+      tokens: 987_000 - i * 90_000,
+      tokensText: tokensText(987_000 - i * 90_000),
       open,
     })),
     fails: {
@@ -788,6 +800,8 @@ function long(to: Reader, past: Past, p: Payload): Payload {
       left: i ? 0 : 100,
       text: i ? '0%' : '100%',
       resetText: tr('Back on {day}', { day: longDay(S.R.now) }),
+      resets: S.R.now + 6 * DAY,
+      window: 168,
     })),
     models: Array.from({ length: 12 }, (_, i) => ({
       model: 'claude-opus-with-a-long-name-' + (i % 3),
@@ -810,6 +824,7 @@ function long(to: Reader, past: Past, p: Payload): Payload {
     })),
     agreed: { count: 1284, text: times(1284), wrong: 312, wrongText: times(312) },
     posts: { ready: 9, titles: nine(() => title) },
+    ...askedLong(to === 'full' ? 40 : ROWS, name, p.days),
     pastDays: Array.from({ length: far }, (_, i) => {
       const at = S.R.now - (far - 1 - i) * DAY
       const m = 90 + ((i * 337) % 1300)

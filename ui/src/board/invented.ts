@@ -3,6 +3,7 @@
 // that what the page adds up and what the app says are the same.
 import { inLang, lang, tr, trn, type Lang } from '../i18n'
 import { S, hhmm, monthDay, span, stamp, weekday, when } from '../kit'
+import { askedInvented, tokensText } from './asked'
 import { clockHour, dateOf, lastDays, times, whole, type Payload, type Reader } from './facts'
 
 const DAY = 86400
@@ -71,8 +72,8 @@ function invented(to: Reader): Payload {
   const hourOf = (p: number) => days.map((_, d) => hourly(all.filter((w) => w[1] === p && w[2] === d)))
   const next = tr('Measure three more clips')
   const open = [
-    { title: tr('Refund button'), project: 'northlight', tool: 'Codex' as const, state: 'waiting' as const, kindText: tr('Approval'), minutes: 12 },
-    { title: tr('Shorten the render'), project: 'framekit', tool: 'Claude Code' as const, state: 'working' as const, kindText: '', minutes: 6 },
+    { title: tr('Refund button'), project: 'northlight', tool: 'Codex' as const, state: 'waiting' as const, kindText: tr('Approval'), minutes: 12, tokens: 41_000 },
+    { title: tr('Shorten the render'), project: 'framekit', tool: 'Claude Code' as const, state: 'working' as const, kindText: '', minutes: 6, tokens: 286_000 },
   ]
   const pastDays: Payload['pastDays'] = [
     ...BEFORE.map((m, i) => ({ at: days[0] - (BEFORE.length - i) * DAY, m, f: m > 120 ? 2 : 0, rows: [{ name: 'framekit', m }], d: -1 })),
@@ -116,7 +117,7 @@ function invented(to: Reader): Payload {
       .filter((o) => o.state === 'waiting')
       .map((o) => ({ title: o.title, project: o.project, tool: o.tool, kindText: o.kindText, minutes: o.minutes, text: tr('for {span}', { span: span(o.minutes * 60) }), open: full ? '0:0' : '' })),
     working: 1,
-    now: open.map((o) => ({ ...o, text: span(o.minutes * 60), open: full ? '0:0' : '' })),
+    now: open.map((o) => ({ ...o, text: span(o.minutes * 60), since: S.R.now - o.minutes * 60, tokensText: tokensText(o.tokens), open: full ? '0:0' : '' })),
     fails: {
       total: mostly,
       totalText: times(mostly),
@@ -143,8 +144,8 @@ function invented(to: Reader): Payload {
     })),
     hours: hourly(all).map((m, h) => ({ hour: h, minutes: m, text: clockHour(h) })),
     limits: [
-      { tool: 'Claude Code' as const, left: 62, text: '62%', resetText: tr('Back at {time}', { time: clockHour(23) }) },
-      { tool: 'Codex' as const, left: 88, text: '88%', resetText: tr('Back on {day}', { day: weekday(S.R.now + 2 * DAY) }) },
+      { tool: 'Claude Code' as const, left: 62, text: '62%', resetText: tr('Back at {time}', { time: clockHour(23) }), resets: at(6, 23), window: 5 },
+      { tool: 'Codex' as const, left: 88, text: '88%', resetText: tr('Back on {day}', { day: weekday(S.R.now + 2 * DAY) }), resets: S.R.now + 2 * DAY, window: 168 },
     ],
     models: [
       { model: 'opus-5', tool: 'Claude Code', weeksAgo: 0, sessions: 10, tested: 6, passed: 4 },
@@ -160,6 +161,10 @@ function invented(to: Reader): Payload {
     ].map((a) => ({ words: a.words, project: 'framekit', times: a.n, text: times(a.n), sessions: a.s, sessionsText: trn(a.s, 'in {n} session', 'in {n} sessions'), whenText: hhmm(at(6, 13)), open: full ? '0:0' : '' })),
     agreed: { count: 41, text: times(41), wrong: 9, wrongText: times(9) },
     posts: { ready: 2, titles: [tr('Shorten the render'), tr('Reuse converted frames')] },
+    ...askedInvented(
+      days.map((_, i) => day(i)),
+      days.map((_, d) => hourly(all.filter((w) => w[2] === d))),
+    ),
     pastDays: pastDays.slice(full || to === 'phone' ? 0 : -14),
     all: whole(pastDays),
     year: whole(pastDays),

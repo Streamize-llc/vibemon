@@ -15,6 +15,7 @@ import { FIRST } from './shelf'
 import { boardShell, gold, options, pale, pressed, switchRow, top } from './shell'
 import { MINE, U, homes, onBoard, type Pick } from './state'
 import { boardOf, canEditBoard, teamAt, teamOf, teams } from './team'
+import { inTerminal, terminalLine } from './terminal'
 import { hasFull, widget, type Shown } from './widget'
 
 export function market(v: View) {
@@ -119,6 +120,7 @@ export function detail(v: View) {
    tr('Size on the board'),
    sizes(c.board).map(([t, n]) => [t, 'bSpan:' + n, Math.min(c.span, sizes(c.board).length) === n]),
  )}</div>
+ ${inTerminal(p) ? terminalLine(p) : ''}
  ${tile ? `<div class="ask"><h2>${tr('Colours on the board')}</h2>${colours(tile, c.board)}</div>` : ''}
  ${p.own?.shelf && homes(p.id).length ? kept(p, p.own) : ''}
  ${put}

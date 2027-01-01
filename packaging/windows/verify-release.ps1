@@ -5,7 +5,7 @@ param(
 )
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
-$files = @($Installer, (Join-Path $InstalledFolder 'vibemon-desktop.exe'), (Join-Path $InstalledFolder 'vibemon-relay.exe'))
+$files = @($Installer, (Join-Path $InstalledFolder 'vibemon-desktop.exe'), (Join-Path $InstalledFolder 'vibemon-relay.exe'), (Join-Path $InstalledFolder 'vibemon-terminal.exe'))
 foreach ($file in $files) {
   $sig = Get-AuthenticodeSignature -LiteralPath $file
   if ($sig.Status -ne 'Valid' -or -not $sig.TimeStamperCertificate -or $sig.SignerCertificate.Thumbprint -ne $ExpectedThumbprint) {

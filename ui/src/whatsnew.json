@@ -1,4 +1,32 @@
 {
+  "0.10.1": {
+    "en": [
+      "Fifteen new plugins drawn with dots, on your board and your phone",
+      "Type vibemon in a terminal to see your plugins there",
+      "Add what you want to see to make one. In Claude Code it is /vibemon, in Codex $vibemon",
+      "Both commands are added to this computer now. Each has a switch in Settings"
+    ],
+    "ko": [
+      "점으로 그린 새 플러그인 15개를 보드와 휴대폰에서 볼 수 있어요",
+      "터미널에 vibemon이라고 치면 플러그인이 보여요",
+      "뒤에 보고 싶은 것을 적으면 새로 만들어요. Claude Code는 /vibemon, Codex는 $vibemon",
+      "이제 두 명령어가 이 컴퓨터에 들어가요. 환경설정에서 각각 끌 수 있어요"
+    ]
+  },
+  "0.10.0": {
+    "en": [
+      "Fifteen new plugins drawn with dots, on your board and your phone",
+      "Type vibemon in a terminal to see your plugins there",
+      "Add what you want to see to make one. In Claude Code it is /vibemon, in Codex $vibemon",
+      "Both commands are added to this computer now. Each has a switch in Settings"
+    ],
+    "ko": [
+      "점으로 그린 새 플러그인 15개를 보드와 휴대폰에서 볼 수 있어요",
+      "터미널에 vibemon이라고 치면 플러그인이 보여요",
+      "뒤에 보고 싶은 것을 적으면 새로 만들어요. Claude Code는 /vibemon, Codex는 $vibemon",
+      "이제 두 명령어가 이 컴퓨터에 들어가요. 환경설정에서 각각 끌 수 있어요"
+    ]
+  },
   "0.9.0": {
     "en": [
       "Quitting any way you like now puts the new version in place",

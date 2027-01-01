@@ -211,11 +211,19 @@ pub fn serve_wide(
     dir: &Path,
     answer: impl Fn(&[u8]) -> Option<Vec<u8>> + Send + Sync + 'static,
 ) -> io::Result<()> {
+    serve_many(dir, WIDE_AT_ONCE, answer)
+}
+/// The same for as many at once as this says. One more is turned away.
+pub fn serve_many(
+    dir: &Path,
+    at_once: usize,
+    answer: impl Fn(&[u8]) -> Option<Vec<u8>> + Send + Sync + 'static,
+) -> io::Result<()> {
     ensure_private(dir)?;
     let address = endpoint(dir)?;
     let acl = descriptor()?;
     let answer = std::sync::Arc::new(answer);
-    let room = std::sync::Arc::new(tokio::sync::Semaphore::new(WIDE_AT_ONCE));
+    let room = std::sync::Arc::new(tokio::sync::Semaphore::new(at_once));
     let rt = tokio::runtime::Builder::new_current_thread()
         .enable_io()
         .enable_time()

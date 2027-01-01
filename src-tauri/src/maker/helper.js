@@ -82,6 +82,15 @@
     }
     return [255, 255, 255]
   }
+  // On a page of dots the words stand on a picture: the colours of its dots
+  // behind this place.
+  const dotted = (sheet, left, top, right, bottom) => {
+    const box = sheet.getBoundingClientRect()
+    const at = (n, most) => Math.max(0, Math.min(most, Math.round((n * sheet.width) / box.width)))
+    const [x, y] = [at(left - box.left, sheet.width - 1), at(top - box.top, sheet.height - 1)]
+    const { data } = sheet.getContext('2d').getImageData(x, y, Math.max(1, at(right - box.left, sheet.width) - x), Math.max(1, at(bottom - box.top, sheet.height) - y))
+    return Array.from({ length: data.length / 4 }, (_, i) => [...data.slice(i * 4, i * 4 + 3)])
+  }
   // The colour the page stands on, so that what is around it on a phone can
   // take it on.
   let ground = ''
@@ -216,7 +225,7 @@
       return getContext.call(this, kind, kind === '2d' ? { ...how, willReadFrequently: true } : how)
     }
   }
-  if (OWN) new IntersectionObserver((all) => (shown = all.at(-1).isIntersecting)).observe(document.documentElement)
+  if (OWN) new IntersectionObserver((all) => (shown = all[all.length - 1].isIntersecting)).observe(document.documentElement)
   // The same goes for what scrolls and for what is pinned to the window. A
   // card does neither: the app says so to whoever makes one.
   const flat = () => {
@@ -297,6 +306,7 @@
     }
     let words = 0
     const said = []
+    const sheet = document.querySelector('canvas.dots')
     for (const el of document.querySelectorAll('body, body *')) {
       if (['SCRIPT', 'STYLE', 'TITLE', 'DEFS'].includes(el.tagName.toUpperCase())) continue
       if (![...el.childNodes].some((n) => n.nodeType === 3 && n.data.trim())) continue
@@ -330,7 +340,9 @@
       const side = Math.max(right - innerWidth, -left)
       if (down > 2) add('cut', text, down)
       if (side > 2) add('side', text, side)
-      said.push({ range, over, under, text })
+      const drawn = sheet && !!el.closest('#say')
+      if (drawn && said.some((x) => x.drawn && Math.min(x.q.right, q.right) - Math.max(x.q.left, q.left) > 1 && Math.min(x.q.bottom, q.bottom) - Math.max(x.q.top, q.top) > Math.min(x.q.height, q.height) * 0.35)) add('lies', text, 0)
+      said.push({ range, over, under, text, drawn, q })
       const svg = el.namespaceURI.includes('svg')
       const size = parseFloat(s.fontSize) * (svg ? el.getScreenCTM()?.a || 1 : 1)
       if (size < 10.9) add('small', text, size)
@@ -339,12 +351,17 @@
       if (size > lead.size) lead = { size, text, at }
       letters += [...el.childNodes].reduce((n, x) => n + (x.nodeType === 3 ? x.data.trim().length : 0), 0)
       const back = svg ? null : behind(el)
+      const backs = drawn ? dotted(sheet, q.left, top, q.right, bottom) : back ? [back] : []
       const ink = numbers(s.webkitTextFillColor || s.color)
-      if (back && ink.length) {
+      if (backs.length && ink.length) {
         const alpha = ink.length > 3 ? ink[3] : 1
-        const a = light(ink.slice(0, 3).map((v, i) => v * alpha + back[i] * (1 - alpha)))
-        const b = light(back)
-        const ratio = (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05)
+        const ratios = backs.map((back) => {
+          const a = light(ink.slice(0, 3).map((v, i) => v * alpha + back[i] * (1 - alpha)))
+          const b = light(back)
+          return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05)
+        })
+        // A few dots behind a word do not hide it. A fifth of them does.
+        const ratio = ratios.sort((a, b) => a - b)[Math.floor(ratios.length / 5)]
         const need = size >= 24 || (size >= 18.6 && Number(s.fontWeight) >= 700) ? 3 : 4.5
         if (ratio < need - 0.05) add('contrast', text, ratio)
       }

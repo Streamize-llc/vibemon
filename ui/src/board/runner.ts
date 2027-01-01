@@ -482,15 +482,25 @@ const TALL = 1400
 const SHARP = 1.5
 /** Pages as a coding tool gets to see them: the card on the grounds a board
  * has, then the full view. Drawn with a made-up week, never with a record. */
-export async function photos(path: string, at: number, words: Lang, full: boolean, had: unknown = null): Promise<string[]> {
+export async function photos(path: string, at: number, words: Lang, full: boolean, had: unknown = null, dots = false): Promise<string[]> {
   const week = inventedPayload(words)
-  const cards: [string, number, ToneName, unknown][] = [
-    ['The card on a strong ground', 398, 'loud', week],
-    ['on a dark one', 398, 'deep', week],
-    ['narrow', 300, 'main', week],
-    ['with nothing recorded', 300, 'soft', blankPayload(words, week)],
-    ['wide', 640, 'pale', week],
-  ]
+  // One in dots comes to the board in its own colours. In those of the board
+  // it is only when the person says so.
+  const cards: [string, number, ToneName | '', unknown][] = dots
+    ? [
+        ['The card', 398, '', week],
+        ['in the colours of a board', 398, 'loud', week],
+        ['narrow', 300, '', week],
+        ['with nothing recorded', 300, '', blankPayload(words, week)],
+        ['wide', 640, '', week],
+      ]
+    : [
+        ['The card on a strong ground', 398, 'loud', week],
+        ['on a dark one', 398, 'deep', week],
+        ['narrow', 300, 'main', week],
+        ['with nothing recorded', 300, 'soft', blankPayload(words, week)],
+        ['wide', 640, 'pale', week],
+      ]
   const views: [string, number, ToneName, unknown][] = full
     ? [
         ['The full view on a computer', 760, 'pale', inventedPayload(words, 'full')],
@@ -503,9 +513,9 @@ export async function photos(path: string, at: number, words: Lang, full: boolea
       f.style.cssText = `width:${width}px;height:${big ? 700 : 168}px`
       box.append(f)
       if (!(await settled(f))) return null
-      const tone = toned(ground)
+      const tone = toned(ground || 'pale')
       await ask(f, { type: 'vibemon:room', width: f.clientWidth, height: f.clientHeight })
-      post(f, { type: 'vibemon:look', vars: tone.vars, tone: big ? null : { ...tone, plain: false } })
+      post(f, { type: 'vibemon:look', vars: tone.vars, tone: big || !ground ? null : { ...tone, plain: false } })
       post(f, { type: 'vibemon:view', full: big })
       post(f, { type: 'vibemon:data', payload: facts, kept: name.includes('nothing') ? null : had, work: [] })
       const turn = 'p' + Math.random().toString(36).slice(2)
@@ -575,6 +585,7 @@ const fault = (f: Fault) =>
     cut: `"${f.text}" is cut off by ${f.amount} px at the top or bottom`,
     side: `"${f.text}" runs ${f.amount} px past the side`,
     hides: `the character covers "${f.text}". Keep it clear of the words when they take one line more, because letters are wider on other computers`,
+    lies: `"${f.text}" lies on other words. Give each a place of its own and leave out what has no room`,
     small: `"${f.text}" is only ${f.amount} px tall; use 11 px or more`,
     contrast: `"${f.text}" is hard to read against what is behind it (${f.amount}:1)`,
     blank: 'nothing readable is shown',
@@ -588,15 +599,15 @@ const fault = (f: Fault) =>
   })[f.kind] ?? `${f.kind}: ${f.text}`
 
 /** A drawing from the person's own coding tool, as the native side names it. */
-type Wanted = { token: string; id: string; at: number; version: number; lang: string; full: boolean; free: boolean; kept: unknown }
+type Wanted = { token: string; id: string; at: number; version: number; lang: string; full: boolean; free: boolean; dots: boolean; kept: unknown }
 /** Looks at it for the tool: what breaks and how it looks, both with a made-up
  * week. Answers whatever happens, because the tool waits. */
 export async function judge(wish: string): Promise<{ id: string; at: number; fine: boolean }> {
-  const { token, id, at, version, lang: said, full, free, kept: had } = JSON.parse(wish) as Wanted
+  const { token, id, at, version, lang: said, full, free, dots, kept: had } = JSON.parse(wish) as Wanted
   const [path, words]: [string, Lang] = [`/own/${id}/${version}`, said === 'ko' ? 'ko' : 'en']
   const [proof, pictures] = await Promise.all([
     check(path, at, words, full, { invented: true, had }).catch((): Proof => ({ here: [], phone: [], look: [], ran: false })),
-    photos(path, at, words, full, had).catch(() => []),
+    photos(path, at, words, full, had, dots).catch(() => []),
   ])
   await shell('pluginProof', JSON.stringify({ token, ...proof, look: free ? [] : proof.look, pictures }))
   return { id, at, fine: proof.ran && !proof.here.length }

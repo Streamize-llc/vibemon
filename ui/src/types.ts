@@ -41,6 +41,8 @@ export type SessionRow = {
   auto: boolean
   /** Seconds the tool worked. */
   worked: number
+  /** Seconds of that in the last seven days. */
+  week: number
   tests: Tests
   committed: boolean
   pushed: boolean
@@ -205,6 +207,21 @@ export type Loop = { file: string; rounds: number; edits: number; at: number; se
 export type Overlap = { file: string; project: number; tools: string[]; titles: string[]; at: number }
 /** What is left of a tool's allowance, as the tool itself recorded it. */
 export type Gauge = { tool: Tool; left: number; window: number; resets: number; read: number }
+/** Read only while a page asks for it. Field names follow `buddy::readings`. */
+export type Reading = 'off' | 'reading' | 'ok'
+export type Reach = 'ok' | 'none' | 'signin' | 'offline'
+export type Readings = {
+  money: { state: Reading; day: number; prices: string; rows: { project: number; model: string; usd: number; hour: number; unpriced: number }[] }
+  /** What each open session hands to the model, by its key in the records. */
+  tokens: Record<string, number>
+  /** Lines added and removed and commits, for each of the last seven days. */
+  lines: { state: Reading; day: number; rows: { project: number; days: [number, number, number][] }[] }
+  deploys: {
+    state: Reading
+    rows: { project: number; name: string; what: 'check' | 'deploy'; reach: Reach; state: 'ok' | 'bad' | 'run'; at: number }[]
+  }
+  stars: { state: Reading; rows: { project: number; repo: string; reach: Reach; stars: number; since: string }[] }
+}
 export type FreshKind = 'now' | 'turn' | 'open' | 'night' | 'week' | 'month'
 /** A daily one may name its hour, "night@0800", and a weekly one its day too,
  * "week@1@0900". 1 is Monday. */
@@ -286,6 +303,8 @@ export type OwnPlugin = {
   /** `plain` is a look the app draws itself, so there is no page for it.
    * `quotes` shows what the person typed, so no picture of it is sent.
    * `past` shows days from before this week.
+   * `asks` shows facts that are read only for a page that asks for them.
+   * `dots` is drawn with dots, so a terminal can show it as well.
    * `full` also draws a large view the person opens from the card. */
   versions: {
     label: string
@@ -296,6 +315,8 @@ export type OwnPlugin = {
     lang: string
     quotes: boolean
     past: boolean
+    asks: boolean
+    dots: boolean
     full: boolean
     /** Works at the size of a phone: 1 yes, -1 no, 0 not looked at yet. */
     fit: number
@@ -372,8 +393,13 @@ export type Settings = {
   waiting: boolean
   /** Count runs a script started among what is open now. */
   scripted: boolean
+  /** Ask GitHub and Vercel for the plugins that show them. */
+  outside: boolean
   /** The tools plugins can be made from: Claude Code, Codex. */
   workshop: [boolean, boolean]
+  /** The command for the terminal: where it is, and what the person has to add
+   * to which file before terminals look there. */
+  terminal: { on: boolean; link: string; line: string; file: string }
 }
 // The app's own update. Field names follow `buddy::state::UpdateView`.
 export type UpdateView = {
@@ -493,6 +519,7 @@ export type Report = {
       rested: number
     }
     limits: Gauge[]
+    facts: Readings
     /** The plugin a coding tool is drawing now. */
     making: string
     /** What the tool said it understood, while it is still drawing. */

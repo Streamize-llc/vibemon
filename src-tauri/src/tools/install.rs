@@ -10,14 +10,16 @@ use uuid::Uuid;
 const CLAUDE_SKILL: &str = ".claude/skills/vibemon/SKILL.md";
 const CODEX_SKILL: &str = ".agents/skills/vibemon/SKILL.md";
 const CODEX_POLICY: &str = ".agents/skills/vibemon/agents/openai.yaml";
-const HANDOFF: &str = r#"On an explicit handoff request, use only this conversation and completed tool results for the current project. Write a plain-text reply in the user's language, one short line per field. Preserve these four field labels and the vertical bars exactly. The values below describe the content to write.
+/// The command for every project has these words too.
+pub(crate) const HANDOFF: &str = r#"On an explicit handoff request, use only this conversation and completed tool results for the current project. Write a plain-text reply in the user's language, one short line per field. Preserve these four field labels and the vertical bars exactly. The values below describe the content to write.
 
 Title | A short, specific title for this change
 Done | The concrete result, including measured before and after values in the same units if available
 Unverified | What remains unverified, or a single dash if unknown
 Next | One concrete next action, or a single dash if unknown
 
-Never invent measurements, test outcomes or completed work. Do not include private identifiers, secrets, home paths or raw logs. Only return the reply in the chat. Do not change files, execute commands, publish, or contact external services. If the user did not request a handoff, explain how to invoke it."#;
+Never invent measurements, test outcomes or completed work. Do not include private identifiers, secrets, home paths or raw logs. Only return the reply in the chat. Do not change files, execute commands, publish, or contact external services."#;
+const ELSE: &str = "If the user did not request a handoff, explain how to invoke it.";
 const POLICY: &str = "policy:\n  allow_implicit_invocation: false\n";
 
 #[derive(Clone)]
@@ -55,7 +57,7 @@ fn files(f: &Folder, c: &Connection) -> Result<Vec<File>> {
                     "Usage: /vibemon handoff\nRequested action: $ARGUMENTS",
                 )
             };
-            let skill=format!("---\nname: vibemon\ndescription: Summarize verified work for an explicit Vibemon project handoff.\n{flags}---\n\n<!-- Vibemon project connection {id} -->\n{args}\n\n{HANDOFF}\n");
+            let skill=format!("---\nname: vibemon\ndescription: Summarize verified work for an explicit Vibemon project handoff.\n{flags}---\n\n<!-- Vibemon project connection {id} -->\n{args}\n\n{HANDOFF} {ELSE}\n");
             let mut entries = vec![part(path, skill)];
             if codex {
                 entries.push(part(

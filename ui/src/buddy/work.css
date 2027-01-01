@@ -3129,10 +3129,10 @@
 }
 @keyframes typeIn {
   from {
-    width: 0;
+    max-width: 0;
   }
   to {
-    width: 16ch;
+    max-width: 40ch;
   }
 }
 @keyframes caret {

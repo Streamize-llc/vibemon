@@ -6,6 +6,7 @@
 use super::*;
 use crate::{
     accounts::Place,
+    tools::install::HANDOFF,
     writer::{setting, Writer},
 };
 use buddy::{
@@ -20,7 +21,7 @@ use std::{
 };
 
 /// Goes up when the words below change, so that every place gets the new ones.
-const EDITION: u32 = 1;
+const EDITION: u32 = 2;
 const MARK: &str = "<!-- Written by VibeMon. Switched off in VibeMon, it is deleted. -->";
 /// A tool that starts cold takes seconds. One that hangs is given up.
 const PATIENCE: Duration = Duration::from_secs(45);
@@ -61,35 +62,35 @@ fn folder(spot: &Spot) -> Option<&Path> {
     (!spot.dir.is_empty()).then(|| Path::new(&spot.dir))
 }
 /// Codex reads one folder for all its accounts.
-fn skill(spot: &Spot, home: &Path) -> PathBuf {
+fn skill(spot: &Spot, home: &Path, name: &str) -> PathBuf {
     let base = match (tool(spot), folder(spot)) {
         (Writer::Codex, _) => home.join(".agents"),
         (Writer::Claude, Some(dir)) => dir.to_owned(),
         (Writer::Claude, None) => home.join(".claude"),
     };
-    base.join("skills").join(NAME).join("SKILL.md")
+    base.join("skills").join(name).join("SKILL.md")
 }
 
 /// The command as the tool reads it.
 fn words(tool: Writer) -> String {
-    let about = tr("Makes a plugin for your VibeMon board. Say what you want to see on it.");
+    let about = tr("Makes a plugin for your VibeMon board from what you want to see. With handoff after it, it sums up this session for whoever goes on.");
     let hint = tr("what you want to see");
     let quoted = |text: &str| json!(text).to_string();
     let head = match tool {
         Writer::Claude => format!(
-            "name: {NAME}\ndescription: {}\nargument-hint: {}\nallowed-tools: {}",
+            "name: {COMMAND}\ndescription: {}\nargument-hint: {}\nallowed-tools: {}",
             quoted(about),
-            quoted(&format!("[{hint}]")),
+            quoted(&format!("[{hint} | handoff]")),
             TOOLS.map(|t| format!("mcp__{NAME}__{t}")).join(", ")
         ),
-        Writer::Codex => format!("name: {NAME}\ndescription: {}", quoted(about)),
+        Writer::Codex => format!("name: {COMMAND}\ndescription: {}", quoted(about)),
     };
-    let asked = match tool {
-        Writer::Claude => "What they typed after the command: $ARGUMENTS\n\n",
-        Writer::Codex => "What they want to see is in their message.\n\n",
+    let (sign, asked) = match tool {
+        Writer::Claude => ('/', "What they typed after the command: $ARGUMENTS"),
+        Writer::Codex => ('$', "What they typed is in their message."),
     };
     format!(
-        "---\n{head}\n---\n\n{MARK}\n\nThe person wants a plugin on their board in VibeMon, or a change to one they made. {asked}Call plugin_guide of the MCP server \"{NAME}\" now, before anything else, and work the way it says. Read none of their files for this.\n\nIf that server or its tools are missing, tell them in their language: this session was open before it was switched on, so start a new one, or VibeMon has to be opened and the switch in its settings turned on again. Do not draw anything in another way.\n"
+        "---\n{head}\n---\n\n{MARK}\n\nThis is the one command of VibeMon, the app on this computer that shows the person's work on a board. {asked}\n\nDo exactly one of these three.\n\n# They typed nothing after it\n\nSay in their language, in two short lines, what it does: `{sign}{COMMAND}` and what they want to see makes a plugin for their board, with one example of your own, and `{sign}{COMMAND} handoff` sums up this session for whoever goes on. Then wait. Call no tool.\n\n# The first word they typed is handoff\n\n{HANDOFF}\n\n# They typed anything else\n\nThey want a plugin on their board, or a change to one they made. Call plugin_guide of the MCP server \"{NAME}\" now, before anything else, and work the way it says. Read none of their files for this.\n\nIf that server or its tools are missing, tell them in their language: this session was open before the command was added, so start a new one, or VibeMon has to be opened and its switch in the settings turned on again. Do not draw anything in another way.\n"
     )
 }
 
@@ -160,7 +161,7 @@ fn write(file: &Path, text: &str) -> Result<(), String> {
     if !ours(file) {
         return Err(trf(
             "There already is a command of your own called {name}. Rename it first.",
-            &[("name", NAME)],
+            &[("name", COMMAND)],
         ));
     }
     let failed = || tr("Couldn't add the command. Try again.").to_owned();
@@ -201,7 +202,7 @@ pub fn add(
                     let Some(program) = &programs[usize::from(spot.tool == 1)] else {
                         return Ok(None);
                     };
-                    let file = skill(spot, home);
+                    let file = skill(spot, home, COMMAND);
                     write(&file, &words(tool(spot)))?;
                     if !connect(spot, program, path) {
                         if spot.tool == 0 {
@@ -212,6 +213,7 @@ pub fn add(
                             &[("tool", tool(spot).name())],
                         ));
                     }
+                    erase(&skill(spot, home, NAME));
                     Ok(Some(spot.clone()))
                 })
             })
@@ -223,12 +225,22 @@ pub fn add(
     let why = done.iter().find_map(|r| r.as_ref().err().cloned());
     (done.into_iter().flatten().flatten().collect(), why)
 }
+/// The places that had the command and are to be cleared, now that only `done`
+/// have it. Codex has one file for all its accounts, so it stays while one of
+/// them still uses it.
+pub fn lost(before: Vec<Spot>, done: &[Spot]) -> Vec<Spot> {
+    let shared = |s: &Spot| s.tool == 1 && done.iter().any(|d| d.tool == 1);
+    let mut lost = before;
+    lost.retain(|s| !done.contains(s) && !shared(s));
+    lost
+}
 /// Takes both out again wherever they were put.
 pub fn remove(spots: &[Spot], programs: &[Option<PathBuf>; 2], home: &Path) {
     std::thread::scope(|all| {
         for spot in spots {
             all.spawn(move || {
-                erase(&skill(spot, home));
+                erase(&skill(spot, home, COMMAND));
+                erase(&skill(spot, home, NAME));
                 if let Some(program) = &programs[usize::from(spot.tool == 1)] {
                     disconnect(spot, program);
                 }
@@ -285,9 +297,9 @@ mod tests {
         let (done, why) = add(&all, &programs, binary, &home);
         assert_eq!((done.len(), why), (3, None));
         let files = [
-            home.join(".claude/skills/vibemon-plugin/SKILL.md"),
-            more.join("skills/vibemon-plugin/SKILL.md"),
-            home.join(".agents/skills/vibemon-plugin/SKILL.md"),
+            home.join(".claude/skills/vibemon/SKILL.md"),
+            more.join("skills/vibemon/SKILL.md"),
+            home.join(".agents/skills/vibemon/SKILL.md"),
         ];
         for file in &files {
             assert!(fs::read_to_string(file).unwrap().contains(MARK), "{file:?}");
@@ -300,12 +312,24 @@ mod tests {
 
         let state = Workshop {
             on: true,
+            settled: true,
             given: given(binary),
             spots: done.clone(),
         };
         assert!(!stale(&state, &all, &programs, &given(binary)));
         assert!(stale(&state, &all, &programs, &given(Path::new("/other"))));
         assert!(stale(&state, &[spot(1, "/new")], &programs, &given(binary)));
+
+        // Up to 0.9.0 the command had the name of the connection. One of the
+        // person's own with that name stays.
+        let old = skill(&all[0], &home, NAME);
+        let own = skill(&all[2], &home, NAME);
+        for (file, text) in [(&old, MARK), (&own, "mine")] {
+            fs::create_dir_all(file.parent().unwrap()).unwrap();
+            fs::write(file, text).unwrap();
+        }
+        add(&all, &programs, binary, &home);
+        assert!(!old.exists() && own.exists() && files.iter().all(|f| f.exists()));
 
         remove(&done, &programs, &home);
         assert!(files
@@ -318,7 +342,7 @@ mod tests {
     fn a_file_of_the_persons_own_stays_and_a_failure_leaves_nothing() {
         let temp = tempfile::tempdir().unwrap();
         let home = temp.path().join("home");
-        let theirs = home.join(".claude/skills/vibemon-plugin/SKILL.md");
+        let theirs = home.join(".claude/skills/vibemon/SKILL.md");
         fs::create_dir_all(theirs.parent().unwrap()).unwrap();
         fs::write(&theirs, "mine").unwrap();
         let works = [Some(program(temp.path(), "claude", true)), None];
@@ -331,6 +355,14 @@ mod tests {
         let fails = [Some(program(temp.path(), "claude", false)), None];
         let (done, why) = add(&[spot(0, "")], &fails, Path::new("/x"), &home);
         assert!(done.is_empty() && why.is_some() && !theirs.exists());
+    }
+
+    #[test]
+    fn a_file_that_another_account_still_uses_is_not_cleared() {
+        let all = vec![spot(0, "/a"), spot(0, "/b"), spot(1, "/c"), spot(1, "/d")];
+        let done = [spot(0, "/a"), spot(1, "/c")];
+        assert_eq!(lost(all.clone(), &done), [spot(0, "/b")]);
+        assert_eq!(lost(all.clone(), &[]), all);
     }
 
     #[test]

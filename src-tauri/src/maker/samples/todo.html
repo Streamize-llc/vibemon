@@ -1,0 +1,79 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>To do</title></head><body>
+<script>/*DOTS_JS*/</script>
+<script data-dots>
+dots(({ C, t, rows, num }) => {
+  const MOST = 50
+  const list = m => rows(m.kept.list).filter(x => typeof x.id === 'string' && x.id && String(x.text ?? '').trim())
+  const open = m => list(m).filter(x => !x.done)
+  // The phone and the computer both write to one list, so an id has to be new
+  // on either of them.
+  const fresh = f => 't' + Math.floor(num(f.clock) * 1000).toString(36) + Math.floor(Math.random() * 1e9).toString(36)
+  return {
+    name: ['To do', '할 일'],
+    ask: ['What to do next', '다음에 무엇을 하면 되나'],
+    press: ['Press one to tick it off', '누르면 끝낸 것으로 바뀌어요'],
+    say(f, m) {
+      const [all, left] = [list(m), open(m)]
+      if (!all.length) return [t('Write down the first thing', '첫 할 일을 적어 보세요'), t('Add one', '적어 보세요')]
+      return left.length ? [t(`${left.length} thing${left.length > 1 ? 's' : ''} left to do`, `할 일이 ${left.length}개 남았어요`), t(`${left.length} left`, `${left.length}개 남음`)] : [t('All done', '다 끝냈어요')]
+    },
+    rows: (f, m) => [...open(m), ...list(m).filter(x => x.done)].map(x => ({ a: String(x.text), b: x.done ? t('done', '끝') : '', words: true, v: x.done ? 1 : 0 })),
+    tap(id, f, m) {
+      m.page = id === 'more' ? num(m.page) + 1 : num(m.page)
+      if (id === 'clear') m.kept.list = rows(m.kept.list).filter(x => !x.done)
+      else if (id !== 'more') m.kept.list = rows(m.kept.list).map(x => (x.id === id ? { ...x, done: !x.done } : x))
+    },
+    form: (f, m) => [{ id: 'add', kind: 'text', label: list(m).length < MOST ? t('Something to do', '할 일 적기') : t(`${MOST} is the most. Clear what is done first`, `${MOST}개까지 적을 수 있어요. 끝낸 것부터 지워 주세요`), hint: t('Write one thing and press Enter', '하나 적고 Enter를 누르세요'), value: '', max: 80 }],
+    put(id, value, f, m) {
+      if (id !== 'add' || !value || list(m).length >= MOST) return
+      m.kept.list = [...rows(m.kept.list), { id: fresh(f), text: [...value].slice(0, 80).join(''), done: false }]
+      m.page = 0
+    },
+    draw(p, f, m) {
+      const all = list(m)
+      const left = open(m)
+      const done = all.length - left.length
+      p.rect(0, 0, p.w, p.h, C.mint)
+      let y = p.head(this.say(f, m), C.ink, all.length ? t(`${done} of ${all.length} done`, `${all.length}개 중 ${done}개 끝`) : '', '#24523c')
+      // Rows stop above the stairs. What does not fit comes with the next page.
+      const big = p.h >= (p.cell ? 40 : 56)
+      const clear = big && done ? 1 : 0
+      const room = Math.max(1, Math.floor((p.h - y - 17) / p.row))
+      const sorted = [...left, ...all.filter(x => x.done)]
+      // A card shows the next one, and leaves the rest to the stairs.
+      const each = sorted.length + clear <= room ? room : big ? Math.max(1, room - 1 - clear) : 1
+      const pages = Math.max(1, Math.ceil(sorted.length / each))
+      const from = (num(m.page) % pages) * each
+      const shown = sorted.slice(from, from + each).map(x => ({ a: String(x.text), b: x.done ? t('done', '끝') : '', c: x.done ? '#24523c' : C.ink, bc: '#24523c', mark: x.done ? C.leaf : C.red, tap: x.id }))
+      const rest = sorted.length - shown.length
+      if (pages > 1 && big) shown.push({ a: t(`${rest} more`, `${rest}개 더 보기`), c: '#24523c', bold: true, mark: C.mint, tap: 'more' })
+      if (clear && shown.length < room) shown.push({ a: t(`Clear the ${done} done`, `끝낸 ${done}개 지우기`), c: '#24523c', bold: true, mark: C.mint, tap: 'clear' })
+      y = p.list(shown, y, room, C.ink)
+      // Up the stairs, one step for each thing to do.
+      const n = Math.max(2, Math.min(all.length || 4, Math.floor(p.w / 5)) + 1)
+      const step = p.w / n
+      const rise = Math.max(0, Math.min(p.h * 0.12, (p.h - y - 14) / n))
+      const at = all.length ? Math.round((done / all.length) * (n - 1)) : 0
+      const top = i => p.h - 3 - Math.round(i * rise)
+      for (let i = 0; i < n; i++) {
+        const x = Math.round(i * step)
+        const w = Math.round((i + 1) * step) - x
+        p.rect(x, top(i), w, p.h - top(i), i <= at ? C.green : C.leaf)
+        p.rect(x, top(i), w, 1, i <= at ? C.yellow : C.green)
+      }
+      const fx = Math.min(p.w - 5, Math.round((n - 0.45) * step))
+      if (top(n - 1) - 10 >= y - 1) {
+        p.rect(fx, top(n - 1) - 10, 1, 10, C.ink)
+        p.rect(fx + 1, top(n - 1) - 10, 4, 4, Math.floor(p.t * 2.5) % 2 ? C.red : C.clay)
+      }
+      const hop = Math.max(0, Math.sin(p.t * 3.2)) * 2.5
+      // On the last step it stands beside the flag.
+      const x = Math.max(0, Math.min(at === n - 1 ? fx - 17 : p.w - 16, at * step + (step - 16) / 2))
+      const under = Math.min(...Array.from({ length: n }, (_, i) => i).filter(i => i === at || (i * step < x + 13 && (i + 1) * step > x + 3)).map(top))
+      p.bug(x, Math.max(y - 1, under - 11 - hop), 1, C.ink)
+    },
+  }
+})
+</script>
+</body></html>

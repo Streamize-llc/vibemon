@@ -1,0 +1,103 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Cost</title></head><body>
+<script>/*DOTS_JS*/</script>
+<script data-dots>
+dots(({ C, t, usd, digits, luck, comma, old, rows, num }) => {
+  const SAID = {
+    reading: ['Counting today’s tokens', '오늘 쓴 토큰을 세고 있어요', 'Counting', '세는 중이에요'],
+    none: ['No tokens used today yet', '오늘은 아직 쓴 토큰이 없어요', 'None yet', '아직 없어요'],
+    off: ['Counting tokens is turned off', '토큰 세기가 꺼져 있어요', 'Turned off', '꺼져 있어요'],
+    offline: ['No internet to look prices up', '인터넷이 끊겨 가격을 몰라요', 'No internet', '인터넷이 끊겼어요'],
+  }
+  const by = f => rows(f.money?.projects).map(r => ({ name: String(r.name ?? ''), usd: Math.max(0, num(r.usd)) })).filter(r => r.usd > 0).sort((a, b) => b.usd - a.usd)
+  // What was counted yesterday is not today's, on a phone or a computer that slept.
+  const day = s => new Date(num(s) * 1000).toDateString()
+  const past = f => !!old(f) || (num(f.at) > 0 && day(f.at) !== day(f.clock))
+  const ok = f => f.money?.state === 'ok'
+  const sum = f => (ok(f) ? Math.max(0, num(f.money.today)) : 0)
+  // A model nobody has a price for is left out of the sum, and named.
+  const left = f => (ok(f) && Array.isArray(f.money.unpriced) ? f.money.unpriced.filter(x => typeof x === 'string' && x) : [])
+  /** The sum in as many letters as there is room for. */
+  const big = (n, room) => {
+    const all = [usd(n), '$' + comma(n), n >= 1e6 ? `$${(n / 1e6).toFixed(1)}M` : n >= 1e4 ? `$${Math.round(n / 1e3)}K` : '$' + Math.round(n)]
+    return all.find(x => digits(x) <= room) ?? all[2]
+  }
+  return {
+    name: ['Cost', '비용'],
+    ask: ['What today’s tokens would cost', '오늘 쓴 토큰을 돈으로 치면'],
+    say(f) {
+      const n = sum(f)
+      if (n > 0 && past(f)) return [t(`Last count: ${usd(n)} at list price`, `마지막으로 셌을 때 정가로 ${usd(n)}였어요`), t(`${usd(n)} at list price`, `정가로 ${usd(n)}`), t(`About ${usd(n)}`, `약 ${usd(n)}`)]
+      if (n > 0) return [t(`Today’s tokens: ${usd(n)} at list price`, `오늘 쓴 토큰은 정가로 ${usd(n)}예요`), t(`${usd(n)} at list price`, `오늘 정가로 ${usd(n)}`), t(`About ${usd(n)}`, `약 ${usd(n)}`)]
+      if (left(f).length) return [t(`No price known for ${left(f)[0]}`, `${left(f)[0]} 가격을 몰라요`), t('Price not known', '가격을 몰라요')]
+      const s = SAID[ok(f) ? 'none' : f.money?.state] ?? ['Not counted yet', '아직 세지 않았어요']
+      return s.length > 2 ? [t(s[0], s[1]), t(s[2], s[3])] : [t(s[0], s[1])]
+    },
+    rows(f) {
+      const all = by(f)
+      return [
+        ...(sum(f) > 0 ? all.slice(0, 6).map(r => ({ a: r.name, b: usd(r.usd), v: r.usd / all[0].usd })) : []),
+        ...left(f).map(a => ({ a, b: t('no price known', '가격을 몰라요'), words: true, v: 0 })),
+      ]
+    },
+    draw(p, f) {
+      const n = sum(f)
+      const all = n > 0 ? by(f) : []
+      const out = left(f)
+      p.rect(0, 0, p.w, p.h, C.green)
+      const right = n > 0 && out.length ? t(`without ${out[0]}`, `${out[0]} 빼고`) : n > 0 && num(f.money.hour) > 0 && !past(f) ? t(`${usd(f.money.hour)} in the last hour`, `지난 한 시간 ${usd(f.money.hour)}`) : ''
+      let y = p.head(this.say(f), C.cream, right, '#cdebcb', old(f))
+      const g = p.h - p.band
+      p.rect(0, g, p.w, p.band, C.deep)
+      if (!all.length) {
+        // A bare table, and one coin that is still in the air.
+        const s = Math.max(1, Math.floor(Math.min((g - y - 1) / 14, p.w / 40)))
+        const x = Math.round(p.w * 0.5 - 8 * s)
+        p.bug(x, g - 11 * s, s, C.cream, Math.floor(p.t * 2) % 2)
+        if (f.money?.state === 'reading' || f.money?.state === 'ok') {
+          const k = (p.t * 0.6) % 1
+          p.rect(x + 19 * s, y + k * Math.max(0, g - y - 2 * s), 4 * s, 2 * s, C.yellow)
+        }
+        return
+      }
+      if (p.h - y > 60 && (out.length || f.money.prices)) {
+        // Where there is room, what the sum rests on.
+        const note = out.length ? t(`No price known for ${out.join(', ')}`, `가격을 몰라서 뺀 모델: ${out.join(', ')}`) : t(`List prices of ${f.money.prices}`, `${f.money.prices} 정가 기준`)
+        p.say(note, p.pad, y, '#cdebcb', { max: p.w - 2 * p.pad })
+        y += p.line + 1
+      }
+      const tall = p.h > p.w * 0.95
+      const free = tall ? p.w - 2 * p.pad : p.w * 0.42
+      const text = big(n, free)
+      const s = p.fit(text, free, tall ? p.h * 0.2 : g - y - 4)
+      const ny = tall ? y + s + 2 : y + Math.max(s, (g - y - 5 * s) / 2)
+      // A low picture has room for the coins only. The sum is in the sentence.
+      const low = tall && ny + 7 * s + 6 > g
+      if (!low) p.num(text, p.pad, ny, s, C.yellow)
+      // One pile of coins for each project, as high as what it used.
+      const x0 = tall ? p.pad : p.pad + digits(text) * s + 5
+      const room = p.w - p.pad - x0
+      const name = Math.max(9, p.wide('project') + (p.cell ? 0 : 2))
+      const piles = Math.max(1, Math.min(all.length, 5, Math.floor(room / name)))
+      const step = room / piles
+      const top = low ? y : tall ? ny + 7 * s + 3 : y + 2
+      const high = Math.max(1, Math.floor((g - top) / 2))
+      all.slice(0, piles).forEach((r, i) => {
+        const coins = Math.max(1, Math.round((r.usd / all[0].usd) * high))
+        const w = Math.max(3, Math.min(Math.round(step) - 3, 13))
+        const x = x0 + i * step + (step - w) / 2
+        for (let k = 0; k < coins; k++) {
+          const off = Math.round(luck(i * 31 + k) * 2 - 1) * (w > 7 ? 1 : 0)
+          p.rect(x + off, g - 2 * (k + 1), w, 2, C.yellow)
+          p.rect(x + off, g - 2 * k - 1, w, 1, C.amber)
+        }
+        p.mid(r.name, x0 + i * step, step - 1, g + p.sit, C.sub)
+        const fall = (p.t * 0.7 + luck(i) * 3) % 3
+        const from = tall ? top : y
+        if (fall < 1 && g - 2 * coins - 2 > from) p.rect(x + w / 2 - 2, from + fall * (g - 2 * coins - from - 2), 4, 2, C.yellow)
+      })
+    },
+  }
+})
+</script>
+</body></html>

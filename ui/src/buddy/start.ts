@@ -28,7 +28,8 @@ import {
 import { numberButton, numberPanel, numberShown } from './number'
 import { google, logo, world } from './world'
 import { channelGrid, personaTile } from './studio'
-import { workshopGroup } from '../board/workshop'
+import { terminalGroup } from '../board/terminal'
+import { comes, workshopGroup } from '../board/workshop'
 import { extensions } from './tools'
 
 const chapters = () => [
@@ -156,13 +157,10 @@ const folders = () => {
     link('scan', tr('Look for projects again'), 'refresh')
   )
 }
+/** What typing the command looks like. */
 const terminal = () => {
-  const title = E(projects()[0]?.name || 'Vibemon')
-  return B(
-    `<div><small>${title} / ${S.R.settings.sources[0] ? 'Claude Code' : 'Codex'}</small><code><b>❯</b><span>${S.R.settings.sources[0] ? '/' : '$'}vibemon handoff</span><i></i></code></div><em>${tr('Preview command')} ${I('right')}</em>`,
-    'extension:0',
-    'commandDemo',
-  )
+  const claude = S.R.settings.sources[0]
+  return `<div class="commandDemo"><div><small>${E(projects()[0]?.name || 'Vibemon')} / ${claude ? 'Claude Code' : 'Codex'}</small><code><b>❯</b><span>${claude ? '/' : '$'}vibemon ${tr('show me what I spent today')}</span><i></i></code></div></div>`
 }
 const chooseSync = () =>
   !signedIn()
@@ -246,7 +244,7 @@ export function onboarding() {
       : step === 1
         ? progress()
         : step === 2
-          ? terminal() + extensions()
+          ? comes() + terminal() + extensions()
           : voiceAndPlaces() + chooseSync()
   const label =
     step === 0
@@ -256,7 +254,7 @@ export function onboarding() {
       : step === 1
         ? tr('Continue')
         : step === 2
-          ? tr('Continue without adding tools')
+          ? tr('Continue')
           : tr('Start Vibemon')
   const prev = 'step:' + (path[step - 1] || 0)
   return `<div class="shell"><aside class="assistant" data-drag>${logo}<div class="guide"><h2>${tr('Get started')}</h2>${info.map(([l], i) => B(`<i>${i < step ? I('check') : i + 1}</i>${l}`, 'step:' + path[i], i === step ? 'active' : '', '', i > step)).join('')}</div><div class="illustration">${world(Math.min(step, 2), true)}</div><small>${signedIn() ? profileName() : S.R.live.sample ? tr('Sample data') : device()}</small></aside>
@@ -312,6 +310,13 @@ function settingsBody(section: string) {
               tr('Include automated runs'),
               tr('Count scripts in the current activity.'),
               s.scripted,
+            ) +
+            toggle(
+              'flag:outside',
+              'activity',
+              tr('Ask GitHub and Vercel'),
+              tr('For plugins that show checks, deploys or stars, with the accounts you signed in to on this {machine}.', { machine: machine() }),
+              s.outside,
             ),
         ) + folders()
       )
@@ -319,6 +324,7 @@ function settingsBody(section: string) {
       return (
         terminal() +
         workshopGroup() +
+        terminalGroup() +
         extensions() +
         group(
           tr('Connection check'),

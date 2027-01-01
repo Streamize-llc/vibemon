@@ -12,11 +12,11 @@ Thank you for looking. Bug reports, small fixes and new plugins for the market a
 
 - `npm run check` passes. It builds, lints, runs every Rust and contract test and drives each screen in a browser. Say in the pull request which system you ran it on.
 - A test that fails without the change.
-- Every sentence on a screen in English and Korean (`ui/src/locales/ko.json`, `crates/buddy/locales/ko.json`). If you do not write Korean, say so and we will add it. English is the first language of the app; many of the browser checks open the Korean screens on purpose, so that both keep fitting.
+- Every sentence on a screen in English and Korean (`ui/src/locales/ko.json`, `crates/buddy/locales/ko.json`, and `crates/terminal/locales/ko.json` for the command `vibemon`). If you do not write Korean, say so and we will add it. English is the first language of the app; many of the browser checks open the Korean screens on purpose, so that both keep fitting.
 - If the app would read, keep or send something new, a change to [PRIVACY.md](PRIVACY.md) in the same pull request, and a way to say no to it.
 - `cargo fmt --all` for Rust. For TypeScript and JavaScript follow the file you are in.
 
-A new dependency needs a reason, a license that allows redistribution and an updated [notice review](THIRD_PARTY_NOTICES.md).
+A new dependency needs a reason, a license that allows redistribution and an updated [notice review](THIRD_PARTY_NOTICES.md): `npm run notices -- --write`. The checks fail while the list of licenses is behind.
 
 Contributions come in under the [Apache License 2.0](LICENSE), the license of this repository. The name, the character and the pictures are kept apart: see [TRADEMARKS.md](TRADEMARKS.md).
 

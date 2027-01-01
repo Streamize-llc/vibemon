@@ -221,6 +221,9 @@ pub struct Store {
     pub waiting: bool,
     /// Count sessions a script started among the ones running now.
     pub scripted: bool,
+    /// Ask GitHub and Vercel, through the person's own programs, for the
+    /// pages that show checks, deploys and stars.
+    pub outside: bool,
     /// The person's work type and what they said about it.
     pub persona: Persona,
     /// The boards they arranged and the plugins they made.
@@ -233,6 +236,8 @@ pub struct Store {
     pub days: Vec<Day>,
     /// Making plugins from inside a coding tool.
     pub workshop: Workshop,
+    /// The command that shows widgets in a terminal.
+    pub terminal: Terminal,
     /// The system's language. The app sets it at start; it is not saved.
     #[serde(skip)]
     pub system: Lang,
@@ -281,12 +286,14 @@ impl Default for Store {
             picked_for: String::new(),
             waiting: true,
             scripted: false,
+            outside: true,
             persona: Persona::default(),
             board: Board::default(),
             picks: Picks::default(),
             marked: Vec::new(),
             days: Vec::new(),
             workshop: Workshop::default(),
+            terminal: Terminal::default(),
             system: Lang::En,
             offset: 0,
         }
@@ -476,6 +483,8 @@ pub struct Live {
     pub now: crate::now::Board,
     /// How much of each tool's allowance is left, where the tool wrote it.
     pub limits: Vec<crate::limits::Gauge>,
+    /// What is read only while a page asks for it.
+    pub facts: crate::readings::Readings,
     /// The plugin a coding tool is making right now, or nothing.
     pub making: String,
     /// How that is going.
@@ -546,6 +555,9 @@ pub struct UpdateView {
 #[serde(default)]
 pub struct Workshop {
     pub on: bool,
+    /// It came switched on once, or the person has switched it. Either way it
+    /// is not switched on by itself again.
+    pub settled: bool,
     /// The program they start and the wording they got.
     pub given: String,
     pub spots: Vec<Spot>,
@@ -559,8 +571,52 @@ pub struct Spot {
     pub dir: String,
 }
 impl Workshop {
+    /// Switched off, and to stay off.
+    pub fn off() -> Self {
+        Self {
+            settled: true,
+            ..Self::default()
+        }
+    }
     pub fn tools(&self) -> [bool; 2] {
         [0, 1].map(|t| self.on && self.spots.iter().any(|s| s.tool == t))
+    }
+}
+
+/// The command for the terminal, so that it can be put right after an update
+/// and taken away again.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Terminal {
+    pub on: bool,
+    /// As for the command that makes plugins.
+    pub settled: bool,
+    /// Where the command was put. Empty when it couldn't be.
+    pub link: String,
+    /// What the person has to add before terminals look there, and to which
+    /// file. Empty when they look there already.
+    pub line: String,
+    pub file: String,
+}
+impl Terminal {
+    /// Switched off, and to stay off.
+    pub fn off() -> Self {
+        Self {
+            settled: true,
+            ..Self::default()
+        }
+    }
+    /// With the place written the short way. Off, it says nothing else.
+    fn shown(&self, home: &str) -> Self {
+        if !self.on {
+            return Self::default();
+        }
+        let rest = self.link.strip_prefix(home).filter(|_| !home.is_empty());
+        let rest = rest.filter(|r| r.starts_with('/'));
+        Self {
+            link: rest.map_or_else(|| self.link.clone(), |r| format!("~{r}")),
+            ..self.clone()
+        }
     }
 }
 
@@ -884,6 +940,28 @@ impl Store {
             folders,
             mark,
         }
+    }
+
+    /// The projects and tools whose records may be opened, for what is read
+    /// only on demand. Nothing while collection is paused or not set up.
+    pub fn readable(&self) -> Option<crate::money::Plan> {
+        if self.paused || self.setup != DONE {
+            return None;
+        }
+        let on = self.folders.iter().filter(|f| f.on);
+        let folders: Vec<_> = on.map(|f| (f.id, f.path.clone())).collect();
+        // Only sessions started above the projects need to be told where they
+        // belong. The others say it by the folder they were started in.
+        let placed = self.kept.iter().filter_map(|(key, k)| {
+            let above = k.session.as_ref()?.scope != history::Scope::Own;
+            let id = folders.iter().find(|f| above && f.1 == k.root)?.0;
+            Some((key.clone(), id))
+        });
+        Some(crate::money::Plan {
+            sources: [self.sources[0], self.sources[1]],
+            placed: placed.collect(),
+            folders,
+        })
     }
 
     /// A fork may repeat earlier messages verbatim. Attribute each identified
@@ -1236,6 +1314,7 @@ impl Store {
                 "personalize" => self.personalize = on,
                 "waiting" => self.waiting = on,
                 "scripted" => self.scripted = on,
+                "outside" => self.outside = on,
                 "autoUpdate" => self.auto_update = on,
                 "cardStats" => self.card.stats = on,
                 "cardHandle" => self.card.handle = on,
@@ -1656,6 +1735,19 @@ impl Store {
         Ok(effect)
     }
 
+    /// Which of the two commands is still to be switched on by itself: the one
+    /// that makes plugins, and the one for the terminal. Both come switched on
+    /// once the first setup is finished, and a switch-off is final. What is
+    /// left of one that was cut short is cleared first.
+    pub fn commands_due(&self) -> [bool; 2] {
+        let (w, t) = (&self.workshop, &self.terminal);
+        [
+            !w.on && !w.settled && w.spots.is_empty(),
+            !t.on && !t.settled && t.link.is_empty(),
+        ]
+        .map(|due| due && self.setup == DONE)
+    }
+
     /// Brings a store saved by an older version up to this one.
     pub fn upgrade(&mut self) {
         if self.schema < 2 {
@@ -1844,10 +1936,18 @@ impl Store {
             .filter(|a| (0..7).contains(&(today - day(a.at))))
             .collect()
     }
-    pub fn report(&self, now: i64, offset: i32, home: &str, live: Live) -> Report {
+    pub fn report(&self, now: i64, offset: i32, home: &str, mut live: Live) -> Report {
         let offset_seconds = offset as i64 * 60;
         let day = |at: i64| (at + offset_seconds).div_euclid(DAY);
         let today = day(now);
+        live.facts = match self.paused {
+            true => Default::default(),
+            false => std::mem::take(&mut live.facts).settled(
+                today,
+                |id| self.folders.iter().any(|f| f.on && f.id == id),
+                self.outside,
+            ),
+        };
         let chosen: BTreeMap<&str, &Folder> =
             self.folders.iter().map(|f| (f.path.as_str(), f)).collect();
         let mut found: Vec<FoundView> = self
@@ -1910,6 +2010,12 @@ impl Store {
                                 commands: s.commands,
                                 auto: s.auto,
                                 worked: s.worked,
+                                week: s
+                                    .hours
+                                    .iter()
+                                    .filter(|(hour, _)| (0..7).contains(&(today - day(*hour))))
+                                    .map(|(_, seconds)| i64::from(*seconds))
+                                    .sum(),
                                 tests,
                                 committed: s.turns.iter().any(|t| t.committed),
                                 pushed: s.turns.iter().any(|t| t.pushed),
@@ -2185,7 +2291,9 @@ impl Store {
                 language: self.language,
                 waiting: self.waiting,
                 scripted: self.scripted,
+                outside: self.outside,
                 workshop: self.workshop.tools(),
+                terminal: self.terminal.shown(home),
             },
         }
     }
@@ -2222,6 +2330,8 @@ pub struct SessionView {
     pub auto: bool,
     /// Seconds the tool worked, added up over its turns.
     pub worked: i64,
+    /// Seconds of that in the last seven days, by the hour they ended in.
+    pub week: i64,
     /// How the newest test run ended.
     pub tests: Tests,
     pub committed: bool,
@@ -2483,8 +2593,10 @@ pub struct Settings {
     pub language: u8,
     pub waiting: bool,
     pub scripted: bool,
+    pub outside: bool,
     /// Whether plugins can be made from inside Claude Code and Codex.
     pub workshop: [bool; 2],
+    pub terminal: Terminal,
 }
 #[derive(Clone, Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -2568,6 +2680,41 @@ mod tests {
             listed: BTreeSet::new(),
             ..Scanned::default()
         }
+    }
+
+    #[test]
+    fn both_commands_come_switched_on_once_and_stay_off_when_switched_off() {
+        let store = |setup, workshop: &str, terminal: &str| Store {
+            setup,
+            workshop: serde_json::from_str(workshop).unwrap(),
+            terminal: serde_json::from_str(terminal).unwrap(),
+            ..Store::default()
+        };
+        // Nothing before the first setup is finished, both right after it.
+        let mut new = store(DONE - 1, "{}", "{}");
+        assert_eq!(new.commands_due(), [false, false]);
+        new.act(Action::Finish {}, NOW, HOME).unwrap();
+        assert_eq!(new.commands_due(), [true, true]);
+        // What 0.9.0 saved: never touched, and switched on by hand.
+        let never = r#"{"on":false,"given":"","spots":[]}"#;
+        let hand = r#"{"on":true,"given":"1 en /x","spots":[{"tool":0,"dir":""}]}"#;
+        assert_eq!(store(DONE, never, "{}").commands_due(), [true, true]);
+        assert_eq!(store(DONE, hand, "{}").commands_due(), [false, true]);
+        // Switched off is final, also when the store was saved and read again,
+        // and when the setup is gone through once more.
+        let off = |w: Workshop, t: Terminal| {
+            let text = |v| serde_json::to_string(&v).unwrap();
+            store(DONE, &serde_json::to_string(&w).unwrap(), &text(t))
+        };
+        let mut gone = off(Workshop::off(), Terminal::off());
+        assert_eq!(gone.commands_due(), [false, false]);
+        gone.act(Action::Restart {}, NOW, HOME).unwrap();
+        gone.act(Action::Finish {}, NOW, HOME).unwrap();
+        assert_eq!(gone.commands_due(), [false, false]);
+        // A switch-off that was cut short is finished first.
+        let left = r#"{"on":false,"spots":[{"tool":1,"dir":""}]}"#;
+        let link = r#"{"on":false,"link":"/x/vibemon"}"#;
+        assert_eq!(store(DONE, left, link).commands_due(), [false, false]);
     }
 
     #[test]
@@ -2843,6 +2990,88 @@ mod tests {
         let json = serde_json::to_string(&report).unwrap();
         assert!(!json.contains("/Users/example"), "{json}");
         assert!(report.found[0].on);
+    }
+
+    #[test]
+    fn what_is_read_on_demand_follows_the_projects_and_the_switches() {
+        use crate::readings::{Deploys, Money, Readings, Shipped, Spent, Stand};
+        let (mut store, id) = ready();
+        let shown = |store: &Store| {
+            let spent = |project| Spent {
+                project,
+                usd: 1.0,
+                ..Spent::default()
+            };
+            let live = Live {
+                facts: Readings {
+                    money: Money {
+                        state: Stand::Ok,
+                        day: (NOW + 540 * 60).div_euclid(DAY),
+                        rows: vec![spent(id), spent(id + 50)],
+                        ..Money::default()
+                    },
+                    deploys: Deploys {
+                        state: Stand::Ok,
+                        rows: vec![Shipped {
+                            project: id,
+                            ..Shipped::default()
+                        }],
+                    },
+                    ..Readings::default()
+                },
+                ..Live::default()
+            };
+            let facts = store.report(NOW, 540, HOME, live).live.facts;
+            (facts.money.rows.len(), facts.deploys.state)
+        };
+        let flag = |store: &mut Store, key: &str, on| {
+            let key = key.into();
+            store
+                .act(Action::Flag { key, on }, NOW, HOME)
+                .map(|_| ())
+                .unwrap()
+        };
+        store.setup = DONE;
+        let plan = store.readable().unwrap();
+        assert_eq!(plan.folders, [(id, "/Users/example/work/app".to_owned())]);
+        assert_eq!((plan.sources, plan.placed.len()), ([true, true], 0));
+        assert_eq!(shown(&store), (1, Stand::Ok));
+        // Turned off, nobody outside is asked, and nothing old stays on screen.
+        flag(&mut store, "outside", false);
+        assert!(
+            !store
+                .report(NOW, 540, HOME, Live::default())
+                .settings
+                .outside
+        );
+        assert_eq!(shown(&store), (1, Stand::Off));
+        flag(&mut store, "outside", true);
+        // Paused, nothing is opened and nothing is shown.
+        flag(&mut store, "paused", true);
+        assert!(store.readable().is_none());
+        assert_eq!(shown(&store), (0, Stand::Off));
+        flag(&mut store, "paused", false);
+        // A session from above the projects is told where it belongs.
+        let kept = store.kept.values_mut().next().unwrap();
+        kept.session.as_mut().unwrap().scope = history::Scope::Above;
+        let placed = store.readable().unwrap().placed;
+        assert_eq!(placed.values().collect::<Vec<_>>(), [&id]);
+        store.setup = 0;
+        assert!(store.readable().is_none());
+    }
+
+    #[test]
+    fn a_session_says_how_long_it_worked_this_week() {
+        let (mut store, _) = ready();
+        let midnight = (NOW + 540 * 60).div_euclid(DAY) * DAY - 540 * 60;
+        let session = store.kept.values_mut().next().unwrap().session.as_mut();
+        session.unwrap().hours = vec![
+            (midnight - 6 * DAY - 3_600, 1_000),
+            (midnight - 6 * DAY, 200),
+            (midnight, 30),
+        ];
+        let row = &store.report(NOW, 540, HOME, Live::default()).projects[0].sessions[0];
+        assert_eq!((row.week, row.worked), (230, 600));
     }
 
     #[test]

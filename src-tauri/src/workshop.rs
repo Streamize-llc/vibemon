@@ -23,7 +23,11 @@ mod tests;
 
 pub use rpc::cli;
 
-/// The name of the connection and of the command.
+/// The one word a person types, after a slash or a dollar sign. The terminal
+/// has the same one.
+pub const COMMAND: &str = "vibemon";
+/// The name of the connection. `vibemon` is taken: the service's own
+/// connection has it. Up to 0.9.0 the command had this name as well.
 pub const NAME: &str = "vibemon-plugin";
 pub const FLAG: &str = "--vibemon-plugin";
 const TOOLS: [&str; 4] = [
@@ -186,6 +190,8 @@ pub struct Drawn {
     pub version: usize,
     pub free: bool,
     pub full: bool,
+    /// Drawn with dots, so it comes to the board in its own colours.
+    pub dots: bool,
     pub lang: String,
     /// What a page that keeps things shows them with. Never what it keeps.
     pub example: Value,
@@ -306,6 +312,7 @@ pub fn draw(
         version: own.cur,
         free,
         full,
+        dots: own.versions[own.cur].dots(),
         lang: own.versions[own.cur].lang.clone(),
         example: if d.example_kept.is_object() {
             d.example_kept
@@ -332,7 +339,7 @@ fn find<'a>(board: &'a Board, id: &str) -> Result<&'a Own, Answer> {
 pub fn wish(token: &str, d: &Drawn) -> Value {
     json!({
         "token": token, "id": d.last.id, "at": d.last.at, "version": d.version,
-        "lang": d.lang, "full": d.full, "free": d.free, "kept": d.example,
+        "lang": d.lang, "full": d.full, "free": d.free, "dots": d.dots, "kept": d.example,
     })
 }
 /// What the app's own window saw in the page.

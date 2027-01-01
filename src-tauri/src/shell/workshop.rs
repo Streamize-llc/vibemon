@@ -21,7 +21,10 @@ use std::{
 use tauri::{AppHandle, Emitter, Manager};
 use tauri_plugin_notification::NotificationExt;
 use uuid::Uuid;
-use vibemon_desktop::workshop::{self, install, Answer, Call, Drawn, Last, Proof};
+use vibemon_desktop::{
+    terminal::link,
+    workshop::{self, install, Answer, Call, Drawn, Last, Proof},
+};
 
 /// How long the window may take for the photographs. The coding tool itself
 /// waits a minute.
@@ -80,7 +83,9 @@ pub fn start(app: &AppHandle) {
         return;
     }
     let app = app.clone();
-    std::thread::spawn(move || {
+    // The app from before an update can still hold the place, and a system can
+    // take it away later, so it is tried again.
+    std::thread::spawn(move || loop {
         let asked = app.clone();
         let _ = os::serve_wide(&dir, move |raw| {
             if !open(&asked) {
@@ -89,7 +94,7 @@ pub fn start(app: &AppHandle) {
             let call: Call = serde_json::from_slice(raw).ok()?;
             serde_json::to_vec(&answer(&asked, call)?).ok()
         });
-        bench(&app).listening.store(false, Ordering::Release);
+        std::thread::sleep(Duration::from_secs(1))
     });
 }
 
@@ -271,36 +276,62 @@ fn switch(app: &AppHandle, on: bool) -> Result<()> {
 /// Starting two programs for every account takes seconds, so it happens
 /// beside the screens.
 fn fit(app: &AppHandle, on: bool) -> Result<()> {
-    require(
-        !bench(app).fitting.swap(true, Ordering::AcqRel),
-        tr("Try again in a moment."),
-    )?;
+    alone(app)?;
     let app = app.clone();
     std::thread::spawn(move || {
-        let _ = app.emit(REFRESH, "accounts");
-        let outcome = if on { put(&app) } else { take(&app) };
-        bench(&app).fitting.store(false, Ordering::Release);
-        start(&app);
-        let _ = app.emit(REFRESH, "accounts");
-        if let Err(why) = outcome {
+        if let Err(why) = fitted(&app, on) {
             let _ = app.emit(REFRESH, format!("make-failed:{why}"));
         }
     });
     Ok(())
 }
+/// One change of the command at a time. `fitted` ends it.
+fn alone(app: &AppHandle) -> Result<()> {
+    require(
+        !bench(app).fitting.swap(true, Ordering::AcqRel),
+        tr("Try again in a moment."),
+    )
+}
+fn fitted(app: &AppHandle, on: bool) -> Result<()> {
+    let _ = app.emit(REFRESH, "accounts");
+    let outcome = if on { put(app) } else { take(app) };
+    bench(app).fitting.store(false, Ordering::Release);
+    start(app);
+    let _ = app.emit(REFRESH, "accounts");
+    outcome
+}
+/// Gives the tools the command for somebody who has not decided about it yet.
+/// Without a tool, or when none takes it, nothing is said, and the next start
+/// tries again: they did not ask for it. It takes seconds.
+pub fn greet(app: &AppHandle) -> bool {
+    let due = real(app)
+        && board::programs(app).iter().any(Option::is_some)
+        && std::env::current_exe().is_ok_and(|program| !link::passing(&program))
+        && access(app, |rt| {
+            Ok(rt.vault.is_some() && rt.store.commands_due()[0])
+        })
+        .unwrap_or(false);
+    if !due || alone(app).is_err() {
+        return false;
+    }
+    let _ = fitted(app, true);
+    access(app, |rt| Ok(rt.store.workshop.on)).unwrap_or(false)
+}
 fn put(app: &AppHandle) -> Result<()> {
     let a = around(app)?;
     let before = access(app, |rt| Ok(rt.store.workshop.clone()))?;
-    let left: Vec<_> = before
-        .spots
-        .into_iter()
-        .filter(|s| !a.spots.contains(s))
-        .collect();
-    install::remove(&left, &a.programs, &a.home);
+    let (gone, kept): (Vec<_>, Vec<_>) =
+        before.spots.into_iter().partition(|s| !a.spots.contains(s));
+    install::remove(&gone, &a.programs, &a.home);
     let (spots, why) = install::add(&a.spots, &a.programs, &a.binary, &a.home);
+    // One that did not take it this time keeps nothing half done.
+    install::remove(&install::lost(kept, &spots), &a.programs, &a.home);
     access(app, |rt| {
         rt.store.workshop = Workshop {
             on: !spots.is_empty(),
+            // On before, and no tool here takes it now: that was nobody's
+            // decision, so it comes back with the tool.
+            settled: !spots.is_empty() || (before.settled && !before.on),
             given: install::given(&a.binary),
             spots,
         };
@@ -313,13 +344,14 @@ fn take(app: &AppHandle) -> Result<()> {
     // Off at once: the tools hear that before their settings are changed.
     let spots = access(app, |rt| {
         rt.store.workshop.on = false;
+        rt.store.workshop.settled = true;
         persist(rt);
         Ok(rt.store.workshop.spots.clone())
     })?;
     let a = around(app)?;
     install::remove(&spots, &a.programs, &a.home);
     access(app, |rt| {
-        rt.store.workshop = Workshop::default();
+        rt.store.workshop = Workshop::off();
         persist(rt);
         Ok(())
     })

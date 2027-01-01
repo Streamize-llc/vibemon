@@ -6,6 +6,7 @@
 //! the app or quits it. A check the person asks for skips the staged rollout.
 //! A version below the feed's minimum is held: every action and every read of
 //! session files waits until it updates.
+use crate::terminal::link;
 use crate::updates::{self, Checked, Pending, Source, Text, INACTIVE};
 use buddy::{i18n::tr, i18n::trf, state::UpdateView};
 use crew_core::Result;
@@ -613,9 +614,11 @@ fn install_now(app: &AppHandle) -> Result<()> {
     }
     // On Windows this starts the installer and ends this process; the
     // installer opens the new version when it is done.
+    link::make_way();
     match update.install(&bytes) {
         Ok(()) => app.restart(),
         Err(_) => {
+            link::come_back();
             (u.hooks.abort)(app);
             fail(FAILED.into())
         }
@@ -637,7 +640,10 @@ pub fn quit(app: &AppHandle) {
     if let Some((update, bytes)) = ready {
         #[cfg(windows)]
         let update = update.restart_after_install(false);
-        let _ = update.install(&bytes);
+        link::make_way();
+        if update.install(&bytes).is_err() {
+            link::come_back()
+        }
     }
 }
 

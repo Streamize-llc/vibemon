@@ -13,6 +13,7 @@ crew-core.workspace = true
 crew-providers.workspace = true
 crew-platform.workspace = true
 crew-storage.workspace = true
+vibemon-terminal.workspace = true
 jiff = {workspace = true,features= ["tz-system", "tzdb-bundle-platform", "tzdb-zoneinfo"] }
 serde.workspace = true
 serde_json.workspace = true
@@ -46,6 +47,8 @@ tauri-build = { version = "2", features = [] }
 tauri = {version = "=2.12.7",features= ["test"] }
 crew-storage = {workspace = true,features= ["test-vault"] }
 tempfile.workspace = true
+[target.'cfg(unix)'.dependencies]
+libc.workspace = true
 [target.'cfg(target_os = "macos")'.dependencies]
 block2 = "=0.6.2"
 objc2 = "=0.6.5"

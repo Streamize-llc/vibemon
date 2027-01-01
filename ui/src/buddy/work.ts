@@ -31,6 +31,7 @@ import {
 } from './kit'
 import { review } from './studio'
 import { sprite, world } from './world'
+import { handoffRow } from '../board/workshop'
 
 /** The desk pages, drawn without their old frame. The board's shell holds them. */
 export function desk(v: View) {
@@ -260,7 +261,7 @@ function handoff(v: View) {
   const fromHere = e && handOf(p)?.basis.some((b) => b.event === e.id)
   const action = fromHere ? 'edit:' + p.id : e ? `writeFrom:${p.id}:${e.id}` : ''
   const call = `<div class="actionsLine">${cta('copyWork', I('copy') + tr('Copy context'), false, 'pale')}${action ? cta(action, I('pen') + tr('Turn into a post'), false, 'pale') : ''}</div>`
-  const hand = `<div class="cmdLink">${row('extension:0', 'terminal', tr('Handoff command'), '/vibemon handoff') + row('project:' + p.id, 'folder', tr('Project tools'), tr('Notes, corrections and details'))}</div>`
+  const hand = `<div class="cmdLink">${handoffRow(e?.tool) + row('project:' + p.id, 'folder', tr('Project tools'), tr('Notes, corrections and details'))}</div>`
   const nav =
     list.length > 1
       ? `<footer class="rollNav">${cta('roll:-1', I('left') + tr('Previous project'), idx <= 0, 'pale')}<span>${idx + 1} / ${list.length}</span>${cta('roll:1', tr('Next project') + I('right'), idx === list.length - 1)}</footer>`

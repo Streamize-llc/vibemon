@@ -1,0 +1,79 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Stars</title></head><body>
+<script>/*DOTS_JS*/</script>
+<script data-dots>
+dots(({ C, t, luck, comma, old, rows, num }) => {
+  const STAR = ['....#....', '....#....', '...###...', '#########', '.#######.', '..#####..', '..#####..', '.##...##.', '.#.....#.']
+  const all = f => (f.stars?.state === 'ok' ? rows(f.stars.rows).map(r => ({ ...r, repo: String(r.repo || r.project || t('No name', '이름 없음')), stars: Math.max(0, Math.round(num(r.stars))) })).sort((a, b) => b.stars - a.stars) : [])
+  const many = n => t(`${comma(n)} star${n === 1 ? '' : 's'}`, `별 ${comma(n)}개`)
+  /** How many days there has been such a repository, today included. */
+  const days = (f, r) => {
+    const d = /^(\d{4})-(\d\d)-(\d\d)/.exec(String(r.since ?? ''))
+    if (!d) return Math.max(0, Math.round(num(r.days)))
+    const now = new Date(num(f.clock) * 1000)
+    return Math.max(1, Math.round((Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()) - Date.UTC(+d[1], d[2] - 1, +d[3])) / 864e5) + 1)
+  }
+  return {
+    name: ['Stars', '별'],
+    ask: ['Stars your open projects got', '깃허브 별이 몇 개인가'],
+    say(f) {
+      const top = all(f)[0]
+      if (top?.stars) return [t(`${top.repo} has ${many(top.stars)}`, `${top.repo} 별 ${comma(top.stars)}개를 받았어요`), t(`${many(top.stars)} so far`, `별 ${comma(top.stars)}개를 받았어요`), many(top.stars)]
+      if (top) return [t('Waiting for the first star', '첫 별을 기다리고 있어요'), t('No star yet', '첫 별을 기다려요')]
+      const s = f.stars?.state
+      if (s === 'reading') return [t('Counting the stars', '별을 세고 있어요'), t('Counting', '세는 중이에요')]
+      if (s === 'signin') return [t('Sign in to GitHub to see stars', 'GitHub에 로그인하면 별이 보여요'), t('Sign in first', '로그인이 필요해요')]
+      if (s === 'offline') return [t('No internet, no stars tonight', '인터넷이 끊겨 별이 안 보여요'), t('No internet', '인터넷이 끊겼어요')]
+      if (s === 'off') return [t('Counting stars is turned off', '별 세기가 꺼져 있어요'), t('Turned off', '꺼져 있어요')]
+      return s ? [t('No open project on GitHub yet', '아직 GitHub에 공개한 것이 없어요'), t('No open project yet', '공개한 것이 없어요'), t('None yet', '아직 없어요')] : [t('Not looked at yet', '아직 보지 않았어요')]
+    },
+    rows: f => all(f).map((r, _, list) => ({ a: r.repo, b: many(r.stars), v: list[0].stars ? r.stars / list[0].stars : 0 })),
+    draw(p, f) {
+      const list = all(f)
+      const top = list[0]
+      const n = top?.stars ?? 0
+      p.rect(0, 0, p.w, p.h, C.night)
+      const open = top ? days(f, top) : 0
+      let y = p.head(this.say(f), C.cream, open ? (n ? t(`day ${comma(open)}`, `만든 지 ${comma(open)}일째`) : t(`${top.repo}, day ${comma(open)}`, `${top.repo} · 만든 지 ${comma(open)}일째`)) : '', C.sub, old(f))
+      const hill = Math.round((p.h - y) * 0.26)
+      for (let i = 0; i < (p.w * p.h) / 55; i++) if (Math.sin(p.t * 1.3 + i * 2.7) > -0.4) p.dot(luck(i * 5) * p.w, y + luck(i * 13) * (p.h - y), i % 7 ? C.dusk : '#8f96c4')
+      for (let x = 0; x < p.w; x++) p.rect(x, p.h - hill + Math.round(Math.pow((x / p.w - 0.3) * 1.9, 2) * hill * 0.55), 1, p.h, '#141a33')
+      // The others in rows, where there is room for them above the hill.
+      if (list.length > 1 && p.h >= (p.cell ? 40 : 56)) y = p.list(list.slice(1).map(r => ({ a: r.repo, b: many(r.stars) })), y, Math.min(4, Math.floor((p.h * 0.3) / p.line)), C.cream, C.sub)
+      const small = p.w < 60
+      const alone = p.w < 30
+      const s = small ? 1 : Math.max(1, Math.floor(Math.min((p.h - y - hill) / 13, p.w * 0.034)))
+      const sx = alone ? Math.round(p.w / 2 - 4) : small ? p.w - Math.min(p.pad, 2) - 9 : Math.round(p.w * 0.62)
+      const sy = small ? y : Math.round(y + Math.max(0, (p.h - hill - y - 9 * s) / 2 + Math.sin(p.t * 1.2) * 1.4))
+      const z = Math.max(1, Math.floor(Math.min((p.h - y) / 30, p.w / 40)))
+      const bx = small ? Math.min(p.pad, 2) : Math.round(p.w * 0.24)
+      const by = p.h - hill - 9 * z
+      if (n) {
+        p.art(STAR, sx, sy, s, C.yellow)
+        // The others find a place of their own around it, as long as there is one.
+        const taken = [[sx, sy, 9 * s, 9 * s], [bx, by, 21 * z, 11 * z]]
+        for (let i = 1, tries = 0; i < Math.min(n, 40) && tries < 300; tries++) {
+          const [x, at] = [luck(tries * 17 + 1) * (p.w - 9), y + luck(tries * 23 + 1) * Math.max(0, p.h - y - hill - 9)]
+          if (taken.some(([a, b, w, h]) => x < a + w + 1 && x + 10 > a && at < b + h + 1 && at + 10 > b)) continue
+          taken.push([x, at, 9, 9])
+          p.art(STAR, x, at, 1, C.yellow)
+          i++
+        }
+      } else if (top || f.stars?.state === 'reading') {
+        // No star yet: only the place where the first one goes.
+        STAR.forEach((r, j) =>
+          [...r].forEach((k, i) => {
+            const edge = k === '#' && [[0, 1], [0, -1], [1, 0], [-1, 0]].some(([a, b]) => STAR[j + b]?.[i + a] !== '#')
+            if (edge) p.rect(sx + i * s, sy + j * s, s, s, (i + j + Math.floor(p.t * 3)) % 6 ? C.sub : C.cream)
+          }),
+        )
+      }
+      if (!alone) p.bug(bx, by, z, C.yellow)
+      if (!small) for (let i = 0; i < 6; i++) p.rect(bx + 15 * z + i * z * 1.2, by + 2 * z - i * z * 0.7, 2 * z, 2 * z, i > 3 ? C.cream : C.clay)
+      const c = (p.t * 0.22) % 1
+      if (c < 0.22 && !p.still) for (let i = 0; i < 7; i++) if (y + 2 + c * 45 - i >= y) p.dot(p.w * (0.15 + c * 2) - i * 2, y + 2 + c * 45 - i, i ? '#8f96c4' : C.white)
+    },
+  }
+})
+</script>
+</body></html>

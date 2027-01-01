@@ -6,6 +6,7 @@ use buddy::{
     i18n::Lang,
     limits::{Account, Signed},
     picks::{Ask, Piece},
+    readings::{Readings, Stand},
     state::{Drawing, Spot, UpdateView, Workshop},
     Action, Live, Store,
 };
@@ -24,6 +25,8 @@ use vibemon_desktop::{
 mod near;
 #[path = "support/social.rs"]
 mod social;
+#[path = "support/terminal.rs"]
+mod terminal;
 
 /// 2026-12-18 05:00 UTC, a Friday afternoon in the test's time zone.
 const NOW: i64 = 1_797_570_000;
@@ -52,6 +55,8 @@ struct Stage {
     /// What a coding tool drew last, and what the window saw in it.
     drawn: Option<workshop::Drawn>,
     proof: Option<workshop::Proof>,
+    /// What is read only for a page that asks was not read yet.
+    unread: bool,
 }
 fn stage() -> Stage {
     let account = |id: &str, tool: &str, who: &str, plan: &str, left, resets| Account {
@@ -86,6 +91,7 @@ fn stage() -> Stage {
         carried: Value::Null,
         drawn: None,
         proof: None,
+        unread: false,
     }
 }
 static STAGE: LazyLock<Mutex<Stage>> = LazyLock::new(|| Mutex::new(stage()));
@@ -115,6 +121,14 @@ fn fresh(lang: Option<Lang>) -> Store {
     store
 }
 
+fn facts() -> Readings {
+    let mut facts = sample::facts(NOW, OFFSET);
+    if on_stage(|s| s.unread) {
+        facts.money.state = Stand::Reading;
+        facts.money.rows.clear()
+    }
+    facts
+}
 fn report(store: &Store, update: &UpdateView) -> Value {
     json!(store.report(
         now(),
@@ -133,6 +147,7 @@ fn report(store: &Store, update: &UpdateView) -> Value {
             update: update.clone(),
             now: vibemon_desktop::live::board(store, &sample::seats(NOW), HOME, NOW),
             limits: sample::limits(NOW),
+            facts: facts(),
             making: on_stage(|s| s.making.clone()),
             draft: on_stage(|s| s.draft.clone()),
             accounts: on_stage(|s| s.accounts.clone()),
@@ -152,6 +167,7 @@ fn dispatch(store: &mut Store, update: &mut UpdateView, query: Value) -> Result<
             LATER.store(0, Ordering::Relaxed);
             on_stage(|s| *s = stage());
             social::reset();
+            terminal::reset();
             Ok(report(store, update))
         }
         Some("social") => social::set(query["view"].clone()),
@@ -180,6 +196,9 @@ fn dispatch(store: &mut Store, update: &mut UpdateView, query: Value) -> Result<
                 }
                 if let Some(real) = v["real"].as_bool() {
                     s.real = real
+                }
+                if let Some(unread) = v["unread"].as_bool() {
+                    s.unread = unread
                 }
                 if let Some(bells) = v["bells"].as_i64() {
                     s.bells = bells as i8
@@ -461,6 +480,7 @@ fn dispatch(store: &mut Store, update: &mut UpdateView, query: Value) -> Result<
                 };
                 store.workshop = Workshop {
                     on,
+                    settled: true,
                     given: String::new(),
                     spots: if on {
                         vec![spot(0), spot(1)]
@@ -470,6 +490,17 @@ fn dispatch(store: &mut Store, update: &mut UpdateView, query: Value) -> Result<
                 };
                 Ok(Value::Null)
             }
+            "terminal" => {
+                store.terminal = terminal::switch(query["value"] == "on")?;
+                Ok(Value::Null)
+            }
+            "terminalStage" => {
+                terminal::stage(&query["view"]);
+                Ok(Value::Null)
+            }
+            "terminalFacts" => terminal::facts(query["value"].as_str().unwrap_or_default()),
+            // What a terminal asks for, answered by the code the app uses.
+            "terminalAsk" => Ok(terminal::ask(store, &query["args"])),
             // What a coding tool asks for, answered by the code the app uses.
             // The window is told to photograph the drawing, as in the app.
             "toolDraw" => {
