@@ -2,11 +2,12 @@
 //! on this machine is read to build them. They are written in the language
 //! shown when the run starts, like real sessions would be.
 use buddy::{
+    content::{self, Back, Format, Made, Medium, Numbers, Out, Piece, Proof, Stage, Steps},
     history::{Session, Tests, Tool, Touch, Turn},
     i18n::tr,
     limits::Gauge,
     now::{Seat, Source, Status, Visit},
-    picks::{Ask, Note, Raw, Reply},
+    picks::{Ask, Note, Raw, Reply, TERMS},
     promo::Sent,
     readings::{
         Deploys, Edited, Lines, Money, Reach, Readings, Shipped, Spent, Stand, Starred, Stars,
@@ -249,6 +250,7 @@ fn ideas(store: &mut Store, now: i64) {
     store.engine = 1;
     store.picks.on = true;
     store.picks.agreed = now;
+    store.picks.terms = TERMS;
     let brief = store.brief(now, Ask::Week);
     let record = |part: &str| {
         brief
@@ -291,8 +293,170 @@ fn ideas(store: &mut Store, now: i64) {
             ..Note::default()
         }],
         none: String::new(),
+        ..Reply::default()
     };
     store.take_picks(&brief, reply, now, HOME);
+}
+
+fn film(at: i64) -> Made {
+    Made {
+        at,
+        version: 1,
+        files: 1,
+        width: 1080,
+        height: 1920,
+        seconds: 15,
+        sound: true,
+        bytes: 2_400_000,
+    }
+}
+/// The invented film of the two roads, done and waiting to be watched.
+pub fn finished(piece: Piece, now: i64) -> Piece {
+    Piece {
+        stage: Stage::Ready,
+        heard: now - 300,
+        made: film(now - 300),
+        caption: tr("A storm behind you and two roads ahead. Which one do you take?\n\nWe ran both a hundred times in One Thumb, a game you play with one hand.").into(),
+        alt: tr("A small runner stands at a fork while a storm comes closer.").into(),
+        checks: vec![
+            tr("Filmed in the real game, 11 scenes").into(),
+            tr("The sounds are made in the video itself").into(),
+        ],
+        proofs: vec![Proof {
+            number: "100".into(),
+            from: tr("runs on each road, counted by a script").into(),
+        }],
+        ..piece
+    }
+}
+
+/// This week's proposals for the three projects, and pieces at every point
+/// between a pick and its results. Every name and number is invented.
+pub fn contents(store: &mut Store, now: i64) {
+    weeks(store, now);
+    store.folders[2].promo.site = "https://onethumb.example".into();
+    let brief = store.brief(now, Ask::Week);
+    let number = |id: u64| {
+        brief
+            .products
+            .iter()
+            .position(|p| p.id == id)
+            .map_or(1, |n| n + 1)
+    };
+    let ids: Vec<u64> = store.folders.iter().take(3).map(|f| f.id).collect();
+    let offers = vec![
+        content::Raw {
+            product: number(ids[2]),
+            title: tr("Left or right? One lives").into(),
+            viewer: tr("people who play games on the train").into(),
+            reason: tr("Two friends will pick different sides and want to know who was right.").into(),
+            format: "pick".into(),
+            medium: "video".into(),
+            seconds: 15,
+            source: "scene".into(),
+            scene: tr("The runner reaches a fork with the storm behind. Both roads are shown at once, the viewer picks, then both runs play out side by side.").into(),
+            back: "product".into(),
+            ..content::Raw::default()
+        },
+        content::Raw {
+            product: number(ids[1]),
+            title: tr("You said you’d remember").into(),
+            viewer: tr("people with forty open tabs").into(),
+            reason: tr("Everybody has one friend who says this, and sends it to them.").into(),
+            format: "feel".into(),
+            medium: "picture".into(),
+            source: "asked".into(),
+            scene: tr("A kitchen wall full of old notes, and one fresh note in the middle that only says “that thing”.").into(),
+            back: "drawing".into(),
+            drawing: "a kitchen wall covered in old paper notes, one fresh note in the middle".into(),
+            ..content::Raw::default()
+        },
+        content::Raw {
+            product: number(ids[0]),
+            title: tr("Which one did a person cut?").into(),
+            viewer: tr("people who edit their own clips").into(),
+            reason: tr("They are sure they can tell, and want to see whether a friend can.").into(),
+            format: "guess".into(),
+            medium: "video".into(),
+            seconds: 18,
+            source: "field".into(),
+            scene: tr("The same script as two clips, one cut by hand and one by the app. Ten seconds to guess, then the answer.").into(),
+            back: "words".into(),
+            ..content::Raw::default()
+        },
+    ];
+    let reply = Reply {
+        offers,
+        ..Reply::default()
+    };
+    store.take_week(&brief, &reply, now, HOME);
+    for f in &mut store.folders {
+        for o in &mut f.content.offers {
+            if o.cover.back != Back::Words {
+                o.cover.at = now
+            }
+        }
+    }
+    let piece = |id: &str, title: &str, format: Format, ago: i64| Piece {
+        id: format!("{id:0>24}"),
+        created: now - ago,
+        title: title.into(),
+        viewer: tr("people who play games on the train").into(),
+        reason: tr("Two friends will pick different sides and want to know who was right.").into(),
+        format,
+        medium: Medium::Video,
+        tool: 1,
+        ..Piece::default()
+    };
+    let out = |place: &str, ago: i64, views: u64, reach: u64, likes: u64, replies: u64| Out {
+        place: place.into(),
+        at: now - ago,
+        numbers: Numbers {
+            at: now - 3_600,
+            views,
+            reach,
+            likes,
+            replies,
+            shares: replies / 2,
+        },
+        ..Out::default()
+    };
+    let made = |ago: i64| film(now - ago);
+    let day = 86_400;
+    let f = &mut store.folders[2];
+    f.content.pieces = vec![
+        Piece {
+            stage: Stage::Making,
+            heard: now - 20,
+            steps: Steps {
+                story: tr("A storm comes. Two roads. Ten seconds to pick. Both run. One makes it. Which one did you take?").into(),
+                scenes: 6,
+                looks: 2,
+                ..Steps::default()
+            },
+            ..piece("a3", tr("The storm is ten seconds away"), Format::WhatIf, 600)
+        },
+        finished(piece("a2", tr("Two roads, one storm"), Format::Pick, 4_000), now),
+        Piece {
+            stage: Stage::Posted,
+            made: made(4 * day),
+            caption: tr("How many of these jumps would you make?").into(),
+            out: vec![out("threads", 3 * day, 1_240, 0, 31, 9)],
+            ..piece("a1", tr("How many can you clear?"), Format::Guess, 5 * day)
+        },
+        Piece {
+            stage: Stage::Posted,
+            made: made(11 * day),
+            out: vec![out("instagram", 10 * day, 310, 280, 4, 0)],
+            ..piece("a0", tr("The jump that felt late"), Format::Change, 12 * day)
+        },
+        Piece {
+            stage: Stage::Posted,
+            made: made(18 * day),
+            out: vec![out("threads", 17 * day, 520, 0, 12, 3)],
+            ..piece("af", tr("One life in 60 seconds"), Format::Number, 19 * day)
+        },
+    ];
 }
 
 /// The other two projects as products at other points of the same week: one

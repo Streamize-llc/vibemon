@@ -1,0 +1,768 @@
+/* Content: three proposals, the piece being made, the finished one and how far
+   it went. Sizes come from the approved design. Covers keep their own colours,
+   the rest follows the palette. */
+.boardApp .ct {
+  --ok: #2f6d50;
+  --bar: #ffcf3d;
+  --learn: #fff3c4;
+  --on-learn: #231d1b;
+}
+body:not([data-tone='butter']) .boardApp .ct {
+  --bar: var(--control);
+  --learn: var(--soft);
+  --on-learn: var(--ink);
+}
+.boardApp .ctHead {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+}
+.boardApp .ctHead h1 {
+  font-size: 25px;
+  line-height: 1.3;
+  font-weight: 700;
+  letter-spacing: -0.035em;
+}
+.boardApp .ctHead p {
+  margin-top: 4px;
+  font-size: 14.5px;
+  color: var(--sub);
+}
+.boardApp .ctHead > div:first-child {
+  min-width: 0;
+}
+.boardApp .ctTools {
+  flex: none;
+}
+
+.boardApp .ct .ends {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.boardApp .nav[aria-current] em.loud {
+  background: var(--ink);
+  color: var(--paper);
+}
+
+.boardApp .ct img.gone {
+  display: none;
+}
+
+/* ---- three to choose from ---- */
+.boardApp .ctCards {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+.boardApp .ctCard {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  overflow: hidden;
+  background: var(--paper);
+}
+.boardApp .ctCover {
+  position: relative;
+  aspect-ratio: 1;
+  overflow: hidden;
+  background: #231d1b;
+  color: #fffef5;
+}
+.boardApp .ctCover img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 78%;
+}
+.boardApp .ctCover:not(.blank)::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 38%;
+  z-index: 1;
+  background: linear-gradient(#141010c7, #141010a3 46%, #14101000);
+}
+.boardApp .ctCover p {
+  position: absolute;
+  z-index: 2;
+  inset: 7% 7% auto;
+  font-size: 20px;
+  line-height: 1.26;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  overflow-wrap: break-word;
+}
+.boardApp .ctCover small {
+  position: absolute;
+  z-index: 2;
+  right: 10px;
+  bottom: 9px;
+  padding: 3px 8px;
+  border-radius: 6px;
+  background: #141010d6;
+  color: #fffef5;
+  font-size: 12.5px;
+  line-height: 1.3;
+}
+.boardApp .ctCover.blank {
+  color: #231d1b;
+}
+.boardApp .ctCover.blank p {
+  font-size: 23px;
+}
+.boardApp .ctCover.large p {
+  font-size: 34px;
+  line-height: 1.16;
+}
+.boardApp .ctCover.huge p {
+  font-size: 44px;
+  line-height: 1.12;
+}
+.boardApp .ctCover.g0 {
+  background: #ffda61;
+}
+.boardApp .ctCover.g1 {
+  background: #cfe0f5;
+}
+.boardApp .ctCover.g2 {
+  background: #f7c9b6;
+}
+.boardApp .ctBody {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  padding: 14px 15px 15px;
+}
+.boardApp .ctBody > small {
+  font-size: 13px;
+  color: var(--sub);
+}
+.boardApp .ctBody h2 {
+  margin-top: 2px;
+  font-size: 17px;
+  line-height: 1.36;
+  font-weight: 660;
+  letter-spacing: -0.02em;
+}
+.boardApp .ctBody dl {
+  margin: 9px 0 10px;
+  font-size: 13.5px;
+  line-height: 1.5;
+}
+.boardApp .ctBody dt {
+  color: var(--sub);
+}
+.boardApp .ctBody dd {
+  margin: 0;
+}
+.boardApp .ctBody dd + dt {
+  margin-top: 6px;
+}
+.boardApp .ctBody details {
+  margin: 0 0 12px;
+  font-size: 13.5px;
+  color: var(--sub);
+}
+.boardApp .ctBody summary {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  width: fit-content;
+  padding: 3px 0;
+  cursor: pointer;
+}
+.boardApp .ctBody summary::-webkit-details-marker {
+  display: none;
+}
+.boardApp .ctBody [open] summary svg {
+  transform: rotate(180deg);
+}
+.boardApp .ctBody summary:hover {
+  color: var(--ink);
+}
+.boardApp .ctBody details p {
+  margin-top: 3px;
+  line-height: 1.55;
+}
+.boardApp .ctActs {
+  display: flex;
+  gap: 8px;
+  margin-top: auto;
+}
+.boardApp .ctActs > :first-child {
+  flex: 1;
+  min-width: 0;
+}
+.boardApp .ctActs .ctNo {
+  flex: none;
+  width: 42px;
+  padding: 0;
+  color: var(--sub);
+}
+.boardApp .ctActs .ctNo:hover {
+  color: var(--ink);
+}
+.boardApp .ctLeft,
+.boardApp .ctMore {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  font-size: 13px;
+  color: var(--sub);
+}
+.boardApp .ctLeft .sm {
+  max-width: 100%;
+  white-space: normal;
+  text-align: left;
+}
+.boardApp .ctMore {
+  gap: 4px 18px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+.boardApp .ctMore .textBtn,
+.boardApp .ctLinks .textBtn {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* ---- a row for a piece ---- */
+.boardApp .ctDoneList {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.boardApp .ctDone {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 12px 16px 12px 12px;
+  border-radius: 16px;
+  background: var(--soft);
+}
+.boardApp .ctDone .grow {
+  flex: 1;
+  min-width: 0;
+}
+.boardApp .ctDone small,
+.boardApp .ctDone p {
+  font-size: 13.5px;
+  color: var(--sub);
+}
+.boardApp .ctDone h2 {
+  font-size: 17px;
+  font-weight: 660;
+  letter-spacing: -0.02em;
+}
+.boardApp .ctStill {
+  flex: none;
+  width: 52px;
+  height: 78px;
+  border-radius: 9px;
+  object-fit: cover;
+  background: var(--deep);
+}
+.boardApp .ctStill.none {
+  display: grid;
+  place-items: center;
+  color: var(--sub);
+}
+.boardApp .ctStill.none svg {
+  width: 18px;
+  height: 18px;
+}
+
+/* ---- being made ---- */
+.boardApp .ctSheet {
+  display: block;
+  width: 100%;
+  max-height: 340px;
+  object-fit: contain;
+  object-position: 0 0;
+  border-radius: 12px;
+}
+.boardApp .ctSteps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.boardApp .ctSteps li {
+  display: flex;
+  align-items: flex-start;
+  gap: 13px;
+  padding: 9px 0;
+  color: var(--sub);
+}
+.boardApp .ctSteps i {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  margin-top: 2px;
+  box-sizing: border-box;
+  border: 2px solid var(--edge, #cfc5ae);
+  border-radius: 5px;
+  color: #fff;
+}
+.boardApp .ctSteps .ok i {
+  border-color: var(--ok);
+  background: var(--ok);
+}
+.boardApp .ctSteps .now i {
+  border-color: #dca100;
+  background: #ffcf3d;
+}
+.boardApp .ctSteps span {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1px 12px;
+  align-items: baseline;
+  min-width: 0;
+  font-size: 15px;
+}
+.boardApp .ctSteps b {
+  font-weight: 620;
+  color: var(--ink);
+}
+.boardApp .ctSteps li:not(.ok, .now) b {
+  color: var(--sub);
+  font-weight: 560;
+}
+.boardApp .ctSteps small {
+  font-size: 14px;
+  color: var(--sub);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .boardApp .ctSteps .now i,
+  .boardApp .ctCover.drawing small {
+    animation: ctWait 1.5s ease-in-out infinite alternate;
+  }
+}
+@keyframes ctWait {
+  to {
+    opacity: 0.45;
+  }
+}
+.boardApp .ctAsks {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 14px 16px;
+  border-radius: 14px;
+  background: var(--learn);
+  color: var(--on-learn);
+}
+.boardApp .ctAsks > div {
+  flex: 1;
+  min-width: 0;
+}
+.boardApp .ctAsks b {
+  font-weight: 640;
+}
+.boardApp .ctAsks p {
+  margin-top: 2px;
+  font-size: 13.5px;
+}
+.boardApp .ctTalk {
+  flex-wrap: wrap;
+}
+.boardApp .ctTalk > div {
+  flex-basis: 240px;
+}
+.boardApp .ctTalk .ctTools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.boardApp .ctTalks {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.boardApp .weekly .ctTalks {
+  margin-bottom: 20px;
+}
+.boardApp .weekly .ctTalk {
+  border: 1px solid var(--line);
+  background: none;
+  color: var(--ink);
+}
+.boardApp .ctJoin {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.boardApp .ctJoin .wkNote {
+  flex: 1;
+  margin: 0;
+}
+.boardApp .ctAddress {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 16px;
+}
+.boardApp .ctAddress > b {
+  font-size: 13.5px;
+  font-weight: 620;
+}
+.boardApp .ctCount.one {
+  grid-template-columns: 110px max-content;
+}
+.boardApp .ctWished {
+  padding-left: 14px;
+  border-left: 3px solid var(--bar);
+}
+.boardApp .ctWished b {
+  font-size: 13px;
+  font-weight: 560;
+  color: var(--sub);
+}
+.boardApp .ctWished p {
+  font-size: 15px;
+}
+
+/* ---- finished, and how far it went ---- */
+.boardApp .ctSplit {
+  display: grid;
+  grid-template-columns: 270px minmax(0, 1fr);
+  gap: 28px;
+  align-items: start;
+}
+.boardApp .ctSplit.wide {
+  grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+}
+.boardApp .ctShow {
+  min-width: 0;
+}
+.boardApp .ctMedia {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 16px;
+  background: #231d1b;
+  object-fit: contain;
+}
+.boardApp .ctDeck {
+  display: flex;
+  gap: 10px;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  border-radius: 16px;
+}
+.boardApp .ctDeck figure {
+  flex: none;
+  width: 92%;
+  margin: 0;
+  scroll-snap-align: start;
+}
+.boardApp .ctDeck img {
+  display: block;
+  width: 100%;
+  border-radius: 16px;
+}
+.boardApp .ctSide {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+.boardApp .ctPart h2 {
+  font-size: 13.5px;
+  font-weight: 500;
+  letter-spacing: 0;
+  color: var(--sub);
+}
+.boardApp .ctPart p {
+  margin-top: 3px;
+  font-size: 15px;
+}
+.boardApp .ctPart .wkNote {
+  font-size: 13.5px;
+}
+.boardApp .ctWords {
+  display: block;
+  box-sizing: border-box;
+  width: calc(100% + 20px);
+  min-height: 92px;
+  margin: 2px -10px 0;
+  padding: 6px 10px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: 17.5px;
+  line-height: 1.55;
+  font-weight: 540;
+  letter-spacing: -0.015em;
+  field-sizing: content;
+  resize: none;
+}
+.boardApp .ctWords:hover {
+  border-color: var(--line);
+}
+.boardApp .ctWords:focus {
+  border-color: var(--mark);
+  outline: none;
+}
+.boardApp .ctChecks {
+  list-style: none;
+  margin: 5px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 14.5px;
+}
+.boardApp .ctChecks li {
+  display: flex;
+  gap: 9px;
+}
+.boardApp .ctChecks svg {
+  flex: none;
+  margin-top: 5px;
+  color: var(--ok);
+}
+.boardApp .ctChecks b {
+  font-weight: 620;
+}
+.boardApp .ctWish input,
+.boardApp .ctPlace input,
+.boardApp .ctCount input {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px solid var(--edge, var(--line));
+  border-radius: 11px;
+  background: var(--paper);
+  color: var(--ink);
+  font: inherit;
+  font-size: 14.5px;
+}
+.boardApp .ctWish input:focus,
+.boardApp .ctPlace input:focus,
+.boardApp .ctCount input:focus {
+  outline: none;
+  border-color: var(--mark);
+}
+.boardApp .ctWish > div {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 9px;
+  margin-top: 10px;
+}
+.boardApp .ctWish button {
+  padding: 0 10px;
+}
+.boardApp .ctLinks {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 20px;
+  font-size: 13px;
+  color: var(--sub);
+}
+.boardApp .ctLinks > span {
+  margin-left: auto;
+}
+.boardApp .ctPlaces,
+.boardApp .ctOuts {
+  border-top: 1px solid var(--line);
+}
+.boardApp .ctPlace {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  min-height: 56px;
+  padding: 8px 0;
+  box-sizing: border-box;
+  border-bottom: 1px solid var(--line);
+}
+.boardApp .ctPlace b {
+  font-size: 15px;
+  font-weight: 620;
+}
+.boardApp .ctPlace small {
+  flex: 1;
+  min-width: 0;
+  font-size: 13px;
+  color: var(--sub);
+}
+.boardApp .ctPlace small.bad {
+  color: var(--bad);
+}
+.boardApp .ctYes blockquote {
+  margin: 0;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--hover);
+  font-size: 14.5px;
+  line-height: 1.55;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.boardApp .ctYes .ctAt span {
+  display: block;
+  margin-bottom: 4px;
+  font-size: 13px;
+  color: var(--sub);
+}
+.boardApp .ctPlace.on {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 10px;
+  padding: 14px 0;
+}
+.boardApp .ctBars {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.boardApp .ctBars button {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 4px 12px;
+  width: calc(100% + 20px);
+  margin: 0 -10px;
+  padding: 7px 10px;
+  border-radius: 10px;
+  text-align: left;
+  justify-content: stretch;
+}
+.boardApp .ctBars button:hover {
+  background: var(--hover);
+}
+.boardApp .ctBars button:hover small {
+  color: var(--ink);
+}
+.boardApp .ctBars span {
+  grid-column: 1 / -1;
+  min-width: 0;
+}
+.boardApp .ctBars b {
+  font-size: 15px;
+  font-weight: 600;
+}
+.boardApp .ctBars small {
+  margin-left: 9px;
+  font-size: 13.5px;
+  color: var(--sub);
+}
+.boardApp .ctBars i {
+  display: block;
+  width: max(4px, var(--w));
+  height: 12px;
+  border-radius: 0 4px 4px 0;
+  background: var(--bar);
+}
+.boardApp .ctBars strong {
+  font-size: 15px;
+  font-weight: 660;
+  font-variant-numeric: tabular-nums;
+}
+.boardApp .ctOut {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 14px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--line);
+}
+.boardApp .ctOut > div:first-child {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 10px;
+  align-items: baseline;
+}
+.boardApp .ctOut b {
+  font-size: 15px;
+  font-weight: 620;
+}
+.boardApp .ctOut small {
+  font-size: 13px;
+  color: var(--sub);
+}
+.boardApp .ctCount {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr)) auto;
+  gap: 8px;
+  align-items: end;
+  width: 100%;
+}
+.boardApp .ctCount label span {
+  display: block;
+  margin-bottom: 3px;
+  font-size: 12.5px;
+  color: var(--sub);
+}
+.boardApp .ctCount input {
+  min-height: 38px;
+  padding: 0 10px;
+}
+.boardApp .ctCount .inkBtn {
+  min-height: 38px;
+}
+.boardApp .ctLearned {
+  display: flex;
+  gap: 14px;
+  align-items: flex-start;
+  padding: 16px;
+  border-radius: 14px;
+  background: var(--learn);
+  color: var(--on-learn);
+  font-size: 14.5px;
+  line-height: 1.55;
+}
+.boardApp .ctLearned .critter {
+  flex: none;
+  width: 34px;
+  height: 30px;
+}
+body.night .boardApp .ctLearned .critter path:first-child {
+  fill: var(--ink);
+}
+.boardApp .ctLearned b {
+  font-weight: 640;
+}
+@container (max-width: 760px) {
+  .boardApp .ctCards {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .boardApp .ctCover {
+    aspect-ratio: 3 / 2;
+  }
+  .boardApp .ctSplit {
+    grid-template-columns: 200px minmax(0, 1fr);
+    gap: 20px;
+  }
+}
+@container (max-width: 560px) {
+  .boardApp .ctHead {
+    flex-direction: column;
+  }
+  .boardApp .ctSplit,
+  .boardApp .ctSplit.wide {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .boardApp .ctShow {
+    max-width: 280px;
+  }
+  .boardApp .ctCount {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

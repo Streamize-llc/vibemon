@@ -4,6 +4,7 @@ pub mod assistant;
 pub mod browser;
 pub mod card;
 pub mod carry;
+pub mod content;
 pub mod diagnostics;
 pub mod errand;
 pub mod journal;

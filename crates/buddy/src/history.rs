@@ -26,12 +26,17 @@ use std::{
 
 /// Raised when the reading rules change, so files read under older rules are
 /// read again.
-pub const RULES: u32 = 5;
+pub const RULES: u32 = 6;
 
 const ASKED: usize = 260;
 const REPORT: usize = 900;
 const RECAP: usize = 400;
+/// How many requests every session keeps, and how many a long one may keep
+/// while they are fresh. The weekly reading looks at the fresh ones: with only
+/// the newest few, most of a long session's week was never read.
 const KEEP: usize = 8;
+const LONG: usize = 60;
+const FRESH: i64 = 8 * 86_400;
 /// How many files, test runs and agreements one session keeps.
 const TOUCHED: usize = 24;
 const CHECKS: usize = 240;
@@ -910,9 +915,9 @@ impl Builder {
             .map(|d| d.turn)
             .filter(Turn::work)
             .collect();
-        if turns.len() > KEEP {
-            turns.drain(..turns.len() - KEEP);
-        }
+        let newest = turns.last().map_or(0, |t| t.at);
+        fade(&mut turns, newest);
+        turns.drain(..turns.len().saturating_sub(LONG));
         let title = self
             .title
             .into_iter()
@@ -1166,6 +1171,20 @@ const BUILT_IN: &[&str] = &[
     "/stop",
 ];
 const BUILT_IN_MORE: &[&str] = &["/tag", "/think", "/plan"];
+
+/// Lets go of the requests that are no longer fresh, except the newest few.
+pub fn fade(turns: &mut Vec<Turn>, now: i64) {
+    let spare = turns.len().saturating_sub(KEEP);
+    let old = turns[..spare].iter().take_while(|t| t.at <= now - FRESH);
+    turns.drain(..old.count());
+}
+
+impl Session {
+    /// The newest requests, as many as every session keeps.
+    pub fn latest(&self) -> &[Turn] {
+        &self.turns[self.turns.len().saturating_sub(KEEP)..]
+    }
+}
 
 /// Removes the blocks the tool put in front and any pasted blocks. Returns
 /// what is left and how many pasted blocks there were.
@@ -2705,6 +2724,35 @@ mod tests {
                 "그리고 여백도 넓혀줘"
             ]
         );
+    }
+
+    #[test]
+    fn a_long_session_keeps_its_fresh_requests() {
+        let day = 86_400;
+        let made = |ages: &[i64]| -> Vec<Turn> {
+            let turn = |ago: &i64| Turn {
+                at: 100 * day - ago * day,
+                ..Turn::default()
+            };
+            ages.iter().map(turn).collect()
+        };
+        let left = |ages: &[i64], now: i64| {
+            let mut turns = made(ages);
+            fade(&mut turns, now);
+            turns.len()
+        };
+        let long: Vec<i64> = (0..40).rev().map(|n| n / 3).collect();
+        assert_eq!(left(&long, 100 * day), 24, "three a day, eight days");
+        // A month later only the newest few are left, as in any session.
+        assert_eq!(left(&long, 130 * day), KEEP);
+        assert_eq!(left(&[30, 20, 10], 100 * day), 3);
+        assert_eq!(left(&[], 100 * day), 0);
+        let s = Session {
+            turns: made(&long),
+            ..Session::default()
+        };
+        assert_eq!(s.latest().len(), KEEP);
+        assert_eq!(s.latest().last().unwrap().at, 100 * day);
     }
 
     #[test]

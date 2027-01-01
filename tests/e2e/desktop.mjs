@@ -10,7 +10,7 @@ import { join } from 'node:path'
 import vm from 'node:vm'
 import assert from 'node:assert/strict'
 
-// The run has ten parts that don't need each other. `E2E_PART` picks one, so
+// The run has thirteen parts that don't need each other. `E2E_PART` picks one, so
 // they can run side by side; without it they run one after another.
 const only = process.env.E2E_PART
 // E2E_PLATFORM=windows draws the Windows screens on any computer.
@@ -182,8 +182,7 @@ try {
   // A page is reached the way a person would: its space in the sidebar, then
   // its tab. Pages without a tab are opened the way a button would.
   const space = {
-    board: 'board', market: 'market', teams: 'teams', mcp: 'mcp',
-    home: 'home',
+    content: 'content', board: 'board', market: 'market', teams: 'teams', mcp: 'mcp',
     projects: 'sessions', sessions: 'sessions', context: 'sessions', activity: 'sessions', persona: 'sessions', card: 'sessions',
   }
   const route = (page, command) =>
@@ -207,9 +206,19 @@ try {
     }
     return false
   }
+  /** The app opens on the week's content. Most of what follows is on the board. */
+  const begun = async (page) => {
+    await page.waitForSelector(pane('content'))
+    await page.click('.bNav nav [data-do="board"]')
+    await page.waitForSelector(pane('board'))
+  }
   const visit = async (page, r) => {
-    if (await page.$('.setnav')) await page.click('.setnav [data-do="board"]')
-    if (space[r]) {
+    if (await page.$('.setnav')) await page.click('.setnav [data-do="content"]')
+    if (r === 'home') {
+      // Text is one of the forms of content, a press away from the week's ideas.
+      await page.click('.bNav nav [data-do="content"]')
+      await route(page, 'home')
+    } else if (space[r]) {
       await page.click(`.bNav nav [data-do="${space[r]}"]`)
       if (await page.$(`.bTabs [data-do="${r}"]`)) await page.click(`.bTabs [data-do="${r}"]`)
     } else await route(page, r)
@@ -233,14 +242,16 @@ try {
     }
     return 'no answer'
   }
-  const routes = Object.keys(space)
+  const routes = [...Object.keys(space), 'home']
   if (part('window')) {
   const main = await open('main', 1230, 800)
   check(
-    'my board is the entry point',
-    (await main.textContent('.bNav [aria-current="page"]')).includes('내 보드') &&
-      (await main.isVisible(pane('board'))),
+    'the week’s content is the entry point',
+    (await main.textContent('.bNav [aria-current="page"]')).includes('콘텐츠') &&
+      (await main.isVisible(pane('content'))) &&
+      (await main.locator('.bNav nav button').nth(1).textContent()).includes('내 보드'),
   )
+  await visit(main, 'board')
   check(
     'the board starts with useful plugins and ends with a way to make one',
     (await main.locator('.tiles > *').last().getAttribute('class')).includes('mk') &&
@@ -649,7 +660,7 @@ try {
   // the answer given to the old sentence is set aside at once, not a month on.
   await query({ op: 'checkedWeek' })
   await main.reload()
-  await main.waitForSelector(pane('board'))
+  await begun(main)
   check('a moved type marks the sidebar', !!(await main.$('.bNav [data-do="sessions"] em')))
   await go(main, 'alerts')
   await main.waitForSelector('.page-alerts')
@@ -683,7 +694,7 @@ try {
   // The rest of the checks count the sample's own sessions only.
   await query({ op: 'reset', lang: 'ko' })
   await main.reload()
-  await main.waitForSelector(pane('board'))
+  await begun(main)
 
   // Projects, detail, evidence, memo.
   await visit(main, 'projects')
@@ -1488,7 +1499,7 @@ try {
   await shot(main, 'main-update-signed-out')
   await query({ op: 'reset', lang: 'ko' })
   await main.reload()
-  await main.waitForSelector(pane('board'))
+  await begun(main)
 
   // ---- first run ---------------------------------------------------------
   await query({ op: 'act', action: { op: 'restart' } })
@@ -1568,8 +1579,10 @@ try {
     await shot(main,'setup-'+i)
     await main.click('.page footer .btn.gold')
   }
-  await main.waitForSelector(pane('board'))
-  check('finishing setup lands on my board', await main.isVisible('.tiles .tile'))
+  await main.waitForSelector(pane('content'))
+  check('finishing setup lands on the first choice of products or ideas', await main.isVisible('.ct'))
+  await shot(main, 'setup-done')
+  await begun(main)
 
   // ---- menu bar window ---------------------------------------------------
   const pop = await open('pop', 372, 728)
@@ -1781,8 +1794,8 @@ try {
   await wrote(find, 'picked')
   await find.waitForSelector('.wkQuiet')
   check(
-    'a week with nothing gives its reason and other things to do',
-    (await home()).includes('이번 주는 정리만 했어요.') && (await find.locator('.wkQuiet ~ div .wkRow').count()) === 3,
+    'an empty editor says where the ideas are and what else can be done',
+    (await home()).includes('이번 주 제안은 콘텐츠 화면에 있어요') && (await find.locator('.wkQuiet ~ div .wkRow').count()) === 2,
   )
   await shot(find, 'main-home-none')
   check('the page with nothing to post passes the accessibility rules', !(await inspect(find, 'home-none')).length)
@@ -1791,16 +1804,19 @@ try {
     return find.textContent(pane('board') + ' .tile[data-key="tell"]')
   }
   check('the tile says so too', (await tile()).includes('이번 주는 안 올려도 돼요'))
-  await visit(find, 'home')
-  await find.click('[data-do="wkEarlier"]')
+  await visit(find, 'content')
+  check('a week with nothing worth showing gives its reason', (await words(find, 'content')).includes('이번 주는 정리만 했어요.'))
+  await find.click('[data-do="ctLook"]')
   await wrote(find, 'picked')
-  await find.waitForSelector('.postInput')
-  check('an earlier story can be looked for', (await find.inputValue('.postInput')).includes('다시 찾아서 쓴 글'))
+  await find.waitForSelector('.ctCard')
+  check('others can be looked for', (await find.locator('.ctCard').count()) === 3)
+  await visit(find, 'home')
+  check('the editor says how many wait there', (await home()).includes('개 있어요'))
   await find.click('.bFoot [data-do="wkSkip"]')
   await find.waitForSelector('.wkDone')
   check('a week can be skipped without anything left over', !(await read()).projects[0].week.left)
   await find.click('[data-do="wkResume"]')
-  await find.waitForSelector('.postInput')
+  await find.waitForSelector('.wkQuiet')
 
   // One sheet for each product.
   await find.click(pane('home') + ' [data-do^="finding:"]')
@@ -1848,8 +1864,10 @@ try {
   const other = (await read()).projects[1].name
   await find.locator(cards, { hasText: other }).click()
   await find.click('[data-do="wkStart"]')
-  await find.waitForSelector(`.bTabs [data-do^="home:"] >> nth=1`)
+  await find.waitForSelector(pane('content'))
   await find.waitForFunction(() => !document.querySelector('.wkQuiet.busy'))
+  await visit(find, 'home')
+  await find.waitForSelector(`.bTabs [data-do^="home:"] >> nth=1`)
   const added = (await read()).projects.find((p) => p.name === other)
   check('the new product has its own tab and an introduction', added.posts && added.about.includes('메모 앱'))
   check('its address came along with it', added.week.site === 'https://notes.example.com')
@@ -1861,7 +1879,7 @@ try {
   await query({ op: 'act', action: { op: 'picks', on: false, join: [] } })
   await query({ op: 'act', action: { op: 'products', ids: [] } })
   await find.reload()
-  await find.waitForSelector(pane('board'))
+  await begun(find)
   check('before that, the tile asks which products', (await tile()).includes('어떤 제품'))
   await visit(find, 'home')
   await find.waitForSelector(cards)
@@ -1879,7 +1897,7 @@ try {
   check('a tick shows and lets the person go on', (await ticks()) === 2 && !(await find.isDisabled('[data-do="wkStart"]')))
   check('nothing is agreed to by ticking', !(await read()).picks.on)
   await find.click('[data-do="wkStart"]')
-  await find.waitForSelector('.bTabs [data-do^="home:"] >> nth=1')
+  await find.waitForSelector(pane('content'))
   await until(async () => (await read()).picks.on)
   const chosen = (await read()).projects.filter((p) => p.posts)
   check(
@@ -1888,6 +1906,229 @@ try {
   )
   await shot(find, 'main-week-started')
 
+  }
+
+  // ---- content that brings people --------------------------------------------
+  // Three ideas a week, one of them made by the person's own tool, watched to
+  // the end, handed over by a press and followed by its numbers. Nothing is
+  // called posted until the person says so.
+  if (part('content')) {
+  await query({ op: 'reset', lang: 'ko' })
+  const p = await open('main', 1230, 800)
+  const file = (route) => {
+    const path = new URL(route.request().url()).pathname
+    if (path.endsWith('.mp4')) return route.fulfill({ contentType: 'video/mp4', body: '' })
+    return route.fulfill({
+      contentType: 'image/svg+xml',
+      body: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 9 16" width="1080" height="1920"><path fill="#305b4c" d="M0 0h9v16H0z"/></svg>',
+    })
+  }
+  await p.route('http://made.localhost/**', file)
+  const read = () => query({ op: 'load' })
+  const game = async () => (await read()).projects[2]
+  const piece = async (id) => (await game()).content.pieces.find((x) => x.id === id)
+  const said = () => words(p, 'content')
+  const badge = async () => Number((await p.textContent('.bNav nav [data-do="content"]')).replace(/\D/g, ''))
+  /** The page at both ends of the window sizes, and for everyone. */
+  const sound = async (name) => {
+    await p.setViewportSize({ width: 900, height: 600 })
+    const small = await fits(p)
+    const cut = await p.evaluate(() =>
+      [...document.querySelectorAll('.ct button, .ct h1, .ct h2, .ct b')].filter((e) => e.getClientRects().length && e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).display !== 'inline').map((e) => e.textContent.trim().slice(0, 30)),
+    )
+    await p.setViewportSize({ width: 1230, height: 800 })
+    await shot(p, 'content-' + name)
+    const all = small && (await fits(p)) && !cut.length && !(await inspect(p, 'content-' + name)).length
+    if (!all) console.log('CUT', name, small, cut)
+    return all
+  }
+  check('with nothing proposed the page says when they come', (await said()).includes('월요일 아침마다 와요'))
+  await query({ op: 'contents' })
+  await tell(p, 'content')
+  await p.waitForSelector('.ctCard')
+  check('three ideas wait with what each is for', (await p.locator('.ctCard').count()) === 3 && ((await said()).match(/볼 사람/g) ?? []).length === 3)
+  check('a drawn cover says that AI drew it', (await p.locator('.ctCover', { hasText: 'AI가 그린 그림' }).count()) === 1)
+  check('what is to be decided is counted in the sidebar', (await badge()) === 4)
+  check('the ideas fit and can be used by everyone', await sound('decide'))
+
+  // Turning one down, and taking that back.
+  await p.click('.ctCard >> nth=2 >> [data-do^="ctPass:"]')
+  await p.waitForFunction(() => document.querySelectorAll('.ctCard').length === 2)
+  check('one turned down leaves', (await badge()) === 3)
+  await p.click('.ctLeft [data-do^="ctBack:"]')
+  await p.waitForFunction(() => document.querySelectorAll('.ctCard').length === 3)
+  check('and comes back', (await badge()) === 4)
+
+  // A finished one is watched, changed in words, then handed over.
+  await p.click('.ctDone [data-do^="ctOpen:"]')
+  await p.waitForSelector('.ctWords')
+  const id = (await game()).content.pieces.find((x) => x.stage === 'ready').id
+  check('a finished piece says that nothing goes out by itself', (await said()).includes('승인 없이는 올라가지 않아요'))
+  check('the finished page fits and can be used by everyone', await sound('finished'))
+  await p.fill('.ctWords', '폭풍이 와요. 어디로 갈래요?')
+  await until(async () => (await piece(id)).caption === '폭풍이 와요. 어디로 갈래요?')
+  check('words typed over it are kept', (await piece(id)).caption === '폭풍이 와요. 어디로 갈래요?')
+  await p.click(`[data-do="ctPost:${id}"]`)
+  await p.waitForSelector('.ctPlaces')
+  check('posting by itself is not claimed', (await said()).includes('연결 전') && !(await p.$('.ctPlaces .gold')))
+  check('the address to put beside it tells pieces apart', (await p.textContent('.ctAddress')).includes('utm_campaign=vm-'))
+  check('the places fit and can be used by everyone', await sound('places'))
+  await p.click(`[data-do="ctTo:${id}:instagram"]`)
+  await p.waitForSelector('[data-bind=ctLink]')
+  check('opening a page counts nothing yet', !(await piece(id)).out.length)
+  check('the words are on the clipboard', (await p.evaluate(() => navigator.clipboard.readText())) === '폭풍이 와요. 어디로 갈래요?')
+  await p.fill('[data-bind=ctLink]', 'https://www.instagram.com/p/example/')
+  await p.click(`[data-do="ctOut:${id}:instagram"]`)
+  await until(async () => (await piece(id)).out.length === 1)
+  check('it is out once the person says so', (await piece(id)).out[0].url === 'https://www.instagram.com/p/example/')
+  await route(p, 'content:out')
+  await p.waitForSelector('.ctBars')
+  check('what went out is compared', (await said()).includes('1,240') && (await said()).includes('다음 제안에 반영할 것'))
+  check('comments under a piece come before strangers', (await p.textContent('.ctTalk')).includes('새 댓글 9개'))
+  check('the results fit and can be used by everyone', await sound('results'))
+  // The page is about one product, so it shows that product's comments.
+  await route(p, 'edit:' + (await game()).id)
+  await p.waitForSelector('.wkSteps')
+  await p.click('.wkSteps [data-do="wkStep:reply"]')
+  await p.waitForSelector('.weekly .ctTalk')
+  check('the page for answering starts with one’s own comments', (await p.locator('.weekly .wkLead').first().textContent()).includes('내 콘텐츠에 댓글을 단 사람부터'))
+  check('answering fits and can be used by everyone', await sound('answering'))
+  await route(p, 'content:out')
+  await p.waitForSelector('.ctTalk')
+  // Who wrote is answered, and it stays quiet until somebody writes again.
+  const old = (await game()).content.pieces.find((x) => x.out[0]?.numbers.replies === 9).id
+  await p.click(`[data-do="ctSee:${old}:threads"]`)
+  await visit(p, 'content')
+  const g = (await game()).id
+  await route(p, 'content:out')
+  await p.waitForSelector('.ctCame')
+  check('who came to the product is asked with the mark to look for', /vm-[0-9a-f]{6}/.test(await p.textContent('.ctCame')))
+  await p.click('.ctCame button')
+  await p.waitForTimeout(150)
+  check('an empty number is not kept', !(await piece(old)).came.at)
+  await p.fill('[data-bind=ctCame]', '37')
+  await p.click('.ctCame button')
+  await until(async () => (await piece(old)).came.people === 37)
+  await p.waitForFunction(() => document.querySelector('.ctHead')?.textContent.includes('제품까지 37명이 왔어요'))
+  check('the people who came stand with the result', true)
+  await p.click(`[data-do="ctHeard:${old}:threads"]`)
+  await until(async () => (await piece(old)).out[0].heard === 9)
+  await p.waitForFunction(() => document.querySelectorAll('.ctTalk').length === 1)
+  check('an answered place is quiet, another still asks', !!g && !!(await p.$('.ctTalk')))
+  await route(p, 'ctOpen:' + id)
+  await p.waitForSelector('.ctCount')
+  const views = '.ctCount input >> nth=0'
+  await p.fill(views, '천 번')
+  await p.click('.ctCount button')
+  await p.waitForTimeout(200)
+  check('a word is no number', !(await piece(id)).out[0].numbers.at)
+  await p.fill(views, '2,053')
+  await p.click('.ctCount button')
+  await until(async () => (await piece(id)).out[0].numbers.views === 2053)
+  await p.waitForFunction(() => document.querySelector('.bScroll')?.textContent.includes('2,053번 재생됐어요'))
+  check('the numbers typed are the headline', true)
+  check('a piece with its numbers fits and can be used by everyone', await sound('numbers'))
+
+  // With an account that takes it, a piece goes up from here: after the
+  // account, the words and the time were read, and not before.
+  const day = 86400
+  const t0 = (await read()).now
+  const net = (channel, more = {}) => ({ channel, state: 'linked', handle: 'sample_dev', binding: channel, linkedAt: 1, usedToday: 0, dailyLimit: 10, media: true, ...more })
+  const social = async (more) => {
+    await query({ op: 'social', view: { account: { available: true, signedIn: true, name: '예시 사용자', email: 'e*@example.com', provider: 'google', waiting: false }, server: 'ok', accounts: [net('threads'), net('instagram'), net('x', { media: false })], posts: [], ...more } })
+    await tell(p, 'social')
+  }
+  await social({})
+  await route(p, 'ctPost:' + id)
+  await p.waitForSelector('.ctPlaces')
+  check('what can go up from here is said', (await said()).includes('Threads에는 승인하면 여기서 바로 올라가요'))
+  check('a place it is out on is not offered again', !(await p.$(`[data-do="ctAsk:${id}:instagram"]`)))
+  check('X is opened and not posted to', !!(await p.$(`[data-do="ctTo:${id}:x"]`)) && !(await p.$(`[data-do="ctAsk:${id}:x"]`)))
+  await p.click(`[data-do="ctAsk:${id}:threads"]`)
+  await p.waitForSelector('.ctYes')
+  check(
+    'the account and the words are shown before anything goes out',
+    (await p.textContent('.ctYes')).includes('@sample_dev') && (await p.textContent('.ctYes blockquote')) === '폭풍이 와요. 어디로 갈래요?' && !(await query({ op: 'shell', operation: 'account' })).posts.length,
+  )
+  check('the question fits and can be used by everyone', await sound('approve'))
+  await p.click(`.ctYes [data-do="ctWhen:${id}:later"]`)
+  await p.waitForSelector('[data-bind=ctAt]')
+  check('the time can be picked', await sound('approve-later'))
+  // The app is told of every change at the service; here the test tells it.
+  const posts = async () => (await query({ op: 'shell', operation: 'account' })).posts
+  await p.click(`.ctYes [data-do="ctYes:${id}:threads"]`)
+  await until(async () => (await posts()).length === 1)
+  await tell(p, 'social')
+  await p.waitForSelector('[data-do^="snsCancel:"]')
+  check('a booked piece says when it goes out', (await p.textContent('.ctPlace[data-place=threads]')).includes('올라가요') && (await piece(id)).out.length === 1)
+  await p.click('[data-do^="snsCancel:"]')
+  await until(async () => (await posts())[0].state === 'cancelled')
+  await tell(p, 'social')
+  await p.waitForSelector(`[data-do="ctAsk:${id}:threads"]`)
+  check('and can be called off', true)
+  await p.click(`[data-do="ctAsk:${id}:threads"]`)
+  await p.click(`.ctYes [data-do="ctYes:${id}:threads"]`)
+  await until(async () => (await piece(id)).out.length === 2)
+  const out = (await piece(id)).out.find((o) => o.place === 'threads')
+  check('an approved piece is out, by the word of the service', !!out.post && out.url.startsWith('https://'))
+  await tell(p, 'content')
+  await route(p, 'ctOpen:' + id)
+  await p.waitForFunction(() => document.querySelector('.ctOuts')?.textContent.includes('저절로'))
+  check('its numbers come by themselves and are not asked for', (await p.locator('.ctCount:not(.one)').count()) === 0)
+  // The reading of the service, and one that was turned down.
+  await social({ posts: [{ id: out.post, requestId: '00000000-0000-4000-8000-000000000001', channel: 'threads', state: 'published', url: out.url, error: '', scheduledAt: 0, publishedAt: out.at, draftRef: 'piece:' + id, results: [{ day: 1, checkedAt: t0 + day, values: { views: 880 } }] }] })
+  await query({ op: 'shell', operation: 'snsRefresh' })
+  await until(async () => (await piece(id)).out.find((o) => o.place === 'threads').numbers.views === 880)
+  check('what the service read is kept with the piece', true)
+
+  // Without an account, connecting starts on this page and not in Settings.
+  await social({ accounts: [net('threads', { state: 'none', handle: '', binding: '', media: false })] })
+  await route(p, 'ctPost:' + id)
+  await p.waitForSelector('.ctJoin [data-do="snsLink:threads"]')
+  check('an account can be connected where the piece is posted', (await p.textContent('.ctJoin')).includes('Threads 연결'))
+  check('the page with the offer fits and can be used by everyone', await sound('join'))
+  await social({ accounts: [net('threads', { state: 'none', handle: '', binding: '', media: false })], linking: 'threads' })
+  await p.waitForSelector('.ctJoin [data-do="snsLinkStop"]')
+  check('and says where to go on', (await p.textContent('.ctJoin')).includes('브라우저'))
+  await social({})
+
+  // Picking an idea hands it to the person's own tool.
+  await visit(p, 'content')
+  await p.click('.ctCard >> nth=0 >> [data-do^="ctMake:"]')
+  await p.waitForSelector('.ctSteps')
+  check('a picked idea is being made by the chosen tool', (await said()).includes('Claude Code 작업 중'))
+  check('the page of making fits and can be used by everyone', await sound('making'))
+  await p.click('[data-do^="ctStop:"]')
+  await p.waitForSelector('[data-do^="ctAgain:"]')
+  check('it can be stopped and kept', (await said()).includes('멈춰 뒀어요'))
+  await p.click('[data-do^="ctAgain:"]')
+  await p.waitForSelector('.ctSteps')
+  check('and taken up again', true)
+  await p.click('.bTabs [data-do="content:making"]')
+  await p.waitForSelector('.ctDone')
+  check('two at work are listed', (await p.locator('.ctDone').count()) === 2)
+
+  // Wishes, and throwing one away.
+  await p.click('.ctDone [data-do^="ctOpen:"]')
+  await p.waitForSelector('.ctSteps')
+  await route(p, 'ctDropAsk:' + id)
+  await p.waitForSelector('dialog[open] [data-do^="ctDrop:"]')
+  check('deleting says what is lost', (await p.textContent('dialog[open]')).includes('되돌릴 수 없어요'))
+  await p.click('dialog[open] [data-do^="ctDrop:"]')
+  await until(async () => !(await piece(id)))
+  check('and removes it', !(await piece(id)))
+
+  // The small window and the smallest sidebar.
+  const small = await open('pop', 372, 728)
+  check('the menu bar says what waits', (await small.textContent('.popover')).includes('제안') && (await fits(small)))
+  await small.context().close()
+
+  // Someone who agreed to the old way is asked again before anything is sent.
+  await query({ op: 'act', action: { op: 'picks', on: false, join: [] } })
+  await tell(p, 'content')
+  await route(p, 'content')
+  await p.waitForSelector('.wkAgree, .ctCard')
+  await query({ op: 'reset', lang: 'ko' })
   }
 
   // ---- making an app -------------------------------------------------------
@@ -2052,7 +2293,7 @@ try {
   await p.click('.bHead [data-do^="bPlace:"]')
   await p.waitForSelector('.bHead .pale.done')
   await p.reload()
-  await p.waitForSelector(pane('board'))
+  await begun(p)
   await p.click(`.tile [data-do="full:${people.id}"]`)
   await p.waitForSelector('.fullPage iframe')
   await inside('.fullPage iframe').locator('.one', { hasText: '도윤' }).waitFor()
@@ -2467,7 +2708,7 @@ try {
   await name.fill('두부')
   check('what is typed after that is kept too', await until(async () => (await own('pet'))?.kept?.name === '두부'))
   await p.reload()
-  await p.waitForSelector(pane('board'))
+  await begun(p)
   await p.waitForTimeout(600)
   await look('market-board')
   await p.click('.tile [data-do="full:pet"]')
@@ -2527,6 +2768,7 @@ try {
   await board({ do: 'put', board: 'me', plugin: 'subway', span: 1, scope: 'all', fresh: 'open' })
   await board({ do: 'new', id: 'mine-1', base: 'hours', name: '내 시간표', html: '', free: false, scope: 'all', fresh: 'open', span: 1, say: '', chips: [] })
   const p = await open('main', 1230, 800)
+  await begun(p)
   const ax = []
   const look = async (name) => {
     await shot(p, name)
@@ -2818,7 +3060,7 @@ try {
   const near = await open('main', 1230, 800)
   // The invented people live on the stand-in's day.
   await near.clock.setFixedTime((await query({ op: 'load' })).now * 1000)
-  await near.waitForSelector(pane('board'))
+  await begun(near)
   const who = (n) => '70000000-0000-4000-8000-' + String(n).padStart(12, '0')
   const ask = (value) => query({ op: 'shell', operation: 'near', value: JSON.stringify(value) })
   const known = async () => (await query({ op: 'shell', operation: 'account' })).near
@@ -3022,7 +3264,7 @@ try {
   await query({ op: 'stage', view: { real: true } })
   looked = 0
   await near.reload()
-  await near.waitForSelector(pane('board'))
+  await begun(near)
   check('after the start it asks once whether I am seen', await until(async () => looked === 1))
   const back = async () => {
     await near.evaluate(() => window.dispatchEvent(new Event('focus')))
@@ -3255,7 +3497,7 @@ try {
 
   // The page of a plugin says what to type for it, and only one drawn with
   // dots does.
-  await t.click('.setnav [data-do="board"]')
+  await t.click('.setnav [data-do="content"]')
   await route(t, 'plugin:cost')
   await t.waitForSelector('.sideCol')
   const told = () => t.innerText('.sideCol')
@@ -3347,6 +3589,25 @@ try {
   check('switched off, the terminal gets nothing', (await says('show', { ids: ['cost'] })).answer.state === 'off' && !(await t.$('[data-do^="copyTerminal"]')))
   }
 
+  if (part('self')) {
+  // What the built app checks about itself when it is started for it. Here it
+  // needs no window; only the built app shows that its own webview does it too.
+  for (const [width, height] of [[1230, 800], [1028, 779], [900, 600]]) {
+    await query({ op: 'reset', lang: 'ko' })
+    const self = await open('main', width, height)
+    await begun(self)
+    const [found, missed] = await self.evaluate(async () => {
+      const missed = []
+      return [await (await import('/src/smoke.ts')).look(missed), missed]
+    })
+    check(
+      [`the app's own check holds at ${width}×${height}`, ...missed, JSON.stringify(found)].join(' '),
+      found.ok && found.rendered && !found.overflow && found.entryScreens === 5 && found.projects === 3 && found.drafts === 2 && found.palettes === 9 && found.frames > 200 && found.png > 20000,
+    )
+    await self.context().close()
+  }
+  }
+
   if (part('english')) {
   await query({ op: 'reset', lang: 'en' })
   const leftovers = []
@@ -3392,10 +3653,10 @@ try {
   check('Settings switches the language', (await fits(en)) && (await query({ op: 'load' })).lang === 'ko')
   await en.selectOption('[data-opt="language"]', '1')
   await en.waitForFunction(() => document.querySelector('.settTitle')?.textContent.includes('General'))
-  await en.click('.setnav [data-do="board"]')
+  await en.click('.setnav [data-do="content"]')
   await query({ op: 'weeks' })
   await en.reload()
-  await en.waitForSelector(pane('board'))
+  await begun(en)
   await korean(en, 'board with weeks')
   await shot(en, 'en-board-weeks')
   for (const p of (await query({ op: 'load' })).projects.filter((x) => x.posts)) {
@@ -3409,7 +3670,7 @@ try {
   await query({ op: 'act', action: { op: 'personaStart' } })
   await query({ op: 'act', action: { op: 'personaAnswer', axis: 2, answer: 2 } })
   await en.reload()
-  await en.waitForSelector(pane('board'))
+  await begun(en)
   await visit(en, 'persona')
   await en.waitForSelector(pane('persona') + ' .typeBox')
   for (const r of ['persona', 'personaCheck', 'personaCard']) {
@@ -3459,7 +3720,7 @@ try {
     await shot(en,'en-setup-'+step)
     await en.click('.page footer .btn.gold')
   }
-  await en.waitForSelector(pane('board'))
+  await begun(en)
   const enPop = await open('pop', 372, 728)
   await korean(enPop, 'pop menu')
   await shot(enPop, 'en-pop-board')
@@ -3487,7 +3748,7 @@ try {
   // window of its own, and the three apps there are to copy.
   await query({ op: 'reset', lang: 'en' })
   await en.reload()
-  await en.waitForSelector(pane('board'))
+  await begun(en)
   const see = async (screen) => {
     await korean(en, screen)
     if (!(await fits(en))) overflow.push(screen)
@@ -3549,7 +3810,7 @@ try {
   // Someone who writes in Korean on an English computer is answered in Korean.
   await query({ op: 'reset', lang: 'en' })
   await en.reload()
-  await en.waitForSelector(pane('board'))
+  await begun(en)
   await en.click('.bNav nav [data-do="make:"]')
   await en.waitForSelector(pane('make'))
   await en.fill('[data-say]', '실패한 날만 모아 줘')

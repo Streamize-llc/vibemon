@@ -287,6 +287,51 @@ fn signed(app: &AppHandle) -> std::result::Result<(Config, Secrets), Failure> {
     Ok((config, s))
 }
 
+/// The same approval again is the same post: it keeps its first name.
+pub(super) fn same(app: &AppHandle, key: String, new: Publish) -> Result<Publish> {
+    let o = online(app);
+    let mut pending = o.pending.lock().map_err(|_| tr("Try again in a moment."))?;
+    if let Some((_, p)) = pending.iter().find(|(k, _)| *k == key) {
+        return Ok(p.clone());
+    }
+    pending.push((key, new.clone()));
+    if pending.len() > 20 {
+        pending.remove(0);
+    }
+    Ok(new)
+}
+pub(super) fn forget(app: &AppHandle, request: &str) {
+    if let Ok(mut p) = online(app).pending.lock() {
+        p.retain(|(_, q)| q.request_id != request)
+    }
+}
+/// The posts as they were last told, without taking the one-time message.
+pub(super) fn view_kept(app: &AppHandle) -> Vec<Post> {
+    let o = online(app);
+    let v = o.view.lock();
+    v.map(|v| v.posts.clone()).unwrap_or_default()
+}
+/// The same as `spawn`, for work that needs this computer's name there.
+pub(super) fn later(
+    app: &AppHandle,
+    run: impl FnOnce(&AppHandle, &Api, &str) -> std::result::Result<(), Failure> + Send + 'static,
+) {
+    let app = app.clone();
+    std::thread::spawn(move || {
+        let done = with_api(&app, |api, device| {
+            if device.is_empty() {
+                register(&app, api)?;
+            }
+            let device = secrets(&app).map_err(Failure::Refused)?.device.clone();
+            run(&app, api, &device)
+        });
+        match done {
+            Ok(()) => changed(&app, |v| v.server = "ok".into()),
+            Err(f) => fail(&app, &f),
+        }
+    });
+}
+
 /// Runs one call as the signed-in person in the background.
 fn spawn(
     app: &AppHandle,
@@ -324,7 +369,7 @@ pub(super) fn with_api<T, E: From<Failure>>(
     run(&Api::new(&config, &access, &s.device), &s.device)
 }
 
-fn refresh_lists(app: &AppHandle, api: &Api) -> std::result::Result<(), Failure> {
+pub(super) fn refresh_lists(app: &AppHandle, api: &Api) -> std::result::Result<(), Failure> {
     let user = secrets(app)
         .ok()
         .and_then(|s| s.session)
@@ -341,6 +386,7 @@ fn refresh_lists(app: &AppHandle, api: &Api) -> std::result::Result<(), Failure>
         return Err(Failure::Offline);
     }
     came_back(app, &posts);
+    super::carry::told(app, &posts);
     changed(app, |v| {
         v.accounts = accounts;
         v.posts = posts;
@@ -353,7 +399,7 @@ fn refresh_lists(app: &AppHandle, api: &Api) -> std::result::Result<(), Failure>
 fn came_back(app: &AppHandle, posts: &[Post]) {
     let gone: Vec<&str> = posts
         .iter()
-        .filter(|p| !p.counts())
+        .filter(|p| !p.counts() && !p.draft_ref.starts_with("piece:"))
         .map(|p| p.id.as_str())
         .collect();
     let mut found = false;
@@ -722,21 +768,8 @@ pub async fn act(
                 at.unwrap_or(0),
                 picture.as_ref().map(|p| p.alt.as_str()).unwrap_or_default()
             );
-            let post = {
-                let o = online(app);
-                let mut pending = o.pending.lock().map_err(|_| tr("Try again in a moment."))?;
-                match pending.iter().find(|(k, _)| *k == key) {
-                    Some((_, p)) => p.clone(),
-                    None => {
-                        let p = Publish::new(channel, &text, &reference, at).with(picture);
-                        pending.push((key.clone(), p.clone()));
-                        if pending.len() > 20 {
-                            pending.remove(0);
-                        }
-                        p
-                    }
-                }
-            };
+            let new = Publish::new(channel, &text, &reference, at).with(picture);
+            let post = same(app, key, new)?;
             changed(app, |v| v.sending = format!("{project}:{}", channel.slot()));
             spawn(app, move |app, api| {
                 let done = api.publish(&post)?;
@@ -745,9 +778,7 @@ pub async fn act(
                 if done.counts() {
                     sent(app, &post.draft_ref, Some(&done.id));
                 }
-                if let Ok(mut p) = app.state::<Online>().pending.lock() {
-                    p.retain(|(_, q)| q.request_id != post.request_id)
-                }
+                forget(app, &post.request_id);
                 changed(app, |v| {
                     v.sending.clear();
                     v.message = if !done.counts() {
@@ -1057,9 +1088,12 @@ fn send_now(app: &AppHandle, open: &buddy::snapshot::Open) -> i64 {
         }
     }
     match api.now(&s.device, open) {
-        Ok(waiting) => {
-            if waiting > 0 {
+        Ok([apps, contents]) => {
+            if apps > 0 {
                 super::phone::fetch(app, &api, &s.device);
+            }
+            if contents > 0 {
+                super::carry::tick(app, true);
             }
             NOW_GAP
         }
@@ -1180,7 +1214,11 @@ pub fn tick(app: &AppHandle) {
         return;
     }
     if tick_summary(app, &view) {
-        tick_weeks(app, &view)
+        tick_weeks(app, &view);
+        super::carry::tick(app, false)
+    }
+    if super::carry::ask_again(app) {
+        let _ = with_api(app, |api, _| refresh_lists(app, api));
     }
 }
 /// Sends what is synced from here right away, for a request that needs it

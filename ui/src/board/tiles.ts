@@ -152,13 +152,13 @@ const draw: { [K in Kind]: (f: Facts[K], o: Look) => string } = {
           .slice(0, o.span > 2 ? 5 : 3)
           .map((r) => `<div><i class="${r.left ? 'on' : ''}"></i><strong>${E(r.name)}</strong><span>${E(r.state)}</span></div>`)
           .join('')}</div>${critter('#211e19', f.left ? 0 : f.posted ? 1 : -1)}</div>`
-      : quiet(tr('Which products do you want to tell people about?'), '#211e19', tr('Choose them and AI writes one post a week.')),
+      : quiet(tr('Which products do you want to tell people about?'), '#211e19', tr('Choose them and three ideas for content arrive every Monday.')),
   post: (f, o) =>
     f.id
       ? `<div class="vPost">${avatar(34)}<div><div><b>${tr('You')}</b><span>${tr('Draft')}</span></div><p>${E(f.text)}</p><small>${E(f.name)} · ${E(f.why)}</small></div>${o.span > 1 ? `<div class="vCover"><span>${E(f.name)}</span><b>${E(f.title)}</b>${coverSteps}${critter('#211e19')}</div>` : ''}</div>`
       : f.on
-        ? quiet(tr('Nothing to post today'), '#f3f5f7', tr('AI looks again once a day.'))
-        : quiet(tr('Let AI look for something worth posting'), '#f3f5f7', tr('Open it to set it up.')),
+        ? quiet(tr('Nothing to post today'), '#f3f5f7', tr('New ideas come every Monday.'))
+        : quiet(tr('Let AI look for something worth showing'), '#f3f5f7', tr('Open it to set it up.')),
   weekly: (f) =>
     `<div class="vPaper"><div class="tabs"><span>${tr('Work report')}</span><span>${tr('Client mail')}</span><span>${tr('Post')}</span></div>${
       f.rows.length

@@ -5,7 +5,9 @@
 pub mod alerts;
 pub mod asks;
 pub mod board;
+pub mod carry;
 pub mod cmd;
+pub mod content;
 pub mod days;
 pub mod history;
 pub mod i18n;

@@ -14,6 +14,7 @@ import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync } 
 import { createInterface } from 'node:readline'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { jumps, notes, roads } from './readme-art.mjs'
 
 // README_LANG=ko draws the Korean README's pictures into docs/readme/ko.
 const lang = process.env.README_LANG === 'ko' ? 'ko' : 'en'
@@ -56,6 +57,8 @@ createInterface({ input: app.stdout }).on('line', (s) => {
   else {
     // Minutes from UTC. The stand-in's own clock is in Seoul.
     if (away && data.value?.offset !== undefined) data.value.offset = away
+    // The stand-in's day is a Friday, and proposals come on Monday morning.
+    for (const p of data.value?.projects ?? []) for (const o of p.content.offers) o.made -= 4 * 86400 + 6 * 3600
     done(data.value)
   }
 })
@@ -73,15 +76,32 @@ const font =
 const arrow = `<svg viewBox="0 0 24 32" width="24" height="32"><path d="M2 2v24l6.2-5.6L12.6 30l4.6-2-4.3-9.2H21z" fill="${ink}" stroke="#fff" stroke-width="2" stroke-linejoin="round"/></svg>`
 
 // The menu bar slime, drawn from the grid of the app's own tray icon
-// (src-tauri/src/sample.rs) with the poses of src-tauri/src/motion.rs.
+// (src-tauri/src/sample.rs).
 const MARK = [
   ...readFileSync('src-tauri/src/sample.rs', 'utf8').matchAll(/^\s*"([.#op]{46})",$/gm),
 ].map((m) => [...m[1]])
 if (MARK.length !== 40) throw Error('The slime grid in sample.rs changed shape')
 const PAD = 2
 
-const trayItem = ({ pose, eyes, lit, count, open }) =>
-  `<span class="tray${open ? ' open' : ''}">${slime(pose, eyes, lit)}${count ? `<b>${count}</b>` : ''}</span>`
+const trayItem = ({ lit, count, open }) =>
+  `<span class="tray${open ? ' open' : ''}">${slime(lit)}${count ? `<b>${count}</b>` : ''}</span>`
+
+// What the invented products show: the cover of a proposal, a still of the film
+// and, while it is being made, the moments the tool looked at.
+const words = say(['Left or right?', 'Watch both', 'Right made it'], ['왼쪽? 오른쪽?', '둘 다 가 봤어요', '오른쪽만 살았어요'])
+let wall = ''
+function picture(path) {
+  const name = path.split('/').filter(Boolean)
+  if (name.at(-1) === 'look.jpg') {
+    const moments = [0.06, 0.2, 0.34, 0.5, 0.62, 0.74, 0.86, 0.97]
+    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 2200 960" width="2200" height="960">${moments
+      .map((t, i) => roads(t, words).replace('<svg ', `<svg x="${i * 275 + 2}" `).replace('width="1080" height="1920"', 'width="270" height="480"'))
+      .join('')}</svg>`.replace('0 0 2200 960" width="2200" height="960"', '0 0 2200 480" width="2200" height="480"')
+  }
+  if (name.at(-1) === wall + '.jpg') return notes(say('that thing', '그거'))
+  if (/^0*a[01f]$/.test(name[0])) return jumps(say('How many?', '몇 번?'))
+  return name.length > 1 && name.at(-1) === 'cover.jpg' ? roads(0.1, words) : roads(0.3)
+}
 
 // One page holds the app in a frame, so the cursor, caption and background can
 // be drawn around it. The app runs unchanged inside the frame.
@@ -104,18 +124,6 @@ iframe{border:0;width:100%;height:100%;display:block}
 .bar .tray.open{background:rgba(33,30,25,.12)}.bar .tray b{font-weight:600;font-size:14px}
 .bar svg{display:block}
 .caption{z-index:10}
-.term{position:absolute;left:150px;top:150px;width:720px;height:390px;border-radius:12px;overflow:hidden;background:${ink};color:#F4EFE3;z-index:3;
-  box-shadow:0 40px 90px -30px rgba(70,46,0,.55),0 12px 30px -12px rgba(70,46,0,.35)}
-.term .top{height:34px;display:flex;align-items:center;gap:8px;padding:0 14px;background:#2E2A23}
-.term .top i{width:12px;height:12px;border-radius:50%;background:#5A544A}
-.term .top span{margin-left:10px;font-weight:600;font-size:13px;color:#BDB6A8}
-.term .log{padding:22px 26px;font:16px/1.75 ui-monospace,SFMono-Regular,Menlo,monospace;white-space:pre}
-.lens{position:absolute;top:58px;display:flex;align-items:center;gap:16px;padding:18px 26px;border-radius:24px;background:${paper};z-index:6;transform:translateX(-50%);
-  box-shadow:0 24px 60px -24px rgba(70,46,0,.55),0 0 0 1px rgba(33,30,25,.1)}
-.lens:before{content:'';position:absolute;left:50%;top:-8px;width:16px;height:16px;margin-left:-8px;background:${paper};transform:rotate(45deg);border-radius:3px 0 0 0;
-  box-shadow:-1px -1px 0 rgba(33,30,25,.1)}
-.lens b{font-weight:750;font-size:46px;line-height:1;color:${ink}}
-.term .dim{color:#9C958A}.term .ok{color:#8BD39A}.term .you{color:#FFDA61}
 </style></head><body>
 <div class="win"><iframe src="${win.src}"></iframe></div>
 <div class="ring"></div><div class="cursor">${arrow}</div><div class="caption"></div>
@@ -144,11 +152,17 @@ try {
     })
     const page = await context.newPage()
     await page.exposeFunction('crewTest', query)
+    await page.route('http://made.localhost/**', (route) => {
+      const path = new URL(route.request().url()).pathname
+      return route.fulfill({ contentType: 'image/svg+xml', body: picture(path) })
+    })
     const url = origin + '__readme_stage__'
     await page.route(url, (route) => route.fulfill({ contentType: 'text/html', body: stage(options) }))
     await page.goto(url)
     const frame = page.frames().find((f) => f !== page.mainFrame())
     await frame.waitForSelector(options.ready)
+    // There is no film to play, so the player would only show that it waits.
+    await frame.addStyleTag({ content: 'video::-webkit-media-controls{display:none!important}' })
     await page.mouse.move(-50, -50)
     await page.evaluate(() => (document.querySelector('.cursor').style.display = 'none'))
     return { page, frame }
@@ -174,11 +188,12 @@ try {
     await frame.waitForSelector('dialog .colorGrid')
     await press(frame, `dialog [data-do="theme:${theme}"]`)
     await frame.evaluate(() => document.querySelector('dialog[open]')?.close())
-    await press(frame, '.setnav [data-do="board"]')
+    await route(frame, 'board', 'board')
   }
   // Three products at different points of the same week.
-  await query({ op: 'weeks' })
+  await query({ op: 'contents' })
   const { projects } = await query({ op: 'load' })
+  wall = projects.flatMap((p) => p.content.offers).find((o) => o.back === 'drawing').id
   const lead = projects.find((p) => p.name === 'framekit').id
 
   // ---- stills -----------------------------------------------------------
@@ -199,6 +214,10 @@ try {
     console.log('WROTE', name, Math.round(statSync(join(out, name + '.png')).size / 1024) + ' KB')
   }
   if (!only || only === 'stills') {
+    await shoot('content', async (f) => {
+      await route(f, 'content', 'content')
+      await f.waitForSelector('.ctCard img')
+    })
     await shoot('board', async (f) => {
       await route(f, 'board', 'board')
     })
@@ -308,83 +327,31 @@ try {
   }
 
   // ---- moving demo -----------------------------------------------------------
-  // Leads with the moment the app is for: an agent ships something, the menu
-  // bar slime turns yellow, and the post is already drafted.
+  // The whole way once: three ideas on Monday, one is picked, the person's own
+  // tool makes it, it is watched to the end, posted, and what came of it.
   if (!only || only === 'demo') {
     const fps = 20
-    const width = 1340
+    await query({ op: 'contentStep', step: 0 })
     const options = {
-      width,
+      width: 1340,
       height: 940,
       background: 'linear-gradient(150deg,#FFF3C9 0%,#FFE38A 55%,#FFD65C 100%)',
-      win: { x: 80, y: 62, w: 1180, h: 770, src: origin },
+      win: { x: 55, y: 34, w: 1230, h: 800, src: origin },
       ready: '.boardApp',
-      caption: { bottom: 34 },
+      caption: { bottom: 30 },
     }
     // One device pixel per point keeps the animation under the size limit.
     const { page, frame } = await open(options, 1)
-    await page.evaluate(
-      ([bar, src, left, project]) => {
-        document.body.insertAdjacentHTML('afterbegin', bar)
-        document.querySelector('.win').style.opacity = '0'
-        document.body.insertAdjacentHTML(
-          'beforeend',
-          `<div class="term"><div class="top"><i></i><i></i><i></i><span>${project}</span></div><div class="log"></div></div>` +
-            '<div class="lens"></div>' +
-            `<div class="win pop" style="left:${left}px;top:44px;width:356px;height:560px;border-radius:14px;opacity:0;z-index:5"><iframe src="${src}"></iframe></div>`,
-        )
-        document.querySelector('.cursor').style.display = 'block'
-      },
-      [menuBar(), origin + '?window=pop', width - 391, '~/work/framekit'],
-    )
-    await page.waitForFunction(() =>
-      document.querySelector('.pop iframe').contentDocument?.querySelector('.popBoard'),
-    )
-    const pop = page.frames().find((f) => f.url().includes('window=pop'))
+    await route(frame, 'content', 'content')
+    await frame.waitForSelector('.ctCard img')
+    await page.evaluate(() => (document.querySelector('.cursor').style.display = 'block'))
     const frames = join(tmp, 'frames')
     mkdirSync(frames)
     let count = 0
     let x = 760
-    let y = 640
+    let y = 470
     const file = (i) => join(frames, 'f' + String(i).padStart(5, '0') + '.png')
-
-    // The tray icon: steps while agents work, hops when there is news.
-    const tray = { pose: 'rest', eyes: 'front', lit: false, count: 0, open: false }
-    const STEP = ['left', 'squash', 'right', 'squash']
-    const hop = []
-    let working = false
-    let beat = 0
-    let shown = ''
-    const paint = async () => {
-      if (hop.length) {
-        tray.pose = hop[0][0]
-        if (--hop[0][1] <= 0) hop.shift()
-      } else if (working) {
-        // Two working sessions: a new pose every 420 ms.
-        tray.pose = STEP[Math.floor(beat++ / 8) % STEP.length]
-        tray.eyes = 'side'
-      }
-      const html = trayItem(tray)
-      if (html !== shown) {
-        shown = html
-        // The same icon, enlarged under the menu bar, since at README size
-        // the menu bar is only a few pixels tall.
-        const big =
-          slime(tray.pose, tray.eyes, tray.lit, 92) + (tray.count ? `<b>${tray.count}</b>` : '')
-        await page.evaluate(
-          ([h, b]) => {
-            document.querySelector('.tray').outerHTML = h
-            const t = document.querySelector('.tray').getBoundingClientRect()
-            const lens = document.querySelector('.lens')
-            lens.innerHTML = b
-            lens.style.left = t.left + t.width / 2 + 'px'
-          },
-          [html, big],
-        )
-      }
-    }
     const draw = async () => {
-      await paint()
       await page.mouse.move(x, y)
       await page.evaluate(
         ([cx, cy]) => {
@@ -400,7 +367,7 @@ try {
     const hold = async (seconds, live = 3) => {
       const total = Math.round(seconds * fps)
       for (let i = 0; i < total; i++)
-        if (i < live || working || hop.length) await draw()
+        if (i < live) await draw()
         else copyFileSync(file(count - 1), file(count++))
     }
     const ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2)
@@ -411,19 +378,6 @@ try {
         const t = ease(i / steps)
         x = sx + (tx - sx) * t
         y = sy + (ty - sy) * t
-        await draw()
-      }
-    }
-    const fade = async (selector, to, steps = 4) => {
-      const from = await page.evaluate(
-        (s) => +getComputedStyle(document.querySelector(s)).opacity,
-        selector,
-      )
-      for (let i = 1; i <= steps; i++) {
-        await page.evaluate(
-          ([s, o]) => (document.querySelector(s).style.opacity = String(o)),
-          [selector, from + ((to - from) * i) / steps],
-        )
         await draw()
       }
     }
@@ -441,10 +395,11 @@ try {
       }
     }
     // Moves to an element, presses it and keeps drawing while the screen
-    // answers. `in` is the app frame, the menu bar window or the stage.
-    const tap = async (selector, { dx = 0, dy = 0, after, in: where = frame } = {}) => {
-      const box = await where.locator(selector).first().boundingBox()
-      await glide(box.x + box.width / 2 + dx, box.y + box.height / 2 + dy)
+    // answers.
+    const tap = async (selector, { after, press = true } = {}) => {
+      const target = frame.locator(selector).first()
+      const box = await target.boundingBox()
+      await glide(box.x + box.width / 2, box.y + box.height / 2)
       await page.evaluate(
         ([cx, cy]) => {
           const r = document.querySelector('.ring')
@@ -453,127 +408,77 @@ try {
         },
         [x, y],
       )
-      for (const [o, s] of [
-        [0.55, 0.5],
-        [0.45, 0.8],
-      ]) {
-        await page.evaluate(
-          ([op, sc]) => {
+      const ring = async (list) => {
+        for (const at of list) {
+          await page.evaluate(([op, sc]) => {
             const r = document.querySelector('.ring')
             r.style.opacity = String(op)
             r.style.transform = `scale(${sc})`
-          },
-          [o, s],
-        )
-        await draw()
+          }, at)
+          await draw()
+        }
       }
-      if (where !== page) await where.locator(selector).first().click()
-      if (after) await where.waitForSelector(after)
-      for (const [o, s] of [
+      await ring([
+        [0.55, 0.5],
+        [0.45, 0.8],
+      ])
+      if (press) await target.click()
+      if (after) await frame.waitForSelector(after)
+      await ring([
         [0.3, 1.1],
         [0.12, 1.35],
         [0, 1.5],
-      ]) {
-        await page.evaluate(
-          ([op, sc]) => {
-            const r = document.querySelector('.ring')
-            r.style.opacity = String(op)
-            r.style.transform = `scale(${sc})`
-          },
-          [o, s],
-        )
-        await draw()
-      }
+      ])
     }
-    // An invented session, the same project as the draft it leads to.
-    const log = [
-      [
-        'you',
-        say(
-          '› Make rendering faster: reuse frames that were already converted',
-          '› 렌더링 빠르게: 이미 변환한 프레임 다시 쓰기',
-        ),
-      ],
-      [
-        'dim',
-        say('  Reusing converted frames in the encoder…', '  인코더에서 변환한 프레임을 다시 쓰는 중…'),
-      ],
-      ['', say('  One video: 100 s → 57 s', '  영상 한 편: 100초 → 57초')],
-      ['', '  $ npm test                <span class="ok">✓ 42 passed</span>'],
-      ['', '  $ git commit -m "Reuse converted frames"'],
-      ['', '  $ git push origin main'],
-    ]
+    const step = async (n) => {
+      await query({ op: 'contentStep', step: n })
+      await frame.evaluate(() => window.dispatchEvent(new CustomEvent('buddy-refresh', { detail: 'content' })))
+    }
 
-    working = true
-    await caption(
-      '1',
-      say('Code with Claude Code or Codex as usual', '평소처럼 Claude Code·Codex로 코딩해요'),
-    )
-    for (const [kind, line] of log) {
-      await page.evaluate(
-        ([k, l]) =>
-          document
-            .querySelector('.term .log')
-            .insertAdjacentHTML('beforeend', `<div class="${k}">${l}</div>`),
-        [kind, line],
-      )
-      await hold(0.5)
+    await caption('1', say('Monday: three ideas for your products, covers already made', '월요일, 내 제품으로 만들 제안 세 개가 표지까지 만들어져 와요'))
+    await hold(2.4)
+    await tap('.ctCard >> nth=2 >> [data-do^="ctMake:"]', { after: '.ctSteps' })
+    await caption('2', say('Pick one. Your own Claude Code or Codex makes it from the real product', '하나를 고르면 내 Claude Code나 Codex가 진짜 제품으로 만들어요'))
+    await hold(1.1)
+    for (const n of [1, 2, 3, 4]) {
+      await step(n)
+      await frame.waitForTimeout(250)
+      await hold(n > 2 ? 1.1 : 0.7)
     }
-    // The turn ends, the week is read, and the slime lights up and hops.
-    working = false
-    Object.assign(tray, { pose: 'rest', eyes: 'up', lit: true, count: 1 })
-    hop.push(['squash', 2], ['rest', 3], ['squash', 2], ['rest', 5])
-    await caption(
-      '2',
-      say(
-        'Once a day your own AI reads the week. A story turns the slime yellow',
-        '하루 한 번 내 AI가 읽고, 알릴 이야기가 있으면 슬라임이 노래져요',
-      ),
-    )
-    await hold(1.5)
-    await tap('.tray', { in: page })
-    tray.open = true
-    await page.evaluate(() => (document.querySelector('.lens').style.display = 'none'))
-    await fade('.pop', 1, 3)
-    await caption(
-      '3',
-      say('This week’s post is already written', '이번 주에 올릴 글이 벌써 써져 있어요'),
-    )
-    await hold(2.2)
-    await route(frame, 'home:' + lead, 'home')
-    await tap('.popPost [data-do^="idea:"]', { in: pop })
-    // Opening the draft clears the signal.
-    Object.assign(tray, { open: false, lit: false, count: 0, eyes: 'front' })
-    await page.evaluate(() => {
-      document.querySelector('.pop').style.opacity = '0'
-      document.querySelector('.term').style.display = 'none'
-    })
-    await fade('.win:not(.pop)', 1, 4)
-    await caption(
-      '4',
-      say(
-        'Threads or X opens with the text filled in. You press Post',
-        '글이 채워진 Threads·X 글쓰기 창을 열고, 게시는 직접 눌러요',
-      ),
-    )
-    await hold(1.2)
-    await tap('.ink [data-do="networkTab:0"]')
-    await hold(1)
-    await tap('.ink [data-do="networkTab:1"]')
+    await step(5)
+    const made = (await query({ op: 'load' })).projects.flatMap((p) => p.content.pieces).find((p) => p.stage === 'ready')
+    await route(frame, 'ctOpen:' + made.id, 'content')
+    await frame.waitForSelector('video.ctMedia')
+    await frame.evaluate(() => document.querySelector('.boardApp .toast, [role=status].toast')?.remove())
+    await frame.waitForTimeout(300)
+    await caption('3', say('Watch it to the end. Say in your own words what to change', '끝까지 보고, 고칠 곳은 말로 해요'))
     await hold(0.6)
-    await tap('.bFoot [data-do="intent"]', { after: '.bScroll [data-do="wkSent"]' })
-    await hold(1.2)
-    await tap('.bScroll [data-do="wkSent"]')
-    await hold(0.8)
-    await frame.waitForSelector('.wkPaste')
-    await caption(
-      '5',
-      say(
-        'Then answer one person, read the replies, done for the week',
-        '한 사람에게 답하고, 달린 답글을 보면 이번 주는 끝이에요',
-      ),
-    )
-    await hold(2.6)
+    await tap('video.ctMedia', { press: false })
+    // The film itself, drawn picture by picture in the place of the player.
+    await frame.evaluate(() => {
+      const v = document.querySelector('video.ctMedia')
+      const img = document.createElement('img')
+      img.className = v.className
+      img.style.cssText = v.style.cssText
+      v.replaceWith(img)
+    })
+    const film = 4.6 * 10
+    for (let i = 0; i <= film; i++) {
+      await frame.evaluate(async (src) => {
+        const img = document.querySelector('img.ctMedia')
+        img.src = src
+        await img.decode()
+      }, 'data:image/svg+xml;base64,' + Buffer.from(roads(i / film, words)).toString('base64'))
+      await draw()
+      copyFileSync(file(count - 1), file(count++))
+    }
+    await hold(0.7)
+    await tap('[data-do^="ctPost:"]', { after: '.ctPlaces' })
+    await caption('4', say('Post it when you like it. Nothing goes out without you', '마음에 들면 올려요. 승인 없이는 아무것도 올라가지 않아요'))
+    await hold(2.2)
+    await tap('.bTabs [data-do="content:out"]', { after: '.ctBars' })
+    await caption('5', say('How far it went goes into next Monday’s ideas', '얼마나 퍼졌는지가 다음 월요일 제안에 반영돼요'))
+    await hold(2.8)
     await page.context().close()
 
     const target = join(out, 'demo.png')
@@ -606,29 +511,10 @@ try {
   rmSync(tmp, { recursive: true, force: true })
 }
 
-function cells(pose, eyes) {
-  const grid = MARK.map((row) => [...row])
-  const w = grid[0].length
-  if (eyes !== 'front') {
-    const [dx, dy] = eyes === 'side' ? [-2, 0] : [0, -3]
-    const pupils = grid.flatMap((row, y) => row.flatMap((c, x) => (c === 'p' ? [[x, y]] : [])))
-    for (const [x, y] of pupils) grid[y][x] = 'o'
-    for (const [x, y] of pupils) grid[y + dy][x + dx] = 'p'
-  }
-  if (pose === 'squash') {
-    for (const y of [39, 38, 29, 28]) grid.splice(y, 1)
-    for (let i = 0; i < 4; i++) grid.unshift(Array(w).fill('.'))
-  } else if (pose === 'left' || pose === 'right') {
-    const [a, b] = pose === 'left' ? [8, 16] : [30, 38]
-    for (const y of [38, 39]) for (let x = a; x < b; x++) grid[y][x] = '.'
-  }
-  return grid
-}
-
 // Plain, it is a template image in the menu bar's own colour. Lit, while a
 // draft worth posting waits, it is yellow with a dark outline.
-function slime(pose = 'rest', eyes = 'front', lit = false, height = 19) {
-  const body = cells(pose, eyes)
+function slime(lit = false, height = 19) {
+  const body = MARK
   const w = body[0].length + 2 * PAD
   const empty = () => Array(w).fill('.')
   let grid = [
@@ -665,5 +551,5 @@ function menuBar(tray = {}) {
   const battery = `<svg width="26" height="13" viewBox="0 0 26 13"><rect x=".8" y=".8" width="21.5" height="11.4" rx="3.2" fill="none" stroke="${ink}" stroke-opacity=".55" stroke-width="1.3"/><rect x="2.6" y="2.6" width="15" height="7.8" rx="1.8" fill="${ink}"/><path d="M24 4.4v4.2" stroke="${ink}" stroke-opacity=".55" stroke-width="1.6" stroke-linecap="round"/></svg>`
   const menus = say('File Edit View Window', '파일 편집 보기 윈도우').split(' ')
   return `<div class="bar"><b>Vibemon</b>${menus.map((m) => `<span>${m}</span>`).join('')}<span class="gap"></span>
-${trayItem({ pose: 'rest', eyes: 'front', ...tray })}${wifi}${battery}<span>${say('Fri 1:31 PM', '12월 18일 (금) 오후 1:31')}</span></div>`
+${trayItem(tray)}${wifi}${battery}<span>${say('Fri 1:31 PM', '12월 18일 (금) 오후 1:31')}</span></div>`
 }

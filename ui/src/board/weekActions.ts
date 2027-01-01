@@ -64,7 +64,8 @@ async function start(c: Controller) {
   U.intro = blank[0]?.id ?? 0
   U.choose = null
   U.every = false
-  c.go('home', { p: blank[0]?.id ?? products()[0]?.id })
+  S.selected = blank[0]?.id ?? products()[0]?.id ?? S.selected
+  c.go('content', { idx: '' })
   if (blank.length) await introduce(c, blank.map((p) => p.id), true)
   // A folder that was just added is still being read.
   for (let i = 0; i < 120 && S.R.live.scanning; i++) await pause(500)
@@ -197,9 +198,11 @@ export function weekAction(cmd: string, c: Controller): boolean {
       void promo(c, id, { do: 'checked', on: true })
       break
     case 'wkLook':
-    case 'wkEarlier':
-      void shell('look', JSON.stringify({ id, earlier: k === 'wkEarlier' }))
-        .then(() => c.toast(tr('Looking for something to post. It takes about a minute.')))
+      void shell('look', JSON.stringify({ id }))
+        .then(() => {
+          c.go('content', { idx: '' })
+          c.toast(tr('Looking for ideas for this product. It takes one or two minutes.'))
+        })
         .catch((e) => failed(c, e))
       break
     case 'wkAt': {

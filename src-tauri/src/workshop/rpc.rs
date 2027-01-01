@@ -1,14 +1,15 @@
 //! The helper a coding tool starts. It keeps nothing, reads no file and
 //! reaches no network: every question goes to the app on this computer.
 use super::*;
+use crate::content;
 use crate::tools::rpc::{error, greet, lines, reply};
 use std::io;
 use uuid::Uuid;
 
 /// A page, its edits and the words around them, on one line.
 const MAX_LINE: u64 = 1024 * 1024;
-const ABOUT: &str = "Makes and changes plugins for the person's board in the VibeMon app on this computer. Use it only when they ask for a plugin, a card or a widget for VibeMon. Call plugin_guide first: it says how this works and what a page has to be.";
-const CLOSED: &str = "VibeMon does not answer. Either it is not open on this computer, or making plugins from here is switched off in it. Ask the person to open VibeMon and to check the switch in its settings under \"Connections\", then try again.";
+const ABOUT: &str = "Two things of the VibeMon app on this computer. content_*: makes a video, a picture or cards that bring new people to the person's product. Use it only when they ask for something to post or give you the id of a piece, and call content_guide first. plugin_*: makes and changes plugins for the person's board in VibeMon. Use it only when they ask for a plugin, a card or a widget for VibeMon, and call plugin_guide first.";
+const CLOSED: &str = "VibeMon does not answer. Either it is not open on this computer, or working from here is switched off in it. Ask the person to open VibeMon and to check the switch in its settings under \"Connections\", then try again.";
 
 pub fn cli() -> Option<i32> {
     let mut args = std::env::args_os().skip(1);
@@ -32,6 +33,14 @@ pub fn cli() -> Option<i32> {
     Some(i32::from(done.is_err()))
 }
 
+/// What a picture in base64 is. A tool refuses one that is called another.
+fn kind(picture: &str) -> &'static str {
+    if picture.starts_with("/9j/") {
+        "image/jpeg"
+    } else {
+        "image/png"
+    }
+}
 pub(super) fn run(
     input: impl io::BufRead,
     out: impl io::Write,
@@ -39,6 +48,9 @@ pub(super) fn run(
 ) -> io::Result<()> {
     let turn = Uuid::new_v4().to_string();
     let (mut ready, mut client) = (false, String::new());
+    let place = std::env::current_dir()
+        .map(|d| d.to_string_lossy().into_owned())
+        .unwrap_or_default();
     lines(input, out, MAX_LINE, |request| {
         if request["method"] == "initialize" {
             let name = request["params"]["clientInfo"]["name"].as_str();
@@ -49,10 +61,13 @@ pub(super) fn run(
             Err(done) => return done,
         };
         let result = match method {
-            "tools/list" => json!({ "tools": TOOLS.map(spec) }),
+            "tools/list" => {
+                let all: Vec<Value> = TOOLS.into_iter().chain(content::TOOLS).map(spec).collect();
+                json!({ "tools": all })
+            }
             "tools/call" => {
                 let tool = request["params"]["name"].as_str().unwrap_or("");
-                if !TOOLS.contains(&tool) {
+                if !TOOLS.contains(&tool) && !content::TOOLS.contains(&tool) {
                     return Some(error(id, -32602, "Unknown tool"));
                 }
                 let call = Call {
@@ -60,6 +75,7 @@ pub(super) fn run(
                     client: client.clone(),
                     tool: tool.into(),
                     args: request["params"]["arguments"].clone(),
+                    place: place.clone(),
                 };
                 let answer = ask(&call).unwrap_or_else(|| Answer::fails(CLOSED));
                 let mut content = vec![json!({"type": "text", "text": answer.text})];
@@ -67,7 +83,7 @@ pub(super) fn run(
                     answer
                         .pictures
                         .iter()
-                        .map(|p| json!({"type": "image", "data": p, "mimeType": "image/png"})),
+                        .map(|p| json!({"type": "image", "data": p, "mimeType": kind(p)})),
                 );
                 json!({"content": content, "isError": answer.failed})
             }
@@ -78,6 +94,9 @@ pub(super) fn run(
 }
 
 fn spec(name: &str) -> Value {
+    if let Some((about, properties, required)) = content::spec(name) {
+        return described(name, about, properties, required, content::reads(name));
+    }
     let text = |about: &str| json!({"type": "string", "description": about});
     let id = text("The id plugin_draw or plugin_open gave.");
     let look = json!({"type": "string", "enum": ["vibemon", "own"], "description": "\"vibemon\", the look of the app, unless the person asked for a look of its own such as an old game, a neon sign or a certain colour. Then \"own\"."});
@@ -122,6 +141,9 @@ fn spec(name: &str) -> Value {
         ),
     };
     let reads = matches!(name, "plugin_guide" | "plugin_open");
+    described(name, about, properties, required, reads)
+}
+fn described(name: &str, about: &str, properties: Value, required: Value, reads: bool) -> Value {
     let mut spec = json!({
         "name": name,
         "description": about,

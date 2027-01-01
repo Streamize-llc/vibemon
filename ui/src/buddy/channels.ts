@@ -55,8 +55,8 @@ export function channelSettings() {
   const { a, m, rev } = context()
   const r = m.rules
   return pane(
-    `<div class="cm-settings">${heading(tr('Direction by account'), link('finding', tr('Post settings') + I('right')))}
- <p class="cm-why">${tr('Post settings are for each product. Set this only when an account needs its own direction.')}</p>
+    `<div class="cm-settings">${heading(tr('Direction by account'), link('finding', tr('Product settings') + I('right')))}
+ <p class="cm-why">${tr('Product settings are for each product. Set this only when an account needs its own direction.')}</p>
  <div class="between cm-top">${B(who(a) + I('down'), 'cmAccounts', 'cm-switch')}${link('channels', tr('Social accounts'), 'link')}</div>
  <div class="cm-columns" data-scope="${E(a.key)}" data-rev="${rev}"><section class="cm-paper">${field('goal', tr('What do you want to write about?'), r.goal, 3)}
  <div class="cm-chips">${titles()

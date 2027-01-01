@@ -3,6 +3,7 @@ import { cover, updateCover } from './buddy/update'
 import { I, inlineMark, lockup } from './art'
 import { icon } from './board/art'
 import { fullPage } from './board/board'
+import { contentLine } from './board/content'
 import { waiting } from './board/facts'
 import { MINE, products, tilesOn } from './board/state'
 import { choosing, placeNames, standing } from './board/week'
@@ -99,10 +100,12 @@ function board() {
     return `<article class="popTile ${kind === 'wait' ? 'first' : ''}" data-key="${t.plugin}">${widget({ ...x, span: kind === 'wait' ? 2 : 1, key: 'p.' + x.key }, { h: heights[x.p.kind] ?? (x.p.kind ? 140 : 168), fs: x.p.kind === 'wait' ? 12.5 : 12 })}<div class="foot"><b class="oneLine">${E(x.p.name)}</b><small>${x.p.opens ? E(x.p.line) : readLine(MINE, t)}</small>${x.p.opens ? '' : againButton(MINE, x.p, t)}</div>${B('', to, 'cover', tr('Open {name}', { name: E(x.p.name) }))}</article>`
   })
   const u = S.R.live.update
+  // What the week's content waits for comes before everything else.
+  const piece = list.length ? contentLine() : null
   const act = (p: Project) =>
     p.week.posted && !p.week.replied && !p.week.skipped && !p.week.launch ? tr('Answer') : tr('See')
   return `<section class="popover boardHost popBoard pop-menu" data-pane="1"><header data-drag>${bug}<h1>vibemon</h1><span>${paused ? tr('Paused') : ''}</span>${ic('gear', 'pop:prefs', tr('Settings'))}</header>
- <div class="scroll">${paused ? `<div class="noticeBox slim"><div><b>${tr('Collecting is paused')}</b></div>${B(tr('Resume collecting'), 'resume', 'gold sm')}</div>` : ''}${['ready', 'available'].includes(u.phase) ? `<div class="noticeBox slim"><div><b>${updateStatus()[0]}</b></div>${B(tr('See'), 'main:upOffer', 'pale sm')}</div>` : ''}${now?.html ?? ''}${
+ <div class="scroll">${paused ? `<div class="noticeBox slim"><div><b>${tr('Collecting is paused')}</b></div>${B(tr('Resume collecting'), 'resume', 'gold sm')}</div>` : ''}${['ready', 'available'].includes(u.phase) ? `<div class="noticeBox slim"><div><b>${updateStatus()[0]}</b></div>${B(tr('See'), 'main:upOffer', 'pale sm')}</div>` : ''}${piece ? `<div class="popPost"><small><i></i>${piece.title}</small><p>${E(piece.at)}</p><div>${B(piece.act, 'main:' + piece.cmd, 'gold')}</div></div>` : ''}${now?.html ?? ''}${
    rows.length
      ? `<div class="popWeek">${rows
          .slice(0, 5)
@@ -113,9 +116,9 @@ function board() {
          .join('')}</div>`
      : list.length
        ? ''
-       : `<div class="noticeBox"><div><b>${tr('Which products do you want to tell people about?')}</b><small>${tr('Choose them and AI writes one post a week.')}</small></div>${B(tr('Choose'), 'main:home', 'gold sm')}</div>`
+       : `<div class="noticeBox"><div><b>${tr('Which products do you want to tell people about?')}</b><small>${tr('Choose them and three ideas for content arrive every Monday.')}</small></div>${B(tr('Choose'), 'main:content', 'gold sm')}</div>`
  }${tiles.join('')}</div>
- <footer>${B(tr('Board'), 'main:board', 'pale')}${B(tr('Open this week'), 'main:home', 'gold')}</footer></section>`
+ <footer>${B(tr('Board'), 'main:board', 'pale')}${B(tr('Open content'), 'main:content', 'gold')}</footer></section>`
 }
 const bug = `<svg width="25" height="22" viewBox="0 0 23 20" aria-hidden="true"><path d="M5 0h2v1h2v3h5V2h2V0h3v3h-2v2h2v2h2v2h2v7h-2v2h-2v2h-4v-2H8v2H4v-2H2v-2H0V9h2V7h2V5h3V3H5z" fill="currentColor"/><path d="M6 8h5v5H6zM13 8h5v5h-5z" fill="var(--paper)"/><path d="M8 9.5h2v2H8zM15 9.5h2v2h-2z" fill="currentColor"/></svg>`
 
@@ -145,10 +148,8 @@ export function popContent(v: View) {
         r,
         tools,
         '',
-        S.R.live.picking
-          ? empty(tr('Reading this week’s work'), tr('You can keep working. It takes about a minute.'))
-          : empty(tr('Nothing to post this week'), E(p?.week.none || S.R.picks.error || '')),
-        btn(tr('Open this week'), 'main:home' + (p ? ':' + p.id : ''), 'draft'),
+        empty(tr('No text post on the editor'), tr('The week’s ideas are on the Content page. Text is one of the forms they can take.')),
+        btn(tr('Open content'), 'main:content', 'draft'),
         'networkPop',
       )
     return `<section class="popover networkPop pop-write" data-pane="1"><header class="between" data-drag>${tools}</header>

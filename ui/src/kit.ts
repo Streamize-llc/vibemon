@@ -140,8 +140,9 @@ export const glyph = (p: Project, size = 31) =>
 export const byProject = (p: Project, n = 22) =>
   `<span class="byproj">${glyph(p, n)} ${E(p.name)}</span>`
 export const xChannel = I('twitter') + '<span class="srOnly">X</span>'
-export const logoNet = (ch: number) => I(ch ? 'threads' : 'twitter')
-export const channels = ['X', 'Threads']
+/** Instagram takes finished pieces only, so it has no drafts of its own. */
+export const logoNet = (ch: number) => I(['twitter', 'threads', 'instagram'][ch] ?? 'threads')
+export const channels = ['X', 'Threads', 'Instagram']
 export const styles = () => [tr('As usual'), tr('Concise'), tr('Log style')]
 export const toneOptions = () => [tr('Everyday'), tr('Short'), tr('Dev log')]
 export const machine = () => (S.R.platform === 'macos' ? 'Mac' : 'PC')

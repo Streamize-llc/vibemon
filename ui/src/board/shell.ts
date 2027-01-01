@@ -8,6 +8,7 @@ import { personaBadge } from '../persona'
 import { projects, title, unread } from '../views'
 import { icon, mascot } from './art'
 import { plugin } from './catalog'
+import { contentTabs, deciding } from './content'
 import { sessionsRead } from './facts'
 import { newOnes } from './people'
 import { MINE, U, homes, products, tilesOn } from './state'
@@ -15,8 +16,9 @@ import { teamAt, teamColor, teamMark, teams, teamWaits } from './team'
 import { choosing, productAt } from './week'
 import { hasFull } from './widget'
 
-type Group = 'promo' | 'log' | 'team' | 'mcp'
+type Group = 'content' | 'promo' | 'log' | 'team' | 'mcp'
 const tabs: Record<Group, string[]> = {
+  content: ['content'],
   promo: ['home', 'finding', 'queue', 'channels'],
   log: ['projects', 'sessions', 'context', 'activity', 'weekly', 'persona', 'card'],
   team: ['teamboard', 'teamweek', 'people', 'teamsetup'],
@@ -48,6 +50,7 @@ const groupOf = (page: string): Group | '' =>
   (Object.keys(tabs) as Group[]).find((g) => tabs[g].includes(from[page] ?? page)) ?? ''
 export const pageTitle = (page: string): string =>
   ({
+    content: tr('Content'),
     board: tr('My board'),
     market: tr('Market'),
     plugin: '',
@@ -60,8 +63,8 @@ export const pageTitle = (page: string): string =>
     teamsetup: tr('Team settings'),
     join: tr('Invite'),
     near: tr('Live coders'),
-    home: tr('This week'),
-    finding: tr('Post settings'),
+    home: tr('Text posts'),
+    finding: tr('Product settings'),
     queue: tr('What went out'),
     channels: tr('Social accounts'),
     card: tr('Dev recap'),
@@ -83,8 +86,8 @@ export const pageTitle = (page: string): string =>
   title(page) ??
   ''
 const spaceName = (g: Group | '', page: string) =>
-  g === 'promo'
-    ? tr('Marketing')
+  g === 'promo' || g === 'content'
+    ? tr('Content')
     : g === 'log'
       ? tr('Work records')
       : g === 'mcp'
@@ -170,10 +173,10 @@ function sidebar(v: View) {
     .join('')
   const syncing = signedIn() && S.R.projects.some((p) => p.sync)
   return `<aside class="bSide" data-drag><div class="traffic" aria-hidden="true"></div>
- ${B(`<svg class="bug" viewBox="0 0 23 20" aria-hidden="true"><path d="${bugPath}" fill="currentColor"/><path d="M6 8h5v5H6zM13 8h5v5h-5z" fill="#fffef5"/><path d="M8 9.5h2v2H8zM15 9.5h2v2h-2z" fill="#211e19"/></svg>${word}`, 'board', 'bLogo', tr('Vibemon home'))}
+ ${B(`<svg class="bug" viewBox="0 0 23 20" aria-hidden="true"><path d="${bugPath}" fill="currentColor"/><path d="M6 8h5v5H6zM13 8h5v5h-5z" fill="#fffef5"/><path d="M8 9.5h2v2H8zM15 9.5h2v2h-2z" fill="#211e19"/></svg>${word}`, 'content', 'bLogo', tr('Vibemon home'))}
  <div class="bNav"><nav aria-label="${tr('Screens')}">
+ ${nav('content', I('spark'), tr('Content'), g === 'content' || g === 'promo', count(deciding(), true))}
  ${nav('board', icon('tiles', 17), tr('My board'), v.page === 'board')}
- ${nav('home', I('pen'), tr('Marketing'), g === 'promo', count(products().filter((p) => p.week.left).length))}
  ${nav('sessions', I('code'), tr('Work records'), g === 'log', count(personaBadge() ? tr('New') : 0))}
  ${nav('near', icon('talk', 17), tr('Live coders'), v.page === 'near', count(newOnes(), true))}
  <div class="teamNav ${inTeams && !(U.tree && g === 'team') ? 'on' : ''}">${nav('teams', I('team'), tr('Team space'), v.page === 'teams', count(guest ? tr('Invite') : 0, true))}${B(icon('go', 14, 2), 'bTree', 'fold', U.tree ? tr('Hide my teams') : tr('Show my teams')).replace('<button', `<button aria-expanded="${U.tree}"`)}</div>
@@ -196,8 +199,8 @@ function slimSide(v: View) {
     .slice(0, 8)
     .map((p) => lit(go('full:' + p!.id, mascot(p!, 34), E(p!.name)), v.page === 'full' && v.idx === p!.id))
     .join('')
-  return `<aside class="bSide slim" data-drag><div class="traffic" aria-hidden="true"></div>${B(`<svg class="bug" viewBox="0 0 23 20" aria-hidden="true"><path d="${bugPath}" fill="currentColor"/><path d="M6 8h5v5H6zM13 8h5v5h-5z" fill="#fffef5"/><path d="M8 9.5h2v2H8zM15 9.5h2v2h-2z" fill="#211e19"/></svg>`, 'board', 'bLogo', tr('Vibemon home'))}
- <div class="bNav"><nav aria-label="${tr('Screens')}">${go('board', icon('tiles', 19), tr('My board'))}${go('home', I('pen'), tr('Marketing'))}${go('sessions', I('code'), tr('Work records'))}${go('near', icon('talk', 19), tr('Live coders'))}${go('teams', I('team'), tr('Team space'))}<i class="rule"></i>${apps}${lit(go('make:', icon('add', 18, 2), tr('Make your own')), v.page === 'make')}</nav></div>
+  return `<aside class="bSide slim" data-drag><div class="traffic" aria-hidden="true"></div>${B(`<svg class="bug" viewBox="0 0 23 20" aria-hidden="true"><path d="${bugPath}" fill="currentColor"/><path d="M6 8h5v5H6zM13 8h5v5h-5z" fill="#fffef5"/><path d="M8 9.5h2v2H8zM15 9.5h2v2h-2z" fill="#211e19"/></svg>`, 'content', 'bLogo', tr('Vibemon home'))}
+ <div class="bNav"><nav aria-label="${tr('Screens')}">${go('content', I('spark'), tr('Content'))}${go('board', icon('tiles', 19), tr('My board'))}${go('sessions', I('code'), tr('Work records'))}${go('near', icon('talk', 19), tr('Live coders'))}${go('teams', I('team'), tr('Team space'))}<i class="rule"></i>${apps}${lit(go('make:', icon('add', 18, 2), tr('Make your own')), v.page === 'make')}</nav></div>
  ${B(avatar(30), 'pref:account', 'me', tr('Me'))}</aside>`
 }
 function header(v: View, name: string) {
@@ -213,7 +216,7 @@ function header(v: View, name: string) {
         : ['', trn(n, 'Reading {n} session', 'Reading {n} sessions')]
   const u = S.R.live.update
   const pill = u.phase === 'ready' ? B(I('download') + tr('Update ready'), 'upOffer', 'pill') : ''
-  const sub = !!from[v.page] || !['', 'promo', 'log', 'team', 'mcp'].includes(g) || (!g && !main.includes(v.page))
+  const sub = !!from[v.page] || !['', 'content', 'promo', 'log', 'team', 'mcp'].includes(g) || (!g && !main.includes(v.page))
   const space = spaceName(g, v.page)
   return `<header class="bHead" data-drag>${B(I('sidebar'), 'collapse', 'tool', tr('Toggle sidebar'))}${sub && S.pane.stack.length ? B(icon('prev', 15, 2), 'back', 'tool', tr('Back')) : ''}<span class="oneLine">${E(space)}</span>${space === name ? '' : `${icon('go', 13, 2)}<b class="oneLine">${name}</b>`}
  <span class="end">${pill}${B(`<i class="${tone}"></i>${word}`, 'sync', 'status')}${B(I('search'), 'find', 'tool', tr('Quick search') + (mac() ? ' ⌘K' : ' Ctrl K'))}${B(I('bell') + (unread().length ? '<i class="new"></i>' : ''), 'alerts', 'tool', tr('Notifications'))}${B(I('layers'), 'openPop', 'tool', mac() ? tr('Menu bar') : tr('System tray'))}</span></header>`
@@ -222,6 +225,7 @@ const main = ['board', 'market', 'make', 'teams', 'plugin', 'join', 'near']
 function strip(v: View) {
   const g = groupOf(v.page)
   if (!g || g === 'mcp') return ''
+  if (g === 'content') return contentTabs(v)
   if (g === 'promo') return productStrip(v)
   const at = from[v.page] ?? v.page
   const asks = teamAt(U.team)?.asks.length ?? 0

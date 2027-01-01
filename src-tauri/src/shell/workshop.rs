@@ -2,9 +2,12 @@
 //! this computer's private socket while the person has the switch on, keeps
 //! what is drawn as a draft, has the work window photograph it, and tells the
 //! person when it is done.
-use super::{access, board, clock, millis, online, persist, upgrade, Shell, DONE, REFRESH};
+use super::{
+    access, board, clock, content, millis, online, persist, upgrade, Shell, DONE, REFRESH,
+};
 use buddy::{
     board::Change,
+    content::Stage,
     i18n::{tr, trf},
     state::Workshop,
 };
@@ -66,7 +69,12 @@ fn open(app: &AppHandle) -> bool {
         && !app.state::<Shell>().exiting.load(Ordering::Acquire)
         && access(app, |rt| {
             let store = &rt.store;
-            Ok(rt.vault.is_some() && store.setup == DONE && store.workshop.on)
+            // What was started from the app is answered with the switch off too.
+            let making = || {
+                let all = store.folders.iter().flat_map(|f| &f.content.pieces);
+                all.into_iter().any(|p| p.stage == Stage::Making)
+            };
+            Ok(rt.vault.is_some() && store.setup == DONE && (store.workshop.on || making()))
         })
         .unwrap_or(false)
 }
@@ -100,6 +108,13 @@ pub fn start(app: &AppHandle) {
 
 fn answer(app: &AppHandle, call: Call) -> Option<Answer> {
     let failed = |why: String| Answer::fails(why);
+    if vibemon_desktop::content::TOOLS.contains(&call.tool.as_str()) {
+        return Some(content::answer(app, call));
+    }
+    // A piece being made keeps the door open, for its own tools only.
+    if trial().is_none() && !access(app, |rt| Ok(rt.store.workshop.on)).unwrap_or(false) {
+        return None;
+    }
     Some(match call.tool.as_str() {
         "plugin_guide" => workshop::guide(call.args),
         "plugin_open" => {
@@ -189,6 +204,7 @@ pub fn probe(app: &AppHandle) -> usize {
         turn: "probe".into(),
         client: String::new(),
         tool: "plugin_draw".into(),
+        place: String::new(),
         args: serde_json::json!({"request": "probe", "html": workshop::PROBE, "name": "Probe", "lang": "en"}),
     };
     let answer = draw(app, call);

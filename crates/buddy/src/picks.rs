@@ -1,15 +1,17 @@
-//! What is worth telling strangers about, out of a week of work. A coding
-//! tool the person already uses reads the masked records once a day and
-//! proposes a few posts, or none. This module prepares what is read and
-//! checks what comes back against those same records. It never turns a
-//! report into a post by itself.
+//! What a coding tool is given to find this week's content, and how its answer
+//! is checked. Once a week the tool the person already uses reads the masked
+//! records and proposes what to show people, see `content`. When the person
+//! chooses a request themselves, it writes a post from that one. Everything
+//! that comes back is checked against those same records, and no report is
+//! ever turned into a post by itself.
 use crate::{
+    content,
     history::{Scope, Session, Tests, Tool, Turn},
     i18n::tr,
     mask::{clip, mask},
     persona, promo,
     rules::{self, Summary},
-    state::{found_id, Draft, Folder, Store, DAY, DONE},
+    state::{found_id, Draft, Folder, Store, DAY},
     story,
 };
 use regex::Regex;
@@ -26,22 +28,20 @@ const SAID: usize = 700;
 /// Characters of records for all products together.
 const ROOM: usize = 60_000;
 const WEEK: i64 = 7 * DAY;
+/// How far back work may be that a proposal rests on.
+const READ: i64 = 21 * DAY;
 /// Ideas kept waiting for one product, and what one run may add to it.
 const KEEP: usize = 6;
 const EACH: usize = 2;
 /// Phrases to look for people with, and changes named in a release.
 const PHRASES: usize = 3;
 const CHANGES: usize = 4;
-/// How far back earlier work is looked at when the person asks for it.
-const EARLIER: i64 = 90 * DAY;
 /// Titles remembered so the same story is not suggested again.
 const TOLD: usize = 40;
 pub const ABOUT: usize = 600;
 /// A run that failed is tried again after this long, this often in a day.
 const AGAIN: i64 = 3_600;
 const TRIES: u8 = 3;
-/// A run by hand late at night is not followed by one just after midnight.
-const APART: i64 = 6 * 3_600;
 
 /// Why a stranger would read it.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -137,24 +137,41 @@ pub struct Told {
     pub no: bool,
 }
 
-/// The daily reading: whether the person agreed to it and how it went.
+/// The weekly reading: whether the person agreed to it and how it went.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Picks {
     pub on: bool,
-    /// When the person agreed to what is passed on.
+    /// When the person agreed to what is passed on, and to which wording.
     pub agreed: i64,
+    pub terms: u8,
     /// The last reading that ended with an answer.
     pub ran: i64,
-    /// The newest record that reading saw.
-    pub read_to: i64,
+    /// The week others were asked for, and how often.
+    pub again: (i64, u8),
     pub tried: i64,
     pub tries: u8,
-    /// Why nothing was worth a post, in the tool's words.
+    /// Why nothing was worth it, in the tool's words.
     pub none: String,
     /// Ideas set aside because the records did not back them.
     pub held: u8,
     pub error: String,
+}
+
+/// Goes up when more is passed on or done with it than the person agreed to.
+pub const TERMS: u8 = 2;
+impl Picks {
+    /// Agreed to when less was passed on: nothing is read before they say so
+    /// again.
+    pub fn old(&self) -> bool {
+        self.on && self.terms < TERMS
+    }
+    /// A run that failed waits for a while, and not for ever the same day.
+    pub(crate) fn held_back(&self, now: i64, offset: i32) -> bool {
+        let day = |t: i64| (t + i64::from(offset) * 60).div_euclid(DAY);
+        let today = day(self.tried) == day(now);
+        self.tries > 0 && (now - self.tried < AGAIN || (today && self.tries >= TRIES))
+    }
 }
 
 /// One product as it is described to the tool.
@@ -169,6 +186,16 @@ pub struct Product {
     /// Its own tone, or the usual one.
     pub tone: Option<u8>,
     pub avoid: Vec<String>,
+    /// How many proposals it gets.
+    pub offers: usize,
+    /// How each form did for it so far.
+    pub forms: Vec<content::Form>,
+    /// What was made of it before, newest first.
+    pub made: Vec<String>,
+    /// Questions of people the person answered.
+    pub asked: Vec<String>,
+    /// People can open it by its address.
+    pub site: bool,
 }
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Record {
@@ -202,20 +229,16 @@ pub struct Brief {
     pub banned: Vec<String>,
     /// The person picked this one record themselves.
     pub chosen: bool,
-    /// The daily look over every product, not one the person asked for.
-    pub daily: bool,
-    /// Work from before this week.
-    pub earlier: bool,
+    /// The look over the week's products, not one the person asked for.
+    pub weekly: bool,
 }
 /// What is to be read.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Ask<'a> {
-    /// The week, for every product that still has something to gain from it.
+    /// The products whose turn it is.
     Week,
-    /// The week of one product, whatever was done with it already.
+    /// One product, whatever was done with it already.
     One(u64),
-    /// One product's work from before this week.
-    Earlier(u64),
     /// One record the person chose, by project and event.
     Record(u64, &'a str),
 }
@@ -247,6 +270,7 @@ pub struct Note {
 #[derive(Clone, Debug, Default, Deserialize)]
 #[serde(default)]
 pub struct Reply {
+    pub offers: Vec<content::Raw>,
     pub ideas: Vec<Raw>,
     pub products: Vec<Note>,
     pub none: String,
@@ -290,12 +314,20 @@ fn numbers(text: &str) -> Vec<(String, &'static str)> {
 /// unit where both name one. A release may be claimed only when a record or
 /// the product's own introduction speaks of one.
 pub fn grounded(text: &str, evidence: &str, deployed: bool) -> bool {
-    let known = numbers(evidence);
-    let numbers_ok = numbers(text).into_iter().all(|(n, unit)| {
-        known
-            .iter()
-            .any(|(k, u)| *k == n && (unit.is_empty() || u.is_empty() || *u == unit))
+    // The digit in the name of a thing everybody knows claims nothing.
+    static NAME: OnceLock<Regex> = OnceLock::new();
+    let name = NAME.get_or_init(|| {
+        Regex::new(r"(?i)(?-u:\b)(?:(?:2|2\.5|3)D|SHA-?(?:1|256|512)|UTF-?8|MP[34]|H\.?26[45]|HTML5|CSS3)(?-u:\b)")
+            .expect("static expression")
     });
+    let known = numbers(evidence);
+    let numbers_ok = numbers(&name.replace_all(text, " "))
+        .into_iter()
+        .all(|(n, unit)| {
+            known
+                .iter()
+                .any(|(k, u)| *k == n && (unit.is_empty() || u.is_empty() || *u == unit))
+        });
     static CLAIM: OnceLock<Regex> = OnceLock::new();
     static PROOF: OnceLock<Regex> = OnceLock::new();
     // i18n-ok-start: how a release is claimed and how a record speaks of one
@@ -311,7 +343,7 @@ pub fn grounded(text: &str, evidence: &str, deployed: bool) -> bool {
     numbers_ok && (deployed || !claim.is_match(text) || proof.is_match(evidence))
 }
 
-fn banned_in(text: &str, banned: &[String]) -> bool {
+pub(crate) fn banned_in(text: &str, banned: &[String]) -> bool {
     let low = text.to_lowercase();
     banned.iter().any(|b| low.contains(b.as_str()))
 }
@@ -331,6 +363,87 @@ fn counts(s: &Session, t: &Turn, since: i64, until: i64) -> bool {
         && !t.report.trim().is_empty()
         && (s.scope != Scope::Outside || t.edits > 0)
         && !story::editorial(t)
+}
+
+/// What a record takes up in the reading.
+fn size(r: &Record) -> usize {
+    r.basis.asked.chars().count() + r.basis.said.chars().count() + 80
+}
+/// Parts the room between products. What a quiet one leaves over goes to the
+/// busy ones.
+fn shares(needs: &[usize], room: usize) -> Vec<usize> {
+    let mut order: Vec<usize> = (0..needs.len()).collect();
+    order.sort_by_key(|i| needs[*i]);
+    let mut out = vec![0; needs.len()];
+    let mut left = room;
+    for (n, i) in order.iter().enumerate() {
+        out[*i] = needs[*i].min(left / (needs.len() - n));
+        left -= out[*i]
+    }
+    out
+}
+
+impl Brief {
+    /// One reading for each product. Asked about many at once, the tool
+    /// takes longer than anybody waits.
+    pub fn each(&self) -> Vec<Brief> {
+        self.products
+            .iter()
+            .map(|p| Brief {
+                products: vec![p.clone()],
+                records: self
+                    .records
+                    .iter()
+                    .filter(|r| r.product == p.id)
+                    .cloned()
+                    .collect(),
+                ..self.clone()
+            })
+            .collect()
+    }
+
+    /// Puts the answers to `each` together again. A product without an answer
+    /// is left out, so that its work is read the next time.
+    pub fn joined(&self, answers: Vec<Option<Reply>>) -> (Brief, Reply) {
+        let mut brief = Brief {
+            products: Vec::new(),
+            records: Vec::new(),
+            ..self.clone()
+        };
+        let mut all = Reply::default();
+        for (part, answer) in self.each().into_iter().zip(answers) {
+            let Some(mut answer) = answer else { continue };
+            brief.products.extend(part.products);
+            brief.records.extend(part.records);
+            let number = brief.products.len();
+            let notes = std::mem::take(&mut answer.products);
+            let mut note = notes
+                .into_iter()
+                .find(|n| n.product == 1)
+                .unwrap_or_default();
+            note.product = number;
+            if note.none.is_empty() && answer.ideas.is_empty() && answer.offers.is_empty() {
+                note.none = answer.none
+            }
+            if number == 1 {
+                all.none = note.none.clone()
+            } else {
+                all.none.clear()
+            }
+            all.products.push(note);
+            all.offers
+                .extend(answer.offers.into_iter().map(|o| content::Raw {
+                    product: number,
+                    ..o
+                }));
+            all.ideas
+                .extend(answer.ideas.into_iter().take(EACH).map(|i| Raw {
+                    product: number,
+                    ..i
+                }));
+        }
+        (brief, all)
+    }
 }
 
 fn basis(s: &Session, t: &Turn) -> Basis {
@@ -387,7 +500,7 @@ impl Folder {
     pub fn told_about(&self) -> bool {
         self.on && self.posts && self.part_of == 0 && !self.about.trim().is_empty()
     }
-    fn remember(&mut self, title: &str, no: bool) {
+    pub(crate) fn remember(&mut self, title: &str, no: bool) {
         if title.is_empty() {
             return;
         }
@@ -605,49 +718,39 @@ impl Store {
         Ok(false)
     }
 
-    /// Whether this week has what it needs from a product: a post that went
-    /// out or waits, or a week the person let go. Only a new release still
-    /// changes something then.
-    fn settled(&self, f: &Folder, now: i64) -> bool {
-        let n = promo::week(now, self.offset);
-        f.promo.out(n, self.offset)
-            || f.ideas
-                .iter()
-                .any(|i| i.waits() && i.kind != Kind::Own && now - i.made < WEEK)
-    }
-
     /// What the tool may read now. For a product or a record the person
     /// chose, whatever the week or the introduction says.
     pub fn brief(&self, now: i64, ask: Ask) -> Brief {
         let home = |f: &Folder| if f.part_of == 0 { f.id } else { f.part_of };
         let wanted = match ask {
             Ask::Week => None,
-            Ask::One(id) | Ask::Earlier(id) | Ask::Record(id, _) => self
+            Ask::One(id) | Ask::Record(id, _) => self
                 .folders
                 .iter()
                 .find(|f| f.id == id)
                 .map(home)
                 .or(Some(id)),
         };
-        let earlier = matches!(ask, Ask::Earlier(_));
-        let (since, until) = if earlier {
-            (now - EARLIER, now - WEEK)
-        } else {
-            (now - WEEK, now)
+        let (since, until) = (now - READ, now);
+        let n = promo::week(now, self.offset);
+        let turn = match wanted {
+            Some(id) => vec![id],
+            None => self.turn(n),
         };
+        let shares_of = content::shares(turn.len());
         // Someone who said they check before they ship is not offered a
         // deploy that no passing test stands behind.
         let careful = self.personalize
             && self.persona.confirmed > 0
             && persona::careful(&self.persona(now, 0, false).axes);
-        let mut products: Vec<Product> = self
-            .folders
+        let products: Vec<Product> = turn
             .iter()
-            .filter(|f| match wanted {
-                Some(id) => f.id == id && f.on,
-                None => f.told_about() && !f.promo.skipped(promo::week(now, self.offset)),
+            .zip(&shares_of)
+            .filter_map(|(id, offers)| {
+                let f = self.folders.iter().find(|f| f.id == *id && f.on)?;
+                Some((f, *offers))
             })
-            .map(|f| Product {
+            .map(|(f, offers)| Product {
                 id: f.id,
                 name: f.name.clone(),
                 about: f.about.clone(),
@@ -655,12 +758,19 @@ impl Store {
                 goal: f.promo.goal,
                 tone: f.promo.tone,
                 avoid: promo::words(&f.promo.avoid),
+                offers,
+                forms: f.content.forms(now),
+                made: f
+                    .content
+                    .pieces
+                    .iter()
+                    .take(12)
+                    .map(|p| p.title.clone())
+                    .collect(),
+                asked: f.content.asked.clone(),
+                site: !f.promo.site.is_empty(),
             })
             .collect();
-        // What they said they are growing now goes first.
-        if self.personalize && self.persona.confirmed > 0 {
-            products.sort_by_key(|p| !self.persona.focus.contains(&p.id))
-        }
         let ids: BTreeSet<String> = products.iter().map(|p| p.id.to_string()).collect();
         let mut channels = Vec::new();
         let mut banned = BTreeSet::new();
@@ -692,9 +802,8 @@ impl Store {
             }
         }
         let banned: Vec<String> = banned.into_iter().collect();
-        let share = ROOM / products.len().max(1);
-        let mut records = Vec::new();
-        products.retain(|p| {
+        let mut piles = Vec::new();
+        for p in &products {
             let mut rows = Vec::new();
             for f in self.parts(p.id) {
                 for s in self.sessions_of(&f.path, now) {
@@ -729,28 +838,19 @@ impl Store {
             }
             rows.sort_by(|a, b| (b.basis.at, &b.basis.event).cmp(&(a.basis.at, &a.basis.event)));
             rows.dedup_by(|a, b| a.basis.event == b.basis.event);
-            let own = self.folders.iter().find(|f| f.id == p.id);
-            if ask == Ask::Week
-                && own.is_some_and(|f| {
-                    self.settled(f, now)
-                        && !rows
-                            .iter()
-                            .any(|r| r.basis.deployed && r.basis.at > f.promo.read_to)
-                })
-            {
-                return false;
-            }
-            let mut room = share;
+            piles.push(rows);
+        }
+        let needs: Vec<usize> = piles.iter().map(|p| p.iter().map(size).sum()).collect();
+        let mut records: Vec<Record> = Vec::new();
+        for (mut rows, mut room) in piles.into_iter().zip(shares(&needs, ROOM)) {
             rows.retain(|r| {
-                let size = r.basis.asked.chars().count() + r.basis.said.chars().count() + 80;
-                let fits = size <= room;
-                room = if fits { room - size } else { 0 };
+                let fits = size(r) <= room;
+                room = if fits { room - size(r) } else { 0 };
                 fits
             });
             rows.reverse();
             records.extend(rows);
-            true
-        });
+        }
         for (i, r) in records.iter_mut().enumerate() {
             r.name = format!("r{}", i + 1)
         }
@@ -760,30 +860,8 @@ impl Store {
             channels,
             banned,
             chosen: matches!(ask, Ask::Record(..)),
-            daily: ask == Ask::Week,
-            earlier,
+            weekly: ask == Ask::Week,
         }
-    }
-
-    /// Whether today's reading should start now.
-    pub fn picks_due(&self, now: i64, offset: i32) -> bool {
-        let p = &self.picks;
-        let day = |t: i64| (t + offset as i64 * 60).div_euclid(DAY);
-        if !p.on || self.engine == 0 || self.setup != DONE || self.paused {
-            return false;
-        }
-        if p.ran > 0 && (day(p.ran) == day(now) || now - p.ran < APART) {
-            return false;
-        }
-        let today = day(p.tried) == day(now);
-        if p.tries > 0 && (now - p.tried < AGAIN || (today && p.tries >= TRIES)) {
-            return false;
-        }
-        self.brief(now, Ask::Week).records.iter().any(|r| {
-            self.folders
-                .iter()
-                .any(|f| f.id == r.product && r.basis.at > f.promo.read_to)
-        })
     }
 
     /// Notes the start of a run, so one that dies is not started again at once.
@@ -838,29 +916,41 @@ impl Store {
                 }
             }
         }
-        if !brief.chosen {
-            self.note(brief, &reply, now, home)
-        }
-        if brief.daily {
-            let none = mask(reply.none.trim(), home);
-            self.picks.ran = now;
-            self.picks.tries = 0;
-            self.picks.error.clear();
-            self.picks.held = held;
-            self.picks.read_to = brief
-                .records
-                .iter()
-                .map(|r| r.basis.at)
-                .max()
-                .unwrap_or(0)
-                .max(self.picks.read_to);
-            self.picks.none = if added == 0 && !story::private(&none) {
-                clip(&none, 200)
-            } else {
-                String::new()
-            };
-        }
+        self.picks.held = held;
         added
+    }
+
+    /// Takes in what the week's reading proposed, with what it said about each
+    /// product. Returns the product and the id of every new proposal.
+    pub fn take_week(
+        &mut self,
+        brief: &Brief,
+        reply: &Reply,
+        now: i64,
+        home: &str,
+    ) -> Vec<(u64, String)> {
+        let new = self.take_offers(brief, &reply.offers, now, home);
+        self.note(brief, reply, now, home);
+        let none = mask(reply.none.trim(), home);
+        self.picks.ran = now;
+        self.picks.tries = 0;
+        self.picks.error.clear();
+        self.picks.none = if new.is_empty() && !story::private(&none) {
+            clip(&none, 200)
+        } else {
+            String::new()
+        };
+        new
+    }
+    /// Counts that the person asked for other proposals this week.
+    pub fn again(&mut self, now: i64, offset: i32) -> Result<(), String> {
+        if !self.others(now, offset) {
+            return Err(tr("That's enough for one week. New ones come on Monday.").into());
+        }
+        let n = promo::week(now, offset);
+        let before = self.picks.again;
+        self.picks.again = (n, if before.0 == n { before.1 + 1 } else { 1 });
+        Ok(())
     }
 
     /// Keeps what the reading said about each product: why nothing in it was
@@ -888,16 +978,14 @@ impl Store {
             };
             let p = &mut f.promo;
             p.read = now;
-            if !brief.earlier {
-                p.read_to = brief
-                    .records
-                    .iter()
-                    .filter(|r| r.product == product.id)
-                    .map(|r| r.basis.at)
-                    .max()
-                    .unwrap_or(0)
-                    .max(p.read_to)
-            }
+            p.read_to = brief
+                .records
+                .iter()
+                .filter(|r| r.product == product.id)
+                .map(|r| r.basis.at)
+                .max()
+                .unwrap_or(0)
+                .max(p.read_to);
             let own = line(&said.none, 200);
             p.none = if own.is_empty() && brief.products.len() == 1 {
                 line(&reply.none, 200)
@@ -1058,7 +1146,7 @@ mod tests {
     use super::*;
     use crate::{
         i18n::{self, Lang},
-        state::{Action, Found, Kept, Live, Scanned},
+        state::{Action, Found, Kept, Live, Scanned, DONE},
     };
 
     const HOME: &str = "/Users/example";
@@ -1177,12 +1265,12 @@ mod tests {
     #[test]
     fn nothing_is_read_before_the_person_agrees() {
         let (mut store, id) = ready();
-        assert!(store.picks_due(NOW, 540));
+        assert!(store.offers_due(NOW, 540));
         store.picks.on = false;
-        assert!(!store.picks_due(NOW, 540));
+        assert!(!store.offers_due(NOW, 540));
         store.picks.on = true;
         store.engine = 0;
-        assert!(!store.picks_due(NOW, 540));
+        assert!(!store.offers_due(NOW, 540));
         let agree = || Action::Picks {
             on: true,
             join: Vec::new(),
@@ -1194,38 +1282,8 @@ mod tests {
             text: String::new(),
         };
         store.act(quiet, NOW, HOME).unwrap();
-        assert!(!store.picks_due(NOW, 540), "nothing says what it is");
+        assert!(!store.offers_due(NOW, 540), "nothing says what it is");
         assert!(store.act(agree(), NOW, HOME).is_err());
-    }
-
-    #[test]
-    fn one_reading_a_day_and_only_after_new_work() {
-        let (mut store, _) = ready();
-        let brief = store.brief(NOW, Ask::Week);
-        assert_eq!(brief.records.len(), 1);
-        store.picks_started(NOW, 540);
-        assert!(!store.picks_due(NOW + 60, 540), "one is under way");
-        let none = Reply {
-            none: "내부 정리만 있었어요.".into(),
-            ..Reply::default()
-        };
-        assert_eq!(store.take_picks(&brief, none, NOW, HOME), 0);
-        assert_eq!(store.picks.none, "내부 정리만 있었어요.");
-        assert!(!store.picks_due(NOW + 2 * DAY, 540), "no new work");
-        let at = NOW + DAY;
-        let s = session("s2", vec![turn(at - 60, "하나 더", "자막도 넣었어요.")]);
-        put(&mut store, "/Users/example/work/app", s);
-        assert!(!store.picks_due(NOW + 3_600, 540), "already read today");
-        assert!(store.picks_due(at, 540));
-        // A failure is tried again an hour later, and three times at most.
-        for i in 0..3 {
-            let t = at + i * AGAIN;
-            assert!(store.picks_due(t, 540), "try {i}");
-            store.picks_started(t, 540);
-            store.picks_failed("사용량 한도에 닿았어요.");
-            assert!(!store.picks_due(t + 60, 540));
-        }
-        assert!(!store.picks_due(at + 4 * AGAIN, 540));
     }
 
     #[test]
@@ -1293,6 +1351,9 @@ mod tests {
             ("2.50배", "2.5배 빨라졌어요", true),
             ("하루 한 번", "", true),
             ("3배 빨라요", "빨라졌어요", false),
+            ("3D로 갈아엎을 뻔했어요", "입체로 갈 필요는 없습니다", true),
+            ("Team ID랑 SHA-256 맞추기", "인증 파일", true),
+            ("3 dashboards and 13D", "It works.", false),
         ] {
             assert_eq!(grounded(text, known, false), ok, "{text}");
         }
@@ -1308,7 +1369,7 @@ mod tests {
         let mut open = turn(NOW - 600, "진행 중", "하는 중이에요.");
         open.open = true;
         let talk = turn(NOW - 500, "이 초안 어때?", "이건 올릴 사람이 없습니다.");
-        let old = turn(NOW - 8 * DAY, "옛날 일", "끝났어요.");
+        let old = turn(NOW - 22 * DAY, "옛날 일", "끝났어요.");
         put(&mut store, app, session("s2", vec![old, open, talk]));
         let mut auto = session("s3", vec![turn(NOW - 400, "자동", "점검했어요.")]);
         auto.auto = true;
@@ -1512,34 +1573,6 @@ mod tests {
     }
 
     #[test]
-    fn one_post_a_week_unless_something_came_out() {
-        let (mut store, id) = ready();
-        store.offset = 540;
-        let brief = store.brief(NOW, Ask::Week);
-        assert!(brief.daily && !brief.records.is_empty());
-        store.take_picks(&brief, reply(vec![raw("첫째", GOOD)]), NOW, HOME);
-        let more = |store: &mut Store, key: &str, at: i64, deployed: bool| {
-            let mut t = turn(at, "하나 더", "자막도 넣었어요.");
-            t.deployed = deployed;
-            put(store, "/Users/example/work/app", session(key, vec![t]));
-        };
-        more(&mut store, "s2", NOW + 60, false);
-        let at = NOW + DAY;
-        assert!(store.brief(at, Ask::Week).products.is_empty(), "one waits");
-        assert!(!store.picks_due(at, 540));
-        assert_eq!(store.brief(at, Ask::One(id)).records.len(), 2, "asked for");
-        more(&mut store, "s3", NOW + 120, true);
-        assert!(store.picks_due(at, 540), "something came out");
-        // A week let go is not read, release or not.
-        let skip = Action::Promo {
-            id,
-            change: promo::Change::Skip { on: true },
-        };
-        store.act(skip, at, HOME).unwrap();
-        assert!(!store.picks_due(at, 540));
-    }
-
-    #[test]
     fn a_reading_says_how_each_product_stands() {
         let (mut store, _) = ready();
         store.offset = 540;
@@ -1571,11 +1604,11 @@ mod tests {
             ..Reply::default()
         };
         let week = |store: &Store| store.folders[0].week(NOW, 540, true);
-        store.take_picks(&brief, note("앱 0.6.0", "r1"), NOW, HOME);
+        store.take_week(&brief, &note("앱 0.6.0", "r1"), NOW, HOME);
         assert!(!week(&store).launch, "that record holds no deploy");
-        store.take_picks(&brief, note("앱 0.7.0", "r2"), NOW, HOME);
+        store.take_week(&brief, &note("앱 0.7.0", "r2"), NOW, HOME);
         assert!(!week(&store).launch, "no record names that version");
-        store.take_picks(&brief, note("앱 0.6.0", "r2"), NOW, HOME);
+        store.take_week(&brief, &note("앱 0.6.0", "r2"), NOW, HOME);
         let v = week(&store);
         assert!(v.launch);
         assert_eq!(v.release, "앱 0.6.0");
@@ -1583,7 +1616,7 @@ mod tests {
         assert_eq!(v.search, ["영상 자막", "말로 영상 만들기"]);
         assert_eq!(v.none, "이번 주는 배포만 했어요.");
         // Said once, it does not start again with the next reading.
-        store.take_picks(&brief, note("앱 0.6.0", "r2"), NOW + 9 * DAY, HOME);
+        store.take_week(&brief, &note("앱 0.6.0", "r2"), NOW + 9 * DAY, HOME);
         assert!(!store.folders[0].week(NOW + 9 * DAY, 540, true).launch);
     }
 
@@ -1606,22 +1639,68 @@ mod tests {
     }
 
     #[test]
-    fn earlier_work_is_read_only_when_asked() {
-        let (mut store, id) = ready();
-        let old = turn(NOW - 20 * DAY, "지도 넣어 줘", "지도를 넣었어요.");
-        put(
-            &mut store,
-            "/Users/example/work/app",
-            session("old", vec![old]),
-        );
-        let brief = store.brief(NOW, Ask::Earlier(id));
-        assert_eq!(brief.records.len(), 1);
-        assert_eq!(brief.records[0].basis.asked, "지도 넣어 줘");
-        assert!(brief.earlier && !brief.daily);
-        let before = store.folders[0].promo.read_to;
-        store.take_picks(&brief, Reply::default(), NOW, HOME);
-        assert_eq!(store.folders[0].promo.read_to, before);
-        assert_eq!(store.picks.ran, 0, "today's reading is still to come");
+    fn the_room_a_quiet_product_leaves_goes_to_the_busy_ones() {
+        assert_eq!(shares(&[10, 500, 90], 300), [10, 200, 90]);
+        assert_eq!(shares(&[500, 500], 300), [150, 150]);
+        assert_eq!(shares(&[10, 20], 300), [10, 20]);
+        assert!(shares(&[], 300).is_empty());
+    }
+
+    #[test]
+    fn a_reading_is_split_by_product_and_put_together_again() {
+        let product = |id: u64| Product {
+            id,
+            name: format!("p{id}"),
+            about: String::new(),
+            told: Vec::new(),
+            goal: 0,
+            tone: None,
+            avoid: Vec::new(),
+            offers: 1,
+            forms: Vec::new(),
+            made: Vec::new(),
+            asked: Vec::new(),
+            site: false,
+        };
+        let (store, _) = ready();
+        let one = store.brief(NOW, Ask::Week).records[0].clone();
+        let record = |product: u64, name: &str| Record {
+            name: name.into(),
+            product,
+            ..one.clone()
+        };
+        let brief = Brief {
+            products: vec![product(7), product(8), product(9)],
+            records: vec![record(7, "r1"), record(8, "r2"), record(9, "r3")],
+            ..store.brief(NOW, Ask::Week)
+        };
+        let parts = brief.each();
+        assert_eq!(parts.len(), 3);
+        assert!(parts
+            .iter()
+            .all(|p| p.weekly && p.records.len() == 1 && p.records[0].product == p.products[0].id));
+        let said = |none: &str, ideas: usize| Reply {
+            ideas: vec![raw("첫째", GOOD); ideas],
+            products: vec![Note {
+                product: 1,
+                none: none.into(),
+                ..Note::default()
+            }],
+            ..Reply::default()
+        };
+        // The second one never answered. The first had nothing, the third
+        // gave more than a product may.
+        let (got, all) = brief.joined(vec![Some(said("조용했어요", 0)), None, Some(said("", 5))]);
+        let ids: Vec<u64> = got.products.iter().map(|p| p.id).collect();
+        assert_eq!(ids, [7, 9]);
+        assert!(got.records.iter().all(|r| r.product != 8));
+        assert_eq!(all.ideas.len(), EACH);
+        assert!(all.ideas.iter().all(|i| i.product == 2));
+        assert_eq!(all.products[0].none, "조용했어요");
+        assert_eq!(all.products[1].product, 2);
+        assert!(all.none.is_empty(), "one line cannot speak for two");
+        let (got, all) = brief.joined(vec![None, Some(said("조용했어요", 0)), None]);
+        assert_eq!((got.products.len(), all.none.as_str()), (1, "조용했어요"));
     }
 
     #[test]
@@ -1664,6 +1743,6 @@ mod tests {
         assert_eq!(store.take_picks(&brief, reply(vec![r]), NOW, HOME), 1);
         let i = store.folders[0].at_hand().unwrap();
         assert_eq!((i.kind, i.seen), (Kind::Asked, true));
-        assert_eq!(store.picks.ran, 0, "the daily reading is untouched");
+        assert_eq!(store.picks.ran, 0, "the weekly reading is untouched");
     }
 }

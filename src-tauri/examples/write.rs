@@ -28,8 +28,16 @@ fn main() {
         &std::env::var("VIBEMON_WISH").unwrap_or_default(),
     );
     let started = std::time::Instant::now();
-    match writer::run(kind, &program, &prompt, writer::TIMEOUT)
-        .and_then(|t| writer::finish(t, HOME))
+    match writer::ask(
+        kind,
+        &program,
+        None,
+        &writer::job(),
+        &prompt,
+        writer::TIMEOUT,
+    )
+    .and_then(|answer| writer::posts(kind, &answer))
+    .and_then(|t| writer::finish(t, HOME))
     {
         Ok([x, threads]) => {
             println!("WRITER {} ok in {:?}", kind.name(), started.elapsed());

@@ -11,7 +11,7 @@ use vibemon_desktop::{
 
 static VIEW: Mutex<Option<SocialView>> = Mutex::new(None);
 
-pub const OPS: [&str; 20] = [
+pub const OPS: [&str; 22] = [
     "team",
     "assistant",
     "near",
@@ -32,6 +32,8 @@ pub const OPS: [&str; 20] = [
     "snsPublish",
     "snsCancel",
     "snsClaim",
+    "contentPost",
+    "contentSee",
 ];
 
 fn signed_out() -> SocialView {
@@ -322,6 +324,31 @@ fn draft(report: &Value, query: &Value) -> Result<(Channel, String), String> {
     Ok((channel, text))
 }
 
+/// Pieces that are out, the way the app hears of them from the service.
+pub fn heard() -> Vec<buddy::carry::Told> {
+    let Ok(guard) = VIEW.lock() else {
+        return Vec::new();
+    };
+    let posts = guard.as_ref().map(|v| v.posts.clone()).unwrap_or_default();
+    let out = posts.iter().filter(|p| p.state == "published");
+    out.filter_map(|p| {
+        let r = p.results.last();
+        Some(buddy::carry::Told {
+            piece: p.draft_ref.strip_prefix("piece:")?.into(),
+            place: p.channel.name(),
+            post: p.id.clone(),
+            url: p.url.clone(),
+            at: p.published_at,
+            numbers: r.map(|r| buddy::content::Numbers {
+                at: r.checked_at,
+                views: r.values.get("views").copied().unwrap_or(0),
+                ..Default::default()
+            }),
+        })
+    })
+    .collect()
+}
+
 /// The name of the post just sent, or None when the network turned it down.
 pub fn taken() -> Option<String> {
     let guard = VIEW.lock().ok()?;
@@ -346,6 +373,12 @@ pub fn act(report: Value, query: &Value) -> Result<Value, String> {
             let out = serde_json::to_value(&*view).unwrap_or_default();
             view.message.clear();
             return Ok(out);
+        }
+        "contentSee" => {
+            let value: Value = serde_json::from_str(value).unwrap_or_default();
+            return social::own_post(value["place"].as_str().unwrap_or_default(), "")
+                .map(|url| json!(url))
+                .ok_or_else(|| "열 수 없는 주소예요.".into());
         }
         "seek" => {
             let value: Value = serde_json::from_str(value).unwrap_or_default();
@@ -500,6 +533,68 @@ pub fn act(report: Value, query: &Value) -> Result<Value, String> {
                 "게시를 요청했어요. \"올린 글\"에서 결과를 볼 수 있어요."
             }
             .into();
+        }
+        // A finished piece: the same words, file and account, or nothing.
+        "contentPost" => {
+            need(signed)?;
+            let ask: Value = serde_json::from_str(value).unwrap_or_default();
+            let channel = ask["place"].as_str().and_then(Channel::parse);
+            let channel = channel.ok_or("올릴 곳을 확인해 주세요.")?;
+            let piece = report["projects"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter_map(|p| p["content"]["pieces"].as_array())
+                .flatten()
+                .find(|x| x["id"] == ask["piece"])
+                .ok_or("작품이 없어요.")?;
+            let of = view.accounts.iter().find(|a| a.channel == channel);
+            let of = of
+                .filter(|a| a.state == "linked" && a.media)
+                .ok_or("먼저 계정을 연결해 주세요.")?;
+            if ask["approved"] != true
+                || piece["stage"] != "ready" && piece["stage"] != "posted"
+                || ask["text"] != piece["caption"]
+                || ask["version"] != piece["made"]["version"]
+                || ask["handle"] != of.handle.as_str()
+            {
+                return Err("내용이 바뀌었어요. 다시 확인해 주세요.".into());
+            }
+            let at = ask["at"].as_i64().unwrap_or(0);
+            let refused = ask["text"]
+                .as_str()
+                .unwrap_or_default()
+                .contains("거절될 글");
+            let n = view.posts.len() + 1;
+            let state = match (refused, at > 0) {
+                (true, _) => "failed",
+                (_, true) => "scheduled",
+                _ => "published",
+            };
+            view.posts.insert(
+                0,
+                Post {
+                    draft_ref: format!("piece:{}", ask["piece"].as_str().unwrap_or_default()),
+                    id: format!("post-{n}"),
+                    request_id: format!("00000000-0000-4000-8000-{n:012}"),
+                    channel,
+                    state: state.into(),
+                    url: if state == "published" {
+                        format!("https://www.instagram.com/reel/example{n}/")
+                    } else {
+                        String::new()
+                    },
+                    error: if refused { "provider_failed" } else { "" }.into(),
+                    scheduled_at: at,
+                    published_at: if state == "published" {
+                        report["now"].as_i64().unwrap_or(0)
+                    } else {
+                        0
+                    },
+                    picture: false,
+                    results: vec![],
+                },
+            );
         }
         "snsCancel" => {
             need(signed)?;

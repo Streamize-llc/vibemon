@@ -4,6 +4,7 @@ use crate::{
     alerts::Facts,
     asks::{self, Ask, Repeat},
     board::{self, Board},
+    content,
     days::{self, Day},
     history::{self, Entry, Helper, Roots, Scope, Session, Tests, Tool},
     i18n::{self, tr, Lang},
@@ -103,6 +104,8 @@ pub struct Folder {
     pub told: Vec<Told>,
     /// What its posts are for and what happened to them this week.
     pub promo: Promo,
+    /// Proposals, the pieces made from them and how far they went.
+    pub content: content::Book,
     /// Drafts of versions that copied a report into a post. Only read, to
     /// save what a person wrote into them.
     #[serde(rename = "story", skip_serializing)]
@@ -232,6 +235,8 @@ pub struct Store {
     pub picks: Picks,
     /// What the phone said that this computer took and the service still holds.
     pub marked: Vec<String>,
+    /// The same for what was decided on the phone about content.
+    pub decided: Vec<String>,
     /// Short days for the plugins that look back, kept while there is one.
     pub days: Vec<Day>,
     /// Making plugins from inside a coding tool.
@@ -291,6 +296,7 @@ impl Default for Store {
             board: Board::default(),
             picks: Picks::default(),
             marked: Vec::new(),
+            decided: Vec::new(),
             days: Vec::new(),
             workshop: Workshop::default(),
             terminal: Terminal::default(),
@@ -498,6 +504,9 @@ pub struct Live {
     /// The command for making plugins is being put into the coding tools, or
     /// taken out of them.
     pub fitting: bool,
+    /// Whether this computer can film and draw content, and whether an image
+    /// model can be asked for a picture.
+    pub able: [bool; 2],
 }
 /// What a coding tool said it understood, while it is still drawing.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize)]
@@ -723,6 +732,11 @@ pub enum Action {
     Promo {
         id: u64,
         change: promo::Change,
+    },
+    /// This week's proposals, and what is made of them.
+    Content {
+        id: u64,
+        change: content::Change,
     },
     Compare {
         id: u64,
@@ -1074,6 +1088,7 @@ impl Store {
                     k.helpers.clear();
                 } else {
                     s.turns.retain(|t| t.at >= oldest);
+                    history::fade(&mut s.turns, now);
                     s.hours
                         .retain(|(hour, _)| hour.saturating_add(3600) > oldest);
                     if s.recap_at < oldest {
@@ -1446,8 +1461,9 @@ impl Store {
                     for (id, folder) in join.into_iter().take(24) {
                         effect.rescan |= self.group(id, &folder, true, home)?
                     }
-                    if !self.picks.on {
-                        self.picks.agreed = now
+                    if !self.picks.on || self.picks.old() {
+                        self.picks.agreed = now;
+                        self.picks.terms = picks::TERMS
                     }
                     // Asked for again, it starts over.
                     self.picks.tries = 0;
@@ -1524,6 +1540,12 @@ impl Store {
             Action::Promo { id, change } => {
                 let offset = self.offset;
                 self.folder(id)?.promote(change, now, offset)?
+            }
+            Action::Content { id, change } => {
+                let tone = self.style;
+                let f = self.folder(id)?;
+                let tone = f.promo.tone.unwrap_or(tone);
+                f.content(change, now, tone)?
             }
             Action::Compare {
                 id,
@@ -2202,6 +2224,7 @@ impl Store {
                             .collect(),
                         posts: f.posts,
                         week: f.week(now, offset, self.picks.on),
+                        content: f.content.view(now, offset),
                         about: f.about.clone(),
                         part_of: f.part_of,
                         near: near
@@ -2243,10 +2266,12 @@ impl Store {
             picks: PicksView {
                 on: self.picks.on,
                 agreed: self.picks.agreed,
+                old: self.picks.old(),
                 ran: self.picks.ran,
                 none: self.picks.none.clone(),
                 held: self.picks.held,
                 error: self.picks.error.clone(),
+                others: self.others(now, offset),
             },
             board: self.board.view(&facts),
             // Also with no such plugin on a board: the market shows how one
@@ -2461,16 +2486,20 @@ pub struct NearView {
     pub inside: bool,
     pub on: bool,
 }
-/// How the daily look for something worth posting stands.
+/// How the weekly look for content stands.
 #[derive(Clone, Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct PicksView {
     pub on: bool,
     pub agreed: i64,
+    /// What is passed on changed since: they are asked again.
+    pub old: bool,
     pub ran: i64,
     pub none: String,
     pub held: u8,
     pub error: String,
+    /// Others may still be asked for this week.
+    pub others: bool,
 }
 #[derive(Clone, Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -2487,6 +2516,8 @@ pub struct ProjectView {
     pub posts: bool,
     /// How it stands this week: the post, one answer and the replies.
     pub week: promo::View,
+    /// This week's proposals and what was made.
+    pub content: content::View,
     pub about: String,
     /// The product this repository counts to, or 0.
     pub part_of: u64,

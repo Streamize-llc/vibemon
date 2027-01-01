@@ -2,7 +2,7 @@
   "$schema": "../node_modules/@tauri-apps/cli/config.schema.json",
   "productName": "VibeMon",
   "identifier": "com.vibemon.crew",
-  "version": "0.10.1",
+  "version": "0.11.1",
   "build": {
     "beforeDevCommand": "npm run dev",
     "devUrl": "http://127.0.0.1:1420",
@@ -53,8 +53,8 @@
       }
     ],
     "security": {
-      "csp": "default-src 'self'; frame-src tile: http://tile.localhost; object-src 'none'; base-uri 'none'; form-action 'none'; connect-src 'self' ipc: http://ipc.localhost; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; script-src 'self'",
-      "devCsp": "default-src 'self'; frame-src tile: http://tile.localhost; connect-src 'self' ipc: http://ipc.localhost ws://127.0.0.1:1420; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; script-src 'self' 'unsafe-inline'",
+      "csp": "default-src 'self'; frame-src tile: http://tile.localhost; object-src 'none'; base-uri 'none'; form-action 'none'; connect-src 'self' ipc: http://ipc.localhost; img-src 'self' data: blob: made: http://made.localhost; media-src made: http://made.localhost; style-src 'self' 'unsafe-inline'; font-src 'self' data:; script-src 'self'",
+      "devCsp": "default-src 'self'; frame-src tile: http://tile.localhost; connect-src 'self' ipc: http://ipc.localhost ws://127.0.0.1:1420; img-src 'self' data: blob: made: http://made.localhost; media-src made: http://made.localhost; style-src 'self' 'unsafe-inline'; font-src 'self' data:; script-src 'self' 'unsafe-inline'",
       "capabilities": [
         "main"
       ]

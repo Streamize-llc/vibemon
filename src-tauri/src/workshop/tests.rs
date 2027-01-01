@@ -231,7 +231,7 @@ fn the_helper_lists_its_tools_and_says_when_the_app_is_closed() {
         calls.borrow_mut().push(call.clone());
         (call.tool == "plugin_guide").then(|| Answer {
             text: "rules".into(),
-            pictures: vec!["AAAA".into()],
+            pictures: vec!["iVBORw0KAAAA".into(), "/9j/4AAQ".into()],
             failed: false,
         })
     })
@@ -245,7 +245,7 @@ fn the_helper_lists_its_tools_and_says_when_the_app_is_closed() {
     assert_eq!(rows[0]["result"]["serverInfo"]["name"], NAME);
     assert!(rows[0]["result"]["instructions"].is_string());
     let tools = rows[1]["result"]["tools"].as_array().unwrap();
-    assert_eq!(tools.len(), 4);
+    assert_eq!(tools.len(), 4 + crate::content::TOOLS.len());
     assert!(tools
         .iter()
         .all(|t| t["annotations"]["destructiveHint"] == false));
@@ -255,6 +255,8 @@ fn the_helper_lists_its_tools_and_says_when_the_app_is_closed() {
         .unwrap()
         .contains("open VibeMon"));
     assert_eq!(rows[3]["result"]["content"][1]["type"], "image");
+    let kinds = [1, 2].map(|n| rows[3]["result"]["content"][n]["mimeType"].clone());
+    assert_eq!(kinds, ["image/png", "image/jpeg"]);
     assert_eq!(rows[4]["error"]["code"], -32602);
     let calls = calls.into_inner();
     assert_eq!(calls.len(), 2);

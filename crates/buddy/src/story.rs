@@ -32,6 +32,9 @@ macro_rules! matches_text {
 
 // i18n-ok-start: patterns recognize source material, not interface strings.
 pub(crate) fn private(line: &str) -> bool {
+    // A product in closed testing may say so.
+    static TESTING: OnceLock<Regex> = OnceLock::new();
+    let line = &*compiled(&TESTING, r"비공개(?:로)?\s*(?:시험|테스트|베타)").replace_all(line, "");
     !clean(line)
         || matches_text!(
             line,
@@ -174,10 +177,12 @@ mod tests {
             "https://example.com 에 있어요.",
             "이번 달 매출이 늘었어요.",
             "MRR is up",
+            "비공개 저장소에 올렸어요.",
         ] {
             assert!(private(bad), "{bad}");
         }
         assert!(!private("영상 한 편이 57초 걸려요."));
+        assert!(!private("지금은 비공개로 시험하고 있어요."));
     }
 
     #[test]

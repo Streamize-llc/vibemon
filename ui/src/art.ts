@@ -48,6 +48,7 @@ export const paths: Record<string, string> = {
   share: 'M12 14V3M7 8l5-5 5 5M4 10v11h16V10',
   search: 'M17 10a7 7 0 11-14 0 7 7 0 0114 0M15 15l6 6',
   threads: 'M20 8C18 0 4 0 4 12c0 12 15 12 16 4C21 9 9 9 9 14c0 4 7 4 7-3 0-5-6-5-7-2',
+  instagram: 'M8 3h8a5 5 0 015 5v8a5 5 0 01-5 5H8a5 5 0 01-5-5V8a5 5 0 015-5zM8 12a4 4 0 108 0 4 4 0 00-8 0M17 7h.01',
   twitter: 'M3 3h5l13 18h-5zM3 21l7-8M14 10l6-7',
   mail: 'M3 5h18v14H3zM3 6l9 7 9-7',
   eye: 'M2 12q10-15 20 0-10 15-20 0M15 12a3 3 0 11-6 0 3 3 0 016 0',

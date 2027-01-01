@@ -30,12 +30,12 @@ export const workshopGroup = () => {
         'workshop:' + (on.length ? 'off' : 'on'),
         'code',
         tr('Use Vibemon in {tool}', { tool: here() }),
-        wait ? tr('Setting up the command…') : tr('Say in the chat what you want to see, and a plugin for your board is drawn.'),
+        wait ? tr('Setting up the command…') : tr('Say in the chat what you want to post, or what you want to see on your board. It is made there.'),
         !!on.length,
         false,
         wait,
       ) + on.map((i) => row('copyCommand:' + i, 'copy', `<code>${typed[i]}</code>`, names[i], tr('Copy'))).join(''),
-    ) + (on.length ? notice(tr('Type what you want to see after it, or handoff to sum up the session. Conversations that were already open need to be started again.')) : '')
+    ) + (on.length ? notice(tr('Type after it what you want to post or to see, or handoff to sum up the session. Conversations that were already open need to be started again.')) : '')
   )
 }
 /** The same offer where a plugin is started. */
@@ -65,7 +65,7 @@ export const commandOn = () => ready().length > 0
  * it says what is added, and to what. */
 export const comes = () =>
   notice(
-    tr('One word to remember: {make} in {tool} makes a plugin, and {show} in a terminal shows them. Both are added when setup is done. Each has a switch in Settings.', {
+    tr('One word to remember: {make} in {tool} makes what you ask for, a video to post or a plugin. {show} in a terminal shows your plugins. Both are added when setup is done. Each has a switch in Settings.', {
       make: `<code>${typed[S.R.live.writers?.[0] || !S.R.live.writers?.[1] ? 0 : 1]}</code>`,
       tool: here(),
       show: '<code>vibemon</code>',
@@ -75,7 +75,7 @@ export const comes = () =>
 /** They were added just now. */
 export function greeted(c: Controller) {
   const [i] = ready()
-  if (i !== undefined) c.toast(tr('Type {command} in {tool} and what you want to see. You can switch it off in Settings.', { command: typed[i], tool: names[i] }))
+  if (i !== undefined) c.toast(tr('Type {command} in {tool} and what you want to post or to see. You can switch it off in Settings.', { command: typed[i], tool: names[i] }))
   else if (S.R.settings.terminal.on) c.toast(tr('Type vibemon in a terminal to see your plugins. You can switch it off in Settings.'))
 }
 export function workshopAct(c: Controller, k: string, arg: string) {

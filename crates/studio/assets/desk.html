@@ -1,0 +1,158 @@
+<!doctype html><meta charset="utf-8"><title>desk</title>
+<script>
+const bytes = (text) => Uint8Array.from(atob(text), (c) => c.charCodeAt(0))
+const text = (data) => {
+  let out = ''
+  for (let i = 0; i < data.length; i += 32768) out += String.fromCharCode(...data.subarray(i, i + 32768))
+  return btoa(out)
+}
+const open = (b64) => createImageBitmap(new Blob([bytes(b64)]))
+
+// ---- a sheet of small pictures, and how much each differs from the last ----
+let cells = []
+let last = null
+const small = new OffscreenCanvas(24, 24).getContext('2d', { willReadFrequently: true })
+async function put(b64, label, keep) {
+  const map = await open(b64)
+  small.drawImage(map, 0, 0, 24, 24)
+  const now = small.getImageData(0, 0, 24, 24).data
+  let [most, least, moved] = [0, 255, 0]
+  for (let i = 0; i < now.length; i++) {
+    if (i % 4 === 3) continue
+    most = Math.max(most, now[i])
+    least = Math.min(least, now[i])
+    if (last) moved = Math.max(moved, Math.abs(now[i] - last[i]))
+  }
+  last = now
+  if (keep) cells.push({ map, label })
+  else map.close()
+  return { flat: most - least < 7, moved }
+}
+async function sheet(across, wide) {
+  const gap = 10
+  const { width, height } = cells[0].map
+  const w = Math.floor((wide - gap * (across + 1)) / across)
+  const h = Math.round((w * height) / width)
+  const down = Math.ceil(cells.length / across)
+  const canvas = new OffscreenCanvas(wide, down * (h + 30) + gap)
+  const ctx = canvas.getContext('2d')
+  ctx.fillStyle = '#808080'
+  ctx.fillRect(0, 0, canvas.width, canvas.height)
+  ctx.imageSmoothingQuality = 'high'
+  ctx.font = '600 17px sans-serif'
+  cells.forEach(({ map, label }, i) => {
+    const x = gap + (i % across) * (w + gap)
+    const y = Math.floor(i / across) * (h + 30)
+    ctx.fillStyle = '#fff'
+    ctx.fillText(label, x, y + 21)
+    ctx.drawImage(map, x, y + 30, w, h)
+    map.close()
+  })
+  cells = []
+  last = null
+  const blob = await canvas.convertToBlob({ type: 'image/png' })
+  return text(new Uint8Array(await blob.arrayBuffer()))
+}
+
+// One picture, made small enough to keep.
+async function shrink(b64, wide) {
+  const map = await open(b64)
+  const w = Math.min(wide, map.width)
+  const canvas = new OffscreenCanvas(w, Math.round((w * map.height) / map.width))
+  const ctx = canvas.getContext('2d')
+  ctx.fillStyle = '#fff'
+  ctx.fillRect(0, 0, canvas.width, canvas.height)
+  ctx.imageSmoothingQuality = 'high'
+  ctx.drawImage(map, 0, 0, canvas.width, canvas.height)
+  map.close()
+  const blob = await canvas.convertToBlob({ type: 'image/jpeg', quality: 0.86 })
+  return text(new Uint8Array(await blob.arrayBuffer()))
+}
+
+// ---- pictures one after another into H.264 ----
+let film
+async function begin(width, height, fps, bitrate, mode) {
+  const codecs = ['avc1.640028', 'avc1.4d0028', 'avc1.64002a', 'avc1.42e028']
+  let how
+  for (const codec of codecs) {
+    const want = { codec, width, height, framerate: fps, bitrate, bitrateMode: 'variable', latencyMode: mode, avc: { format: 'avc' } }
+    if (globalThis.VideoEncoder && (await VideoEncoder.isConfigSupported(want).catch(() => null))?.supported) {
+      how = want
+      break
+    }
+  }
+  if (!how) return { none: true }
+  film = { parts: [], sizes: [], keys: [], setup: '', n: 0, fps, last: -1, space: null }
+  film.encoder = new VideoEncoder({
+    output: (chunk, meta) => {
+      const d = meta?.decoderConfig
+      if (d?.description) film.setup = text(new Uint8Array(ArrayBuffer.isView(d.description) ? d.description.buffer.slice(d.description.byteOffset, d.description.byteOffset + d.description.byteLength) : d.description))
+      if (d?.colorSpace) film.space = d.colorSpace
+      if (chunk.timestamp <= film.last) film.broke = Error('order')
+      film.last = chunk.timestamp
+      const data = new Uint8Array(chunk.byteLength)
+      chunk.copyTo(data)
+      if (chunk.type === 'key') film.keys.push(film.sizes.length)
+      film.sizes.push(data.length)
+      film.parts.push(data)
+    },
+    error: (e) => (film.broke = e),
+  })
+  film.encoder.configure(how)
+  film.canvas = new OffscreenCanvas(width, height)
+  film.ctx = film.canvas.getContext('2d', { alpha: false, desynchronized: false })
+  return { codec: how.codec }
+}
+async function add(b64) {
+  if (film.broke) throw film.broke
+  const map = await open(b64)
+  film.ctx.drawImage(map, 0, 0, film.canvas.width, film.canvas.height)
+  map.close()
+  const at = Math.round((film.n * 1e6) / film.fps)
+  const frame = new VideoFrame(film.canvas, { timestamp: at, duration: Math.round(1e6 / film.fps) })
+  film.encoder.encode(frame, { keyFrame: film.n % (film.fps * 2) === 0 })
+  frame.close()
+  film.n++
+  while (film.encoder.encodeQueueSize > 6) await new Promise((r) => film.encoder.addEventListener('dequeue', r, { once: true }))
+}
+async function end() {
+  await film.encoder.flush()
+  if (film.broke) throw film.broke
+  film.encoder.close()
+  const whole = new Uint8Array(film.parts.reduce((n, p) => n + p.length, 0))
+  film.parts.reduce((at, p) => (whole.set(p, at), at + p.length), 0)
+  film.whole = whole
+  film.parts = []
+  return { sizes: film.sizes, keys: film.keys, setup: film.setup, size: whole.length, matrix: film.space?.matrix ?? null, primaries: film.space?.primaries ?? null, transfer: film.space?.transfer ?? null, full: film.space?.fullRange ?? null }
+}
+const part = (at, size) => text(film.whole.subarray(at, at + size))
+
+// ---- a recording the person made, taken apart into pictures ----
+let tape
+async function thread(address) {
+  const blob = await (await fetch(address)).blob()
+  tape = document.createElement('video')
+  tape.muted = true
+  tape.src = URL.createObjectURL(blob)
+  await new Promise((done, fail) => {
+    tape.onloadeddata = done
+    tape.onerror = () => fail(Error('This recording cannot be played here. MP4 with H.264 always works.'))
+  })
+  if (!Number.isFinite(tape.duration)) {
+    tape.currentTime = 1e7
+    await new Promise((done) => (tape.onseeked = done))
+  }
+  return { seconds: tape.duration, width: tape.videoWidth, height: tape.videoHeight }
+}
+async function still(at, wide) {
+  await new Promise((done) => {
+    tape.onseeked = done
+    tape.currentTime = at
+  })
+  const w = Math.min(wide, tape.videoWidth)
+  const canvas = new OffscreenCanvas(w, Math.round((w * tape.videoHeight) / tape.videoWidth))
+  canvas.getContext('2d').drawImage(tape, 0, 0, canvas.width, canvas.height)
+  const blob = await canvas.convertToBlob({ type: 'image/jpeg', quality: 0.92 })
+  return text(new Uint8Array(await blob.arrayBuffer()))
+}
+</script>

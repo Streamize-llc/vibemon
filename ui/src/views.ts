@@ -64,9 +64,10 @@ import { accountOf, accountRow, accountSub, linked, signedIn, socialPage } from 
 import type { Event, Idea, Now, Project, Tests } from './types'
 
 const pageTitles = (): Record<string, string> => ({
-  home: tr('This week'),
+  content: tr('Content'),
+  home: tr('Text posts'),
   edit: tr('Edit draft'),
-  finding: tr('Post settings'),
+  finding: tr('Product settings'),
   queue: tr('What went out'),
   channels: tr('Social accounts'),
   approval: tr('Review before posting'),
@@ -504,9 +505,10 @@ export const checkMetric = (p: Project) => {
 }
 const postLinks = () =>
   catLinks(tr('Content'), [
-    [tr('This week'), 'home', 'draft'],
+    [tr('Content'), 'content', 'spark'],
+    [tr('Text posts'), 'home', 'draft'],
     [tr('What went out'), 'queue', 'calendar'],
-    [tr('Post settings'), 'finding', 'edit'],
+    [tr('Product settings'), 'finding', 'edit'],
     [tr('Social accounts'), 'channels', 'link'],
   ])
 const deskLinks = () =>
@@ -602,7 +604,7 @@ const settingsRows = () =>
     [tr('Manage data'), 'privacy', 'shield'],
     [tr('Vibemon account'), 'channels', 'person', accountSub()],
     [tr('Social accounts'), 'channels', 'link'],
-    [tr('Post settings'), 'finding', 'edit'],
+    [tr('Product settings'), 'finding', 'edit'],
     [tr('MCP connection'), 'mcp', 'link'],
   ]) +
   catLinks(tr('Account'), [
@@ -986,7 +988,7 @@ function page(v: View): Page {
           : note(
               syncing
                 ? tr(
-                    'Projects you turn on below go to your phone as a masked summary, with the sessions open in them now, this week’s post and a picture of your board counted from them. Everything else stays on this {machine}.',
+                    'Projects you turn on below go to your phone as a masked summary, with the sessions open in them now, this week’s proposals, pieces and post, and a picture of your board counted from them. Everything else stays on this {machine}.',
                     { machine: m },
                   )
                 : tr('Turn on a project below to see it on your phone. Until then, nothing is sent.'),

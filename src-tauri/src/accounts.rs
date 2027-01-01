@@ -91,6 +91,24 @@ pub fn places(roots: &Roots, ours: &Path, have: [bool; 2]) -> Vec<Place> {
     out
 }
 
+/// The accounts to write with, best first: the one chosen for making things,
+/// those known to be signed in, those nobody asked about, and last the ones
+/// that were signed out or have nothing left. Asking a tool who is signed in
+/// can take most of a minute, so nobody is asked here: the next one is tried
+/// when a tool says it is signed out.
+pub fn in_turn(mut places: Vec<Place>, chosen: &str, known: &[Account]) -> Vec<Place> {
+    places.sort_by_key(|p| {
+        let row = known.iter().find(|r| r.id == p.id);
+        let rank = match row {
+            Some(r) if r.ready() => 0,
+            Some(r) if r.state != State::Checking => 2,
+            _ => 1,
+        };
+        (rank.max(1) == 2, p.id != chosen, rank)
+    });
+    places
+}
+
 /// A new folder for one more account of a tool.
 pub fn room(ours: &Path, tool: Writer, now: i64) -> Result<Place, String> {
     let dir = ours.join(format!("{}-{now}", tool.key()));
@@ -438,6 +456,43 @@ mod tests {
         // Without the program there is nobody to ask.
         assert_eq!(places(&roots, home, [false, true]).len(), 1);
         assert!(rows.iter().all(|r| buddy::board::named(&r.id)));
+    }
+
+    #[test]
+    fn writing_tries_the_accounts_that_can_first() {
+        let place = |id: &str| Place {
+            id: id.into(),
+            tool: Writer::Claude,
+            dir: (id != "own").then(|| PathBuf::from(id)),
+            notes: PathBuf::new(),
+        };
+        let row = |id: &str, state, left| Account {
+            id: id.into(),
+            state,
+            left,
+            ..Account::default()
+        };
+        let order = |chosen: &str, known: &[Account]| {
+            let all = ["own", "second", "third"].map(place).to_vec();
+            let ids: Vec<String> = in_turn(all, chosen, known)
+                .into_iter()
+                .map(|p| p.id)
+                .collect();
+            ids.join(" ")
+        };
+        let (is_in, out) = (State::In, State::Out);
+        assert_eq!(order("", &[]), "own second third");
+        assert_eq!(order("third", &[]), "third own second");
+        // Signed out of the tool's own folder, signed in to another one.
+        let known = [row("own", out, None), row("second", is_in, Some(40))];
+        assert_eq!(order("", &known), "second third own");
+        // The chosen one waits its turn when it has nothing left.
+        let known = [row("second", is_in, Some(0)), row("third", is_in, None)];
+        assert_eq!(order("second", &known), "third own second");
+        assert_eq!(
+            order("", &[row("second", State::Checking, None)]),
+            "own second third"
+        );
     }
 
     #[test]

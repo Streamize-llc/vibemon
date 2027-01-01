@@ -408,7 +408,7 @@ function settingsBody(section: string) {
           tr('Social accounts'),
           row('channels', 'link', tr('Manage connections'), 'Tellscene') +
             row('queue', 'calendar', tr('What went out')) +
-            row('finding', 'pen', tr('Post settings')),
+            row('finding', 'pen', tr('Product settings')),
         )
       )
     case 'privacy':
@@ -471,5 +471,5 @@ export function settings(v: View) {
   const list = preferences(),
     [key, name, ic] = list.find(([k]) => k === v.idx) || list[0]
   const nav = list.map(([k, t, i]) => B(I(i) + t, 'pref:' + k, k === key ? 'active' : '')).join('')
-  return `<div class="shell"><aside class="setnav" data-drag>${logo}<h2>${tr('Settings')}</h2><nav>${nav}</nav>${cta('board', I('left') + tr('Back to home'), false, 'pale')}</aside><section class="page"><div class="pageHead" data-drag>${icon('back', 'left', tr('Back'))}<span>${tr('Settings')}</span>${S.R.settings.paused ? chip(tr('Reading paused')) : ''}</div><main class="plane settingsPane"><div class="narrow"><div class="settTitle"><i class="prefIcon">${I(ic)}</i><h1>${name}</h1></div>${settingsBody(key)}</div></main></section></div>`
+  return `<div class="shell"><aside class="setnav" data-drag>${logo}<h2>${tr('Settings')}</h2><nav>${nav}</nav>${cta('content', I('left') + tr('Back to home'), false, 'pale')}</aside><section class="page"><div class="pageHead" data-drag>${icon('back', 'left', tr('Back'))}<span>${tr('Settings')}</span>${S.R.settings.paused ? chip(tr('Reading paused')) : ''}</div><main class="plane settingsPane"><div class="narrow"><div class="settTitle"><i class="prefIcon">${I(ic)}</i><h1>${name}</h1></div>${settingsBody(key)}</div></main></section></div>`
 }

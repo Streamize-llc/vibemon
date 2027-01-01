@@ -1,5 +1,32 @@
 # Changelog
 
+## 0.11.1 · 2027-01-02
+
+From drafts to finished content: Vibemon now proposes what could bring new people to your product, and your own Claude Code or Codex makes it, as a video, a picture or cards.
+
+**Content**
+
+- The first page is **Content**. Every Monday it shows three proposals over all your products, each with its cover, who it is for and why somebody would send it on.
+- Choose one and press **Make it**. Your own Claude Code or Codex opens in the product's folder, films the real product, draws the rest and puts the file together. You can watch it and keep working.
+- Look at it to the end, ask for a change in your own words, and post it yourself. Vibemon saves the file, copies the words and opens the page for posting. Nothing is posted without you.
+- Connect Threads on the same page, where you post, without going to Settings first.
+- Say how far it went, and the next proposals lean on that. A form that failed twice is left out.
+- Each piece has an address of its own for your product, so your site’s statistics can tell who came from it. Write the number down, and a form that brings people counts for more than one that is only seen.
+- New comments under your own pieces come first, before looking for strangers to answer.
+- Every number in a piece names where it is from, or the piece cannot be finished. A picture an image model drew says so.
+- Ask for one at any time: `/vibemon` in Claude Code or `$vibemon` in Codex, and what you want to post.
+- It needs Chrome, Edge, Brave or Chromium on the computer, and uses it without opening a window.
+- Ideas are looked for once a week instead of once a day, in one run for up to three products. This hands over more than before, so you are asked again before it starts.
+- **My board** is the second page now, and everything on it is as it was.
+
+**Posts**
+
+- Writing uses an account that is signed in. If you keep Claude Code or Codex in more than one folder, Vibemon only tried the usual one before and said you were not signed in.
+- A long session is read further back, up to 60 of the last week's requests. Only its last eight were read before.
+- Introductions follow the newest notes and your recent work, not a plan from months ago.
+- Posts no longer tell a plan as if it were done, and answers no longer claim an experience you did not have.
+- A post that says 3D, SHA-256 or "in closed testing" is no longer thrown away as an unproven number or a secret.
+
 ## 0.10.1 · 2027-01-01
 
 Everything new in 0.10.0, listed below, and one fix.

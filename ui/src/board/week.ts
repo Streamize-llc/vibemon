@@ -6,10 +6,11 @@ import { hiddenCandidate } from '../buddy/start'
 import { postUnits } from '../buddy/postUnits'
 import { lang, tr, trn } from '../i18n'
 import { B, E, S, channels, dayOf, logoNet, machine, stamp, toneOptions, weekday, when, type View } from '../kit'
-import { accountOf, lastPost, linked, postWhy, readingLine, refusedPosts, signedIn, stateNames } from '../social'
+import { accountOf, lastPost, linked, ofPiece, postWhy, readingLine, refusedPosts, signedIn, stateNames } from '../social'
 import type { Idea, Project, Stand } from '../types'
 import { coverSVG, handOf, proj, ringState } from '../views'
 import { critter, icon } from './art'
+import { consent, talkList, talks } from './content'
 import { boardShell, gold, info, pale, pressed, segment, small, switchRow, tint } from './shell'
 import { U, products } from './state'
 
@@ -320,6 +321,8 @@ function answering(v: View, p: Project) {
   const busy = U.answering === p.id
   const other = !!S.R.live.writing || S.R.live.picking || !!U.answering
   const ready = post.trim().length >= 10
+  // People who wrote under a piece of this product come before strangers.
+  const own = talks().filter((t) => t.p.id === p.id)
   const find = `<div class="wkSpots">${spots
     .map((s, i) =>
       B(
@@ -332,7 +335,11 @@ function answering(v: View, p: Project) {
     )
     .join('')}</div>`
   return frame(v, p, {
-    body: `${lead(
+    body: `${
+      own.length
+        ? `${lead(tr('Answer people who wrote to you first'), tr('Copy what they wrote and paste it below for a draft.'))}${talkList(own, false)}`
+        : ''
+    }${lead(
       tr('Find someone who is asking'),
       p.week.search.length
         ? tr('The words are filled in. A press opens the newest posts in your browser.')
@@ -405,7 +412,7 @@ function finished(v: View, p: Project) {
   const rest = w.skipped && !w.posted
   const other = nextProduct(p)
   return frame(v, p, {
-    body: `<div class="wkDone"><div><h2>${rest ? tr('{name} rests this week', { name: E(p.name) }) : tr('{name} is done for this week', { name: E(p.name) })}</h2><p>${S.R.picks.on ? tr('The next post is written next week. Until then, just build.') : tr('Until next week, just build.')}</p></div>${walk}</div>${
+    body: `<div class="wkDone"><div><h2>${rest ? tr('{name} rests this week', { name: E(p.name) }) : tr('{name} is done for this week', { name: E(p.name) })}</h2><p>${S.R.picks.on ? tr('The next ideas come on Monday. Until then, just build.') : tr('Until next week, just build.')}</p></div>${walk}</div>${
       w.sent.length
         ? `${h2(tr('What went out'), w.sent.length > 3 ? small(tr('See all'), 'queue:' + p.id) : '')}<div>${w.sent
             .slice(0, 3)
@@ -422,52 +429,29 @@ function finished(v: View, p: Project) {
 }
 /** No post to show, and why. */
 function empty(v: View, p: Project) {
-  const k = S.R.picks
-  const reading = S.R.live.picking || S.R.live.writing === p.id
-  // Read, and nothing in it was worth a post.
-  const quiet = !reading && k.on && !k.error && p.week.read > 0
-  const again = (word: string) => gold(word, 'wkLook', S.R.live.scanning || reading, 'md')
+  const reading = S.R.live.writing === p.id
+  const offers = p.content.offers.filter((o) => !o.no && !o.piece).length
   const box = (title: string, line: string, act = '', cl = '') =>
     `<div class="wkQuiet ${cl}" role="status">${critter('#211e19', cl ? 0 : -1)}<div><h2>${title}</h2><p>${line}</p>${act ? `<div class="ends start">${act}</div>` : ''}</div></div>`
   const said = reading
-    ? box(tr('Reading this week’s work'), tr('It takes about a minute. You can keep working.'), '', 'busy')
-    : !k.on
-      ? box(tr('Reading is off'), tr('Turn it on and AI looks once a day for something worth a post.'), gold(tr('Turn it on'), 'pickOn', !S.R.settings.engine, 'md'))
-      : k.error
-        ? box(tr('Couldn’t look for a post'), E(k.error), again(tr('Try again')))
-        : !p.week.read
-          ? box(tr('Not read yet'), tr('It reads the past week once a day, when there is new work.'), again(tr('Look now')))
-          : box(
-              tr('Better not to post this week’s work'),
-              [E(p.week.none) || tr('There was nothing people outside would want to read.'), heldLine(k.held)].filter(Boolean).join(' '),
-            )
+    ? box(tr('Writing the post'), tr('It takes about 30 seconds. You can keep working.'), '', 'busy')
+    : box(
+        tr('No text post on the editor'),
+        offers
+          ? trn(offers, 'There is {n} idea for {name} this week. Text is one of the forms it can take.', 'There are {n} ideas for {name} this week. Text is one of the forms they can take.', { name: E(p.name) })
+          : tr('The week’s ideas are on the Content page. Text is one of the forms they can take.'),
+        gold(tr('See this week’s ideas'), 'content', false, 'md'),
+      )
   const rows: [string, string, string, string][] = [
     [I('bubble'), tr('Answer one person'), tr('Five minutes is enough'), pale(tr('Find someone'), 'wkStep:reply', false, 'sm')],
-    [
-      I('clock'),
-      tr('Look at earlier work'),
-      tr('There may be a story you never told'),
-      pale(tr('Find one'), 'wkEarlier', reading || !k.on || S.R.live.scanning, 'sm'),
-    ],
     [I('pen'), tr('Write my own'), tr('When there is something you want to say'), pale(tr('Write'), 'blankPost', false, 'sm')],
   ]
   return frame(v, p, {
     body: `${said}${reading ? '' : `${h2(tr('What you can do instead'))}<div>${rows.map(([a, t, s, b]) => row(a, t, s, b)).join('')}</div>`}`,
-    side: steps(p, quiet ? 'reply' : 'post', {
-      post: reading ? tr('Looking for one') : quiet ? tr('Resting this week') : tr('Nothing to post yet'),
-      reply: quiet ? tr('Better than a post now') : undefined,
-    }) + soFar(p),
+    side: steps(p, 'post', { post: reading ? tr('Being written') : tr('Nothing to post yet') }) + soFar(p),
     left: reading ? '' : skipIt(),
   })
 }
-const heldLine = (n: number) =>
-  n
-    ? trn(
-        n,
-        '{n} idea was left out because the record didn’t back it up.',
-        '{n} ideas were left out because the record didn’t back them up.',
-      )
-    : ''
 
 // ---- the week something came out ------------------------------------------------
 
@@ -546,7 +530,7 @@ function candidates() {
   }))
   return rank.sort((a, b) => Number(a.many) - Number(b.many) || b.f.last - a.f.last)
 }
-const engines = () =>
+export const engines = () =>
   segment(
     tr('Which AI reads and writes'),
     ['Claude Code', 'Codex'].map((n, i) => [
@@ -555,7 +539,7 @@ const engines = () =>
       S.R.settings.engine === i + 1,
     ]),
   )
-function chooser(v: View, ticked: string[]) {
+export function chooser(v: View, ticked: string[]) {
   const all = candidates()
   const few = 8
   const shown = U.every ? all : all.filter(({ f }, i) => i < few || ticked.includes(f.id))
@@ -575,13 +559,13 @@ function chooser(v: View, ticked: string[]) {
   const can = S.R.live.writers.some(Boolean)
   return boardShell(
     v,
-    `<section class="page tab weekly"><div class="wkLead big"><h1>${tr('Which products do you want to tell people about?')}</h1><p>${tr('These are the projects worked on at this {machine}. AI reads the ones you choose and writes what each one is.', { machine: machine() })}</p></div><div class="pickCards">${
+    `<section class="page tab weekly"><div class="wkLead big"><h1>${tr('Which products do you want to tell people about?')}</h1><p>${tr('These are the projects worked on at this {machine}. AI says what each one is, and brings three ideas for content every Monday.', { machine: machine() })}</p></div><div class="pickCards">${
       shown.map(card).join('') ||
       `<div class="infoBox none">${S.R.live.scanning ? tr('Looking for session history…') : tr('No folders with recent work were found.')}</div>`
     }</div><div class="ends start">${shown.length < all.length ? pale(tr('Show all {n}', { n: all.length }), 'postEvery', false, 'md') : ''}${pale(I('folder') + tr('Find another project'), 'addFolder', false, 'md')}</div>${
       agreed
         ? ''
-        : `<div class="wkAgree"><div><b>${tr('Which AI reads and writes')}</b>${engines()}${can ? '' : `<small>${tr('Install Claude Code or Codex and sign in once, then come back.')}</small>`}</div><p>${tr('When you start, the AI you chose gets the notes of these projects, such as README and CLAUDE.md, and what you asked for and what came of it in the last seven days, once a day when there is new work. Paths, e-mail addresses and keys are hidden first. It never gets code or raw sessions, it runs on your own account, and you can stop it any time.')}</p>${text(tr('Start without AI and write my own'), 'wkOwnOnly')}</div>`
+        : `<div class="wkAgree"><div><b>${tr('Which AI looks for them and makes them')}</b>${engines()}${can ? '' : `<small>${tr('Install Claude Code or Codex and sign in once, then come back.')}</small>`}</div><p>${tr('When you start, it also reads the notes of these projects once, such as README and CLAUDE.md, to say what each one is.')} ${consent()}</p>${text(tr('Start without AI and write my own'), 'wkOwnOnly')}</div>`
     }</section>`,
     {
       name: tr('Choose products'),
@@ -619,12 +603,12 @@ function sheet(v: View, p: Project) {
   const avoid = U.avoid[p.id] ?? w.avoid
   const k = S.R.picks
   const state = S.R.live.picking
-    ? tr('Reading this week’s work…')
+    ? tr('Looking for this week’s ideas…')
     : k.error
       ? E(k.error)
       : w.read
         ? tr('Last read {when}', { when: when(w.read) })
-        : tr('It reads once a day, and only when there is new work.')
+        : tr('It looks every Monday morning.')
   return boardShell(
     v,
     `<section class="page tab weekly">${text(icon('prev', 14, 2) + tr('Back to this week'), 'home:' + p.id)}<h1>${tr('{name} settings', { name })}</h1><div class="setSheet">${line(
@@ -681,8 +665,8 @@ function sheet(v: View, p: Project) {
       tr('Separate them with commas.'),
     )}${line(
       tr('AI that reads and writes'),
-      `${engines()}${switchRow(tr('Look for a post once a day'), k.on ? 'pickOff' : 'pickOn', k.on, state, !k.on && (!set.engine || !p.about))}${k.on && p.about ? small(tr('Read it now'), 'wkLook:' + p.id) : ''}`,
-      tr('It gets your requests of the last seven days, what the tool reported and what is on this sheet. Paths, e-mail addresses and keys are hidden first, and code and raw sessions are never sent.'),
+      `${engines()}${switchRow(tr('Look for three ideas every Monday'), k.on ? 'pickOff' : 'pickOn', k.on, state, !k.on && (!set.engine || !p.about))}${k.on && p.about ? small(tr('Look for this product now'), 'wkLook:' + p.id) : ''}`,
+      consent(),
     )}${line(
       tr('On my phone'),
       switchRow(
@@ -691,7 +675,7 @@ function sheet(v: View, p: Project) {
         p.sync,
         S.social.account.available && !signedIn()
           ? B(tr('Sign in to Vibemon first'), 'pref:account', 'link')
-          : tr('The post, what is left this week and a summary of the work go to your phone.'),
+          : tr('The proposals, finished pieces, the post, what is left this week and a summary of the work go to your phone.'),
         !p.sync && !signedIn(),
       ),
       tr('What you mark there comes back here within a few minutes.'),
@@ -750,7 +734,7 @@ export function finding(v: View) {
 /** Everything that went out, with what is still on its way. */
 export function sentPage(v: View) {
   const p = productAt(v.p)
-  const list = S.social.posts.filter((x) => ['queued', 'scheduled', 'publishing'].includes(x.state))
+  const list = S.social.posts.filter((x) => !ofPiece(x) && ['queued', 'scheduled', 'publishing'].includes(x.state))
   const rows = (posts: typeof list) => posts
     .map((x) => {
       const ch = x.channel === 'x' ? 0 : 1

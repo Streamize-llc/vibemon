@@ -36,6 +36,8 @@ import { closeNear, watchNear } from './board/nearActions'
 import { join, people, setup, teamList, telling } from './board/teams'
 import { carrySoon, redraw, tellPhone } from './board/share'
 import { aboutOf, choosing, joining, productAt } from './board/week'
+import { contentPage, placeNames } from './board/content'
+import { contentAction, contentTyped } from './board/contentActions'
 import { fitText, openComposer, weekAction, weekTyped } from './board/weekActions'
 import { readAgain, takeReadings } from './board/widget'
 import type { Action, Project, Social } from './types'
@@ -150,6 +152,7 @@ const reason = (e: unknown) => (typeof e === 'string' ? e : e instanceof Error ?
 // ---- screens -------------------------------------------------------------
 
 const boards: Record<string, (v: View) => string> = {
+  content: contentPage,
   board: myBoard,
   market,
   plugin: detail,
@@ -272,6 +275,16 @@ function paint(keep = false) {
   const editor = S.win === 'pop' ? v.page === 'write' : ['home', 'edit'].includes(v.page)
   if (editor && document.hasFocus() && showIdea(proj(v.p)))
     void send({ op: 'opened', id: v.p }, { quiet: true })
+  // Proposals that were looked at are no longer new.
+  if (S.win === 'main' && !sheet && v.page === 'content' && !v.idx && document.hasFocus() && !looked) {
+    const fresh = S.R.projects.filter((p) => p.content.offers.some((o) => !o.seen && !o.no))
+    if (fresh.length) {
+      looked = true
+      void Promise.all(fresh.map((p) => send({ op: 'content', id: p.id, change: { do: 'seen' } }, { quiet: true }))).finally(
+        () => (looked = false),
+      )
+    }
+  }
   // Looking at a new work type result is seeing it, so the sidebar badge goes.
   if (S.win === 'main' && !sheet && v.page.startsWith('persona') && personaNew() && !seeing) {
     seeing = true
@@ -279,6 +292,7 @@ function paint(keep = false) {
   }
 }
 let seeing = false
+let looked = false
 
 function go(k: string, data: Partial<View> = {}, style = 'push') {
   void settle(controller)
@@ -287,7 +301,7 @@ function go(k: string, data: Partial<View> = {}, style = 'push') {
   if (style === 'reset') a.stack = []
   else if (a.cur.page !== k) a.stack.push(a.cur)
   a.fwd = []
-  if (['home', 'finding', 'queue', 'menu', 'write'].includes(k)) {
+  if (['content', 'home', 'finding', 'queue', 'menu', 'write'].includes(k)) {
     U.choose = null
     U.adding = U.passed = false
     data = { ch: S.ch, ...data, p: productAt(data.p ?? S.selected)?.id ?? data.p ?? S.selected }
@@ -310,7 +324,7 @@ function back() {
     return
   }
   void settle(controller)
-  if (!x.stack.length) return S.win === 'pop' ? void shell('hide') : go('board', {}, 'reset')
+  if (!x.stack.length) return S.win === 'pop' ? void shell('hide') : go('content', {}, 'reset')
   x.fwd.push(x.cur)
   x.cur = x.stack.pop() as View
   paint()
@@ -372,7 +386,7 @@ const flags = (key: string) => {
   )[key]
 }
 const expand: Record<string, string> = {
-  menu: 'board',
+  menu: 'content',
   trace: 'sessions',
   handover: 'context',
   status: 'projects',
@@ -430,7 +444,7 @@ export function route(command: string): unknown {
     return
   // Every window with a card on it can have that card read again.
   if (k === 'reread') return void readAgain(arg, arg2, controller, askChat)
-  if (!S.R.live.update.required && weekAction(command, controller)) return
+  if (!S.R.live.update.required && (weekAction(command, controller) || contentAction(command, controller))) return
   if (S.win === 'main' && !S.R.live.update.required) {
     if (k.startsWith('cm')) return void channelAction(command, controller)
     if (boardAction(command, controller) || dispatch(command, controller)) return
@@ -542,12 +556,12 @@ export function route(command: string): unknown {
         { op: 'finish' },
         {
           keep: false,
-          msg: tr('Your board is ready. It is also under the Vibemon icon in the menu bar.'),
+          msg: tr('Ready. Choose a product and the first ideas come right away.'),
         },
       ).then((ok) => {
         S.overlay = !ok
         U.openedAt = S.R.now
-        go('board', {}, 'reset')
+        go('content', {}, 'reset')
       })
     case 'restart':
       S.overlay = true
@@ -706,7 +720,7 @@ export function route(command: string): unknown {
           if (!(await send({ op: 'about', id: x.id, text }, { quiet: true }))) return
           delete U.about[x.id]
         }
-        await send({ op: 'picks', on: true, join: joining() }, { msg: tr('It’s on. The first look takes about a minute.') })
+        await send({ op: 'picks', on: true, join: joining() }, { msg: tr('It’s on. The first three ideas take one or two minutes.') })
       })()
     case 'pickOff':
       return void send(
@@ -722,7 +736,7 @@ export function route(command: string): unknown {
       U.every = true
       return paint(true)
     case 'postProjects':
-      go('home')
+      go('content')
       U.choose = S.R.found.filter((f) => f.posts).map((f) => f.id)
       return paint()
     case 'postBack':
@@ -734,7 +748,7 @@ export function route(command: string): unknown {
           if (ok) delete U.about[n]
           paint(true)
           // Said for the first time, so this week can be read for it.
-          if (ok && S.R.picks.on && !proj(n)?.week.read) route('wkLook:' + n)
+          if (ok && S.R.picks.on && !proj(n)?.content.offers.length) route('wkLook:' + n)
         },
       )
     case 'partPick': {
@@ -869,7 +883,7 @@ export function route(command: string): unknown {
         .catch((e) => fall(reason(e)))
     case 'snsUnlinkAsk':
       return confirmAction(
-        tr('Disconnect {channel}?', { channel: arg === 'x' ? 'X' : 'Threads' }),
+        tr('Disconnect {channel}?', { channel: placeNames()[arg] ?? arg }),
         tr('Disconnecting also cancels your scheduled posts.'),
         'snsUnlink:' + arg,
         tr('Disconnect'),
@@ -1001,7 +1015,7 @@ function typed(t: HTMLInputElement | HTMLTextAreaElement) {
   const a = t.closest('[data-pane]') as HTMLElement
   const v = current()
   if (t.closest('.weekly')) fitText(t)
-  if (weekTyped(t)) return
+  if (weekTyped(t) || contentTyped(t, controller)) return
   if (key === 'draft') {
     const p = proj(v.p)
     if (!p) return
@@ -1168,7 +1182,7 @@ export async function start() {
   }
   S.selected = openIdeas()[0]?.[0].id ?? projects()[0]?.id ?? 0
   U.openedAt = S.R.now
-  S.pane = pane(spec(S.win === 'pop' ? 'menu' : 'board'))
+  S.pane = pane(spec(S.win === 'pop' ? 'menu' : 'content'))
   S.overlay = S.R.setup < S.R.done
   paint()
   document.addEventListener('click', (e) => {
@@ -1183,6 +1197,15 @@ export async function start() {
       })
     else route(cmd)
   })
+  // A picture whose file is gone leaves its words, not a torn page.
+  document.addEventListener(
+    'error',
+    (e) => {
+      const t = e.target
+      if (t instanceof HTMLImageElement && t.closest('.ct')) t.classList.add('gone')
+    },
+    true,
+  )
   onPoint(pointed)
   onWant((kind, value) => {
     if (kind === 'copy') return void (value.trim() && copy(value))
@@ -1233,6 +1256,10 @@ export async function start() {
       e.preventDefault()
       return void flushDraft().then(() => route('wkWish'))
     }
+    if (e.key === 'Enter' && (e.target as HTMLElement)?.matches?.('[data-bind=ctWish]')) {
+      e.preventDefault()
+      return route('ctWish:' + (e.target as HTMLElement).dataset.id)
+    }
     if (e.key === 'Enter' && (e.target as HTMLElement)?.matches?.('.formBox input'))
       return route(U.form === 'code' ? 'tCheck' : 'tMake')
     if (layKeys(e, controller)) return
@@ -1271,7 +1298,7 @@ export async function start() {
             pendingDraft = undefined
             S.R = await load()
             S.overlay = S.R.setup < S.R.done
-            S.pane = pane(spec(S.win === 'pop' ? 'menu' : 'board'))
+            S.pane = pane(spec(S.win === 'pop' ? 'menu' : 'content'))
             S.selected = projects()[0]?.id ?? 0
             if (S.win === 'main' && !mustSignIn() && S.R.setup === 0) route('step:1')
             paint()
@@ -1334,7 +1361,7 @@ export async function start() {
     S.sheet = -1
     void load().then((r) => {
       S.R = r
-      route(cmd || 'board')
+      route(cmd || 'content')
     })
   })
   await shell('ready').catch(() => null)

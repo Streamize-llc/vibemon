@@ -1,4 +1,18 @@
 {
+  "0.11.1": {
+    "en": [
+      "Every Monday, three content ideas that could bring new people in",
+      "Pick one, and your own Claude Code or Codex makes the video, picture or cards",
+      "Watch it, change it in words, then post it. Nothing goes up without you",
+      "My board is now the second page, just as you left it"
+    ],
+    "ko": [
+      "월요일마다 제품에 새 사람을 데려올 콘텐츠 3개를 제안해요",
+      "하나를 고르면 내 Claude Code나 Codex가 영상, 그림, 카드로 만들어요",
+      "끝까지 보고 말로 고친 뒤 직접 올려요. 승인 없이는 올라가지 않아요",
+      "내 보드는 두 번째 화면이 됐고 내용은 그대로예요"
+    ]
+  },
   "0.10.1": {
     "en": [
       "Fifteen new plugins drawn with dots, on your board and your phone",

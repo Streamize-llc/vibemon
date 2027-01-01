@@ -6,8 +6,9 @@
 use super::*;
 use crate::{
     accounts::Place,
+    content,
     tools::install::HANDOFF,
-    writer::{setting, Writer},
+    writer::{plain, Writer},
 };
 use buddy::{
     i18n::{self, tr, trf},
@@ -16,12 +17,12 @@ use buddy::{
 use std::{
     fs,
     path::Path,
-    process::{Command, Stdio},
+    process::Stdio,
     time::{Duration, Instant},
 };
 
 /// Goes up when the words below change, so that every place gets the new ones.
-const EDITION: u32 = 2;
+const EDITION: u32 = 3;
 const MARK: &str = "<!-- Written by VibeMon. Switched off in VibeMon, it is deleted. -->";
 /// A tool that starts cold takes seconds. One that hangs is given up.
 const PATIENCE: Duration = Duration::from_secs(45);
@@ -73,15 +74,18 @@ fn skill(spot: &Spot, home: &Path, name: &str) -> PathBuf {
 
 /// The command as the tool reads it.
 fn words(tool: Writer) -> String {
-    let about = tr("Makes a plugin for your VibeMon board from what you want to see. With handoff after it, it sums up this session for whoever goes on.");
-    let hint = tr("what you want to see");
+    let about = tr("Makes a video, a picture or cards that bring new people to your product, or a plugin for your VibeMon board. With handoff after it, it sums up this session for whoever goes on.");
+    let hint = tr("what you want to make");
     let quoted = |text: &str| json!(text).to_string();
     let head = match tool {
         Writer::Claude => format!(
             "name: {COMMAND}\ndescription: {}\nargument-hint: {}\nallowed-tools: {}",
             quoted(about),
             quoted(&format!("[{hint} | handoff]")),
-            TOOLS.map(|t| format!("mcp__{NAME}__{t}")).join(", ")
+            (content::TOOLS.iter().chain(&TOOLS))
+                .map(|t| format!("mcp__{NAME}__{t}"))
+                .collect::<Vec<_>>()
+                .join(", ")
         ),
         Writer::Codex => format!("name: {COMMAND}\ndescription: {}", quoted(about)),
     };
@@ -90,29 +94,13 @@ fn words(tool: Writer) -> String {
         Writer::Codex => ('$', "What they typed is in their message."),
     };
     format!(
-        "---\n{head}\n---\n\n{MARK}\n\nThis is the one command of VibeMon, the app on this computer that shows the person's work on a board. {asked}\n\nDo exactly one of these three.\n\n# They typed nothing after it\n\nSay in their language, in two short lines, what it does: `{sign}{COMMAND}` and what they want to see makes a plugin for their board, with one example of your own, and `{sign}{COMMAND} handoff` sums up this session for whoever goes on. Then wait. Call no tool.\n\n# The first word they typed is handoff\n\n{HANDOFF}\n\n# They typed anything else\n\nThey want a plugin on their board, or a change to one they made. Call plugin_guide of the MCP server \"{NAME}\" now, before anything else, and work the way it says. Read none of their files for this.\n\nIf that server or its tools are missing, tell them in their language: this session was open before the command was added, so start a new one, or VibeMon has to be opened and its switch in the settings turned on again. Do not draw anything in another way.\n"
+        "---\n{head}\n---\n\n{MARK}\n\nThis is the one command of VibeMon, the app on this computer that makes content which brings new people to the person's products and shows their work on a board. {asked}\n\nDo exactly one of these four.\n\n# They typed nothing after it\n\nSay in their language, in three short lines, what it does: `{sign}{COMMAND}` and a video, a picture or cards they want to post makes it from their real product, with one example of your own for this project, `{sign}{COMMAND}` and what they want to see makes a plugin for their board, and `{sign}{COMMAND} handoff` sums up this session for whoever goes on. Then wait. Call no tool.\n\n# The first word they typed is handoff\n\n{HANDOFF}\n\n# They want something to post\n\nA video, a picture, cards, a post, content or marketing for this product or another one, or they name a proposal or a piece that waits in VibeMon. Call content_guide of the MCP server \"{NAME}\" now, before anything else, and work the way it says.\n\n# They typed anything else\n\nThey want a plugin on their board, or a change to one they made. Call plugin_guide of the MCP server \"{NAME}\" now, before anything else, and work the way it says. Read none of their files for this.\n\nIf that server or its tools are missing, tell them in their language: this session was open before the command was added, so start a new one, or VibeMon has to be opened and its switch in the settings turned on again. Do not draw anything in another way.\n"
     )
 }
 
 /// Runs one of the tool's own commands to its end.
 fn run(spot: &Spot, program: &Path, args: &[&str]) -> bool {
-    let mut cmd = setting(tool(spot), program, folder(spot));
-    if cfg!(windows) && program.extension().is_some_and(|e| e == "cmd") {
-        // A path with a space in it only survives when std quotes the line.
-        let mut plain = Command::new(program);
-        for (key, value) in cmd.get_envs() {
-            match value {
-                Some(value) => plain.env(key, value),
-                None => plain.env_remove(key),
-            };
-        }
-        cmd = plain
-    }
-    #[cfg(windows)]
-    {
-        use std::os::windows::process::CommandExt;
-        cmd.creation_flags(0x0800_0000);
-    }
+    let mut cmd = plain(tool(spot), program, folder(spot));
     let child = cmd
         .args(args)
         .current_dir(std::env::temp_dir())

@@ -97,6 +97,23 @@ export const U = {
   passed: false,
   /** Folders ticked as parts of a product before the reading is agreed to. */
   parts: {} as Record<string, boolean>,
+  /** The content pages. */
+  ct: {
+    /** What is being handed to the tool, and the piece whose places are open. */
+    busy: '',
+    posting: '',
+    /** The place that was opened last, as `piece:place`. */
+    opened: '',
+    /** When it is to go out, in the words of the time field. Empty is now. */
+    at: '',
+    saved: [] as string[],
+    /** Typed and not used yet, by piece. */
+    wish: {} as Record<string, string>,
+    caption: {} as Record<string, string>,
+    link: {} as Record<string, string>,
+    count: {} as Record<string, Record<string, string>>,
+    came: {} as Record<string, string>,
+  },
   /** The page about people who code now. */
   near: {
     /** Whose talk is open. Empty leaves it to the page. */

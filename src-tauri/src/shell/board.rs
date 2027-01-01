@@ -184,6 +184,17 @@ pub(super) fn places(app: &AppHandle) -> Result<Vec<Place>> {
     let have = [claude.is_some(), codex.is_some()];
     Ok(accounts::places(&roots, &folder()?, have))
 }
+/// The folders of a tool's accounts to write with, best first. Nothing for the
+/// one the tool uses by itself.
+pub(super) fn accounts_of(app: &AppHandle, tool: Writer) -> Vec<Option<PathBuf>> {
+    let mut places = places(app).unwrap_or_default();
+    places.retain(|p| p.tool == tool);
+    let chosen = access(app, |rt| Ok(rt.store.board.ai.clone())).unwrap_or_default();
+    accounts::in_turn(places, &chosen, &known(app))
+        .into_iter()
+        .map(|p| p.dir)
+        .collect()
+}
 /// Asks every account again, each beside the others: a tool that starts cold
 /// can take many seconds, and the list is on screen meanwhile.
 pub fn look(app: &AppHandle, now: bool) {

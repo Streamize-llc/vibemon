@@ -37,6 +37,8 @@ use vibemon_desktop::{
 
 mod assistant;
 mod board;
+mod carry;
+mod content;
 mod near;
 mod online;
 mod phone;
@@ -78,6 +80,9 @@ pub struct Shell {
     plugins: board::Plugins,
     bench: workshop::Bench,
     command: terminal::Bench,
+    studio: content::Bench,
+    /// What goes to the networks and to the person's phone.
+    carry: carry::Carry,
     limits: Mutex<Vec<buddy::limits::Gauge>>,
     /// What is read only while a page asks for it.
     facts: Mutex<buddy::readings::Readings>,
@@ -208,6 +213,7 @@ fn report(app: &AppHandle) -> Result<Report> {
     let signing = board::signing(app);
     let fitting = workshop::fitting(app);
     let bells = board::phone(app);
+    let able = content::able(app);
     let limits = shell.limits.lock().map(|l| l.clone()).unwrap_or_default();
     let facts = shell.facts.lock().map(|f| f.clone()).unwrap_or_default();
     let watched = readers::watched(app);
@@ -245,6 +251,7 @@ fn report(app: &AppHandle) -> Result<Report> {
                 signing,
                 bells,
                 fitting,
+                able,
             },
         ))
     })
@@ -269,7 +276,8 @@ fn glance(app: &AppHandle) -> (bool, usize, usize, usize) {
     .unwrap_or((false, 0, 0, 0))
 }
 
-/// Products with a post nobody has looked at yet.
+/// Products with a post nobody has looked at yet, new proposals, and pieces
+/// that wait for a decision.
 fn waiting_posts(store: &Store) -> usize {
     store
         .folders
@@ -277,6 +285,7 @@ fn waiting_posts(store: &Store) -> usize {
         .filter(|f| f.on)
         .filter(|f| f.ideas.iter().any(|i| i.waits() && !i.seen))
         .count()
+        + store.content_waits(clock().0)
 }
 
 fn mark(app: &AppHandle) {
@@ -384,6 +393,7 @@ fn now_tick(app: &AppHandle, changed: bool) {
         }
     }
     board::follow(app);
+    content::mind(app);
     let waiting = board.waiting();
     let now = clock().0;
     // The screens show how long each session has been in its state, so they
@@ -609,10 +619,10 @@ fn rescan(app: &AppHandle) {
             }
             return;
         }
-        // Once a day at most, and only where the person agreed to it.
+        // Once a week, and only where the person agreed to it.
         let due = access(&app, |rt| {
             let (now, offset) = clock();
-            Ok(rt.vault.is_some() && rt.store.picks_due(now, offset))
+            Ok(rt.vault.is_some() && rt.store.offers_due(now, offset))
         });
         if due == Ok(true) {
             let _ = posts::pick(&app, Ask::Week, false);
@@ -1105,6 +1115,12 @@ async fn shell_action(
     if let Some(done) = terminal::act(&app, window.label(), &operation, value.as_deref()).await {
         return done;
     }
+    if let Some(done) = content::act(&app, &operation, value.as_deref()).await {
+        return done;
+    }
+    if let Some(done) = carry::act(&app, &operation, value.as_deref()) {
+        return done;
+    }
     // The account, SNS posting and sync operations live in their own module.
     if let Some(done) = online::act(&app, &operation, value.clone()).await {
         return done;
@@ -1263,20 +1279,17 @@ async fn shell_action(
             #[derive(serde::Deserialize)]
             #[serde(deny_unknown_fields)]
             struct Look {
-                id: u64,
+                /// One product, or all whose turn it is.
                 #[serde(default)]
-                earlier: bool,
+                id: u64,
             }
             let ask: Look = asked(value.as_deref(), 200)?;
-            posts::pick(
-                &app,
-                if ask.earlier {
-                    Ask::Earlier(ask.id)
-                } else {
-                    Ask::One(ask.id)
-                },
-                true,
-            )?
+            let what = if ask.id == 0 {
+                Ask::Week
+            } else {
+                Ask::One(ask.id)
+            };
+            posts::pick(&app, what, true)?
         }
         "answer" => {
             #[derive(serde::Deserialize)]
@@ -1405,6 +1418,7 @@ async fn shell_action(
                 let _ = std::fs::remove_dir_all(dir);
             }
             board::windows(&app);
+            content::forget();
             diagnostics::forget_reports();
             upgrade::forget(&app);
             mark(&app);
@@ -1598,6 +1612,14 @@ pub fn launch(smoke: bool, memory: bool, demo: bool) -> tauri::Result<()> {
         .register_uri_scheme_protocol(board::SCHEME, |context, request| {
             board::serve(context.app_handle(), &request)
         })
+        .register_asynchronous_uri_scheme_protocol(content::SCHEME, |context, request, answer| {
+            let (app, window) = (
+                context.app_handle().clone(),
+                context.webview_label().to_owned(),
+            );
+            // A video is read from the disk, which a window does not wait for.
+            std::thread::spawn(move || answer.respond(content::serve(&app, &window, &request)));
+        })
         .plugin(board::seal())
         .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_autostart::Builder::new().build())
@@ -1660,6 +1682,8 @@ pub fn launch(smoke: bool, memory: bool, demo: bool) -> tauri::Result<()> {
                 plugins: board::Plugins::default(),
                 bench: workshop::Bench::default(),
                 command: terminal::Bench::default(),
+                studio: content::Bench::default(),
+                carry: carry::Carry::default(),
                 limits: Mutex::new(if smoke {
                     sample::limits(clock().0)
                 } else {
@@ -1714,6 +1738,7 @@ pub fn launch(smoke: bool, memory: bool, demo: bool) -> tauri::Result<()> {
                 hide_when_out_of_full_screen(&main);
             }
             start_tools(app.handle());
+            content::sweep(app.handle());
             relabel(app.handle());
             tray(app.handle())?;
             mark(app.handle());

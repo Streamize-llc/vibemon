@@ -1,6 +1,6 @@
-//! Posting to Threads and X through the Vibemon server.
+//! Posting to Threads, X and Instagram through the Vibemon server.
 //!
-//! This computer never holds a Threads or X token. The Vibemon server asks
+//! This computer never holds a token of theirs. The Vibemon server asks
 //! the partner service (Tellscene) to keep them; this module only calls the
 //! Vibemon server with the person's own session, and opens two kinds of page
 //! in the system browser: the partner's consent page the server hands back,
@@ -18,6 +18,8 @@ pub const POLL: Duration = Duration::from_secs(2);
 pub const LINK_WAIT: Duration = Duration::from_secs(600);
 /// A post with a picture is uploaded and checked before the answer comes.
 const PICTURE_WAIT: Duration = Duration::from_secs(60);
+/// A finished video on a slow line.
+const FILE_WAIT: Duration = Duration::from_secs(600);
 /// Hosts that may serve the partner consent page.
 const CONSENT_HOSTS: [&str; 2] = ["tellscene.com", "www.tellscene.com"];
 
@@ -26,6 +28,8 @@ const CONSENT_HOSTS: [&str; 2] = ["tellscene.com", "www.tellscene.com"];
 pub enum Channel {
     X,
     Threads,
+    /// Takes finished pieces only, never words alone.
+    Instagram,
 }
 
 impl Channel {
@@ -33,6 +37,7 @@ impl Channel {
         match name {
             "x" => Some(Self::X),
             "threads" => Some(Self::Threads),
+            "instagram" => Some(Self::Instagram),
             _ => None,
         }
     }
@@ -40,13 +45,15 @@ impl Channel {
         match self {
             Self::X => "x",
             Self::Threads => "threads",
+            Self::Instagram => "instagram",
         }
     }
     /// The draft slot this network uses on the screens: 0 is X, 1 Threads.
+    /// Instagram has no drafts, and its words follow the rules of Threads.
     pub fn slot(self) -> usize {
         match self {
             Self::X => 0,
-            Self::Threads => 1,
+            Self::Threads | Self::Instagram => 1,
         }
     }
 }
@@ -57,6 +64,8 @@ pub fn intent(channel: Channel, text: &str) -> String {
     let base = match channel {
         Channel::X => "https://x.com/intent/post",
         Channel::Threads => "https://www.threads.net/intent/post",
+        // It has no page like that, and `intent_ok` refuses this one.
+        Channel::Instagram => "https://www.instagram.com/",
     };
     let mut url = url::Url::parse(base).expect("fixed address");
     url.query_pairs_mut().append_pair("text", text);
@@ -86,6 +95,9 @@ pub fn page(place: &str, to: &str, words: &str) -> Option<String> {
         ),
         ("replies", "threads") => ("https://www.threads.net/activity", vec![]),
         ("replies", "x") => ("https://x.com/notifications", vec![]),
+        ("write", "instagram") => ("https://www.instagram.com/", vec![]),
+        ("write", "youtube") => ("https://www.youtube.com/upload", vec![]),
+        ("write", "tiktok") => ("https://www.tiktok.com/tiktokstudio/upload", vec![]),
         ("write", "naver") => ("https://blog.naver.com/GoBlogWrite.naver", vec![]),
         ("write", "disquiet") => ("https://disquiet.io/", vec![]),
         ("write", "geeknews") => ("https://news.hada.io/submit", vec![]),
@@ -99,6 +111,37 @@ pub fn page(place: &str, to: &str, words: &str) -> Option<String> {
         url.query_pairs_mut().extend_pairs(query);
     }
     Some(url.into())
+}
+
+/// Where a post of the person's own is: the address they gave, if it is one of
+/// that place, or the page with what people wrote to them.
+pub fn own_post(place: &str, address: &str) -> Option<String> {
+    let hosts: &[&str] = match place {
+        "threads" => &["threads.net", "threads.com"],
+        "x" => &["x.com", "twitter.com"],
+        "instagram" => &["instagram.com"],
+        "youtube" => &["youtube.com", "youtu.be"],
+        "tiktok" => &["tiktok.com"],
+        "naver" => &["blog.naver.com"],
+        _ => &[],
+    };
+    let good = url::Url::parse(address).is_ok_and(|u| {
+        let host = u.host_str().unwrap_or_default();
+        u.scheme() == "https"
+            && u.username().is_empty()
+            && u.password().is_none()
+            && u.port().is_none()
+            && hosts.iter().any(|h| {
+                host == *h
+                    || host
+                        .strip_suffix(h)
+                        .is_some_and(|sub| matches!(sub, "www." | "m." | "vm." | "vt."))
+            })
+    });
+    if good {
+        return Some(address.into());
+    }
+    page(place, "replies", "").or_else(|| page(place, "write", ""))
 }
 
 /// True only for the two intent pages, with nothing but text in the query.
@@ -233,7 +276,9 @@ pub struct Reading {
     pub checked_at: i64,
     pub values: std::collections::BTreeMap<String, u64>,
 }
-const METRICS: [&str; 6] = ["views", "likes", "replies", "reposts", "quotes", "shares"];
+const METRICS: [&str; 8] = [
+    "views", "reach", "likes", "replies", "reposts", "quotes", "shares", "saves",
+];
 
 /// Only the readings this app understands; anything else is left out, so a
 /// newer server never hides the list of posts.
@@ -322,6 +367,7 @@ fn post_link(channel: Channel, url: Option<String>) -> String {
             "www.threads.com",
             "threads.com",
         ],
+        Channel::Instagram => &["www.instagram.com", "instagram.com"],
     };
     url.filter(|u| {
         url::Url::parse(u).is_ok_and(|p| {
@@ -421,6 +467,40 @@ impl Picture {
     }
 }
 
+/// A finished file by what is in it, as the service keeps it.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub struct File {
+    pub sha256: String,
+    pub size: u64,
+    #[serde(rename = "type")]
+    pub kind: &'static str,
+}
+impl File {
+    /// The largest video, and the largest picture, the service takes.
+    pub const MOST: [u64; 2] = [50_000_000, 8_000_000];
+    /// Nothing when it is not a file the service would take.
+    pub fn of(name: &std::path::Path, data: &[u8]) -> Option<Self> {
+        use sha2::{Digest, Sha256};
+        let (kind, most) = match name.extension()?.to_str()? {
+            "mp4" => ("video/mp4", Self::MOST[0]),
+            "jpg" => ("image/jpeg", Self::MOST[1]),
+            _ => return None,
+        };
+        let size = data.len() as u64;
+        (size > 0 && size <= most).then(|| Self {
+            sha256: hex::encode(Sha256::digest(data)),
+            size,
+            kind,
+        })
+    }
+}
+/// A file that goes out with a post, and what it shows in words.
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
+pub struct Shown {
+    pub sha256: String,
+    pub alt: String,
+}
+
 /// One approved post. The request id is made once, when the person approves,
 /// and sent again unchanged on every retry so the server posts it once.
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
@@ -434,6 +514,9 @@ pub struct Publish {
     pub scheduled_at: Option<i64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub picture: Option<Picture>,
+    /// In their order. Never together with a picture.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub files: Vec<Shown>,
 }
 
 impl Publish {
@@ -445,6 +528,7 @@ impl Publish {
             draft_ref: draft_ref.into(),
             scheduled_at,
             picture: None,
+            files: Vec::new(),
         }
     }
     pub fn with(mut self, picture: Option<Picture>) -> Self {
@@ -565,8 +649,21 @@ impl<'a> Api<'a> {
             .map_err(|_| Failure::Offline)
     }
 
+    /// A list with the rows of networks this version does not know left out.
+    fn rows<T: serde::de::DeserializeOwned>(value: &Value, key: &str) -> Result<Vec<T>, Failure> {
+        let mut all: Vec<Value> = Self::take(value, key)?;
+        all.retain(|r| {
+            r["channel"]
+                .as_str()
+                .is_some_and(|c| Channel::parse(c).is_some())
+        });
+        Self::take(&json!({ "all": all }), "all")
+    }
+
+    /// The service tells of Instagram only when it is asked to.
     pub fn accounts(&self) -> Result<Vec<SnsAccount>, Failure> {
-        let list: Vec<WireAccount> = Self::take(&self.get("/sns/accounts")?, "accounts")?;
+        let list: Vec<WireAccount> =
+            Self::rows(&self.get("/sns/accounts?with=instagram")?, "accounts")?;
         list.into_iter().map(WireAccount::check).collect()
     }
     /// Starts a link and checks the consent page address before anyone opens it.
@@ -637,15 +734,16 @@ impl<'a> Api<'a> {
         }
     }
     pub fn find(&self, request_id: &str) -> Result<Option<Post>, Failure> {
-        let reply = self.get(&format!("/sns/posts?request_id={request_id}"))?;
-        let list: Vec<WirePost> = Self::take(&reply, "posts")?;
+        let path = format!("/sns/posts?request_id={request_id}&with=instagram");
+        let list: Vec<WirePost> = Self::rows(&self.get(&path)?, "posts")?;
         Ok(list
             .into_iter()
             .filter_map(|p| p.check().ok())
             .find(|p| p.request_id == request_id))
     }
     pub fn posts(&self) -> Result<Vec<Post>, Failure> {
-        let list: Vec<WirePost> = Self::take(&self.get("/sns/posts?limit=50")?, "posts")?;
+        let list: Vec<WirePost> =
+            Self::rows(&self.get("/sns/posts?limit=50&with=instagram")?, "posts")?;
         Ok(list
             .into_iter()
             .filter_map(|p| p.check().ok())
@@ -719,6 +817,52 @@ impl<'a> Api<'a> {
             Err((status, code)) => Err(Failure::from_reply(status, Some(&code))),
         }
     }
+    /// Hands over this week's proposals and the pieces. Answers with the files
+    /// the service does not have and what was decided on the phone. Nothing
+    /// when the service does not take them yet.
+    pub fn contents(
+        &self,
+        device: &str,
+        body: &impl Serialize,
+    ) -> Carried<(Vec<String>, Vec<buddy::carry::Mark>)> {
+        let body = serde_json::to_value(body).map_err(|_| Failure::Offline)?;
+        let path = format!("/devices/{device}/contents");
+        let reply = self.carried(reqwest::Method::PUT, &path, Some(body))?;
+        reply
+            .map(|v| Ok((Self::take(&v, "need")?, Self::take(&v, "marks")?)))
+            .transpose()
+    }
+    /// Sees to it that the service has a finished file. The bytes go straight
+    /// to its storage, at an address it gives for this one file.
+    pub fn file(&self, device: &str, file: &File, data: &[u8]) -> Result<(), Failure> {
+        let path = format!("/devices/{device}/files");
+        let about = serde_json::to_value(file).map_err(|_| Failure::Offline)?;
+        for _ in 0..3 {
+            let place = self.call(reqwest::Method::POST, &path, Some(about.clone()))?;
+            if place["held"] == true {
+                return Ok(());
+            }
+            let url: String = Self::take(&place, "url")?;
+            // Only the storage of the same service, never an address elsewhere.
+            if !url.starts_with(&self.config.at("/storage/")) {
+                return Err(Failure::Offline);
+            }
+            let mut put = self
+                .http
+                .put(url)
+                .header("apikey", self.config.anon())
+                .timeout(FILE_WAIT)
+                .body(data.to_vec());
+            for name in ["content-type", "x-upsert"] {
+                if let Some(value) = place["headers"][name].as_str() {
+                    put = put.header(name, value)
+                }
+            }
+            // Whether it arrived is what the next question answers.
+            let _ = put.send();
+        }
+        Err(Failure::Offline)
+    }
     /// Sends what an app the person made has to tell their phone, and the
     /// dated ones to ring later. False when the service cannot do it yet.
     pub fn bells(&self, device: &str, body: &impl Serialize) -> Result<bool, Failure> {
@@ -765,15 +909,16 @@ impl<'a> Api<'a> {
         }
     }
     /// Replaces what the service holds about this computer's open sessions.
-    /// Answers with how many apps were changed on the phone and wait here.
-    pub fn now(&self, device: &str, body: &impl Serialize) -> Result<u64, Failure> {
+    /// Answers with how many apps were changed on the phone and wait here, and
+    /// how many decisions about content.
+    pub fn now(&self, device: &str, body: &impl Serialize) -> Result<[u64; 2], Failure> {
         let body = serde_json::to_value(body).map_err(|_| Failure::Offline)?;
         self.call(
             reqwest::Method::PUT,
             &format!("/devices/{device}/now"),
             Some(body),
         )
-        .map(|v| v["apps"].as_u64().unwrap_or(0))
+        .map(|v| ["apps", "contents"].map(|key| v[key].as_u64().unwrap_or(0)))
     }
     /// The apps the person made, for their own phone. Nothing when the
     /// service does not carry them yet.
@@ -949,6 +1094,9 @@ mod tests {
             "https://www.threads.net/activity"
         );
         for place in [
+            "instagram",
+            "youtube",
+            "tiktok",
             "naver",
             "disquiet",
             "geeknews",
@@ -1017,6 +1165,10 @@ mod tests {
         posts: HashMap<String, Value>,
         drop_next_publish: bool,
         deny: Option<u16>,
+        /// Files that arrived, and how often the first try is lost.
+        held: Vec<String>,
+        lose: u32,
+        host: String,
     }
 
     fn serve(fake: Arc<Mutex<Fake>>) -> u16 {
@@ -1065,15 +1217,26 @@ mod tests {
                 let body: Value = serde_json::from_str(body).unwrap_or(Value::Null);
                 let (status, reply) = if let Some(code) = f.deny {
                     (code, json!({}))
+                } else if path.starts_with("/storage/v1/") {
+                    // The address itself is the permission for this one file.
+                    if f.lose > 0 {
+                        f.lose -= 1;
+                        (500, json!({}))
+                    } else {
+                        let sha = path.rsplit('/').next().unwrap_or("").to_string();
+                        f.held.push(sha);
+                        (200, json!({}))
+                    }
                 } else if auth != "Bearer access-1" || !device {
                     (401, json!({}))
                 } else {
                     match (method.as_str(), path.as_str()) {
-                        ("GET", "/functions/v1/api/buddy/v1/sns/accounts") => (
+                        ("GET", "/functions/v1/api/buddy/v1/sns/accounts?with=instagram") => (
                             200,
                             json!({"accounts": [
                             {"channel": "threads", "state": "linked", "handle": "@sample_dev", "used_today": 2, "daily_limit": 10},
-                            {"channel": "x", "state": "testers_only", "used_today": 0, "daily_limit": 0}]}),
+                            {"channel": "x", "state": "testers_only", "used_today": 0, "daily_limit": 0},
+                            {"channel": "later", "state": "linked", "a_new_field": 1}]}),
                         ),
                         ("POST", "/functions/v1/api/buddy/v1/sns/link") => (
                             200,
@@ -1115,16 +1278,19 @@ mod tests {
                                 "/functions/v1/api/buddy/v1/sns/posts?request_id=",
                             ) =>
                         {
-                            let id = p.rsplit('=').next().unwrap_or("");
+                            let id = p.split("request_id=").nth(1).unwrap_or("");
+                            let id = id.split('&').next().unwrap_or("");
                             (
                                 200,
                                 json!({"posts": f.posts.get(id).cloned().into_iter().collect::<Vec<_>>()}),
                             )
                         }
-                        ("GET", "/functions/v1/api/buddy/v1/sns/posts?limit=50") => (
-                            200,
-                            json!({"posts": f.posts.values().cloned().collect::<Vec<_>>()}),
-                        ),
+                        ("GET", "/functions/v1/api/buddy/v1/sns/posts?limit=50&with=instagram") => {
+                            (
+                                200,
+                                json!({"posts": f.posts.values().cloned().collect::<Vec<_>>()}),
+                            )
+                        }
                         ("DELETE", "/functions/v1/api/buddy/v1/sns/accounts/threads") => {
                             (200, json!({"ok": true}))
                         }
@@ -1149,12 +1315,29 @@ mod tests {
                             200,
                             json!({"weeks": 0, "marks": [{"id": "m1", "local_id": "p1", "what": "sent", "idea": "i1", "place": "x", "at": 5}]}),
                         ),
+                        ("PUT", "/functions/v1/api/buddy/v1/devices/dev-1/contents") => (
+                            200,
+                            json!({"contents": 1, "need": ["aa"],
+                                "marks": [{"id": "m1", "content_id": "c1", "what": "pick", "body": "", "at": 5}]}),
+                        ),
+                        ("POST", "/functions/v1/api/buddy/v1/devices/dev-1/files") => {
+                            let sha = body["sha256"].as_str().unwrap_or("").to_string();
+                            let url = format!("{}/storage/v1/put/{sha}", f.host);
+                            if f.held.contains(&sha) {
+                                (200, json!({"held": true}))
+                            } else {
+                                (
+                                    200,
+                                    json!({"held": false, "url": url, "headers": {"content-type": body["type"], "x-upsert": "true"}}),
+                                )
+                            }
+                        }
                         ("PUT", "/functions/v1/api/buddy/v1/devices/dev-3/weeks") => {
                             (404, json!({"error": "device_not_found"}))
                         }
                         ("PUT", "/functions/v1/api/buddy/v1/devices/dev-1/now") => (
                             200,
-                            json!({"sessions": 1, "waiting": 1, "told": 0, "apps": 1}),
+                            json!({"sessions": 1, "waiting": 1, "told": 0, "apps": 1, "contents": 2}),
                         ),
                         ("GET", "/functions/v1/api/buddy/v1/devices/dev-1/apps/edits") => (
                             200,
@@ -1517,7 +1700,11 @@ mod tests {
             Failure::Login
         );
         let body = json!({"watching": true, "beat": 120, "sessions": [], "others": {"waiting": 0, "working": 0}, "rested": 0});
-        assert_eq!(api.now("dev-1", &body).unwrap(), 1, "one app waits");
+        assert_eq!(
+            api.now("dev-1", &body).unwrap(),
+            [1, 2],
+            "an app and two decisions"
+        );
         let f = fake.lock().unwrap();
         let asked: Vec<&(String, String, String)> = f
             .seen
@@ -1530,6 +1717,58 @@ mod tests {
             .all(|(m, _, b)| m == "GET" && b.is_empty()));
         assert_eq!(asked[3].0, "PUT");
         assert_eq!(serde_json::from_str::<Value>(&asked[3].2).unwrap(), body);
+    }
+
+    #[test]
+    fn a_file_goes_to_the_storage_of_the_service_once() {
+        let (fake, config) = setup();
+        let api = Api::new(&config, "access-1", "dev-1");
+        let at = |name: &str| std::path::PathBuf::from(name);
+        let file = File::of(&at("made/video.mp4"), b"film").unwrap();
+        assert_eq!(
+            (file.kind, file.size, file.sha256.len()),
+            ("video/mp4", 4, 64)
+        );
+        assert!(File::of(&at("made/video.mov"), b"film").is_none());
+        assert!(File::of(&at("made/1.jpg"), b"").is_none());
+        let large = vec![0; File::MOST[1] as usize + 1];
+        assert!(File::of(&at("made/1.jpg"), &large).is_none());
+
+        // An address of somebody else's gets nothing.
+        fake.lock().unwrap().host = "https://elsewhere.example".into();
+        assert_eq!(
+            api.file("dev-1", &file, b"film").unwrap_err(),
+            Failure::Offline
+        );
+        {
+            let mut f = fake.lock().unwrap();
+            f.host = config.at("");
+            f.lose = 1;
+            f.seen.clear();
+        }
+        // One that was lost on the way is sent again, and only then.
+        api.file("dev-1", &file, b"film").unwrap();
+        api.file("dev-1", &file, b"film").unwrap();
+        let f = fake.lock().unwrap();
+        let sent: Vec<&str> = f.seen.iter().map(|(m, _, _)| m.as_str()).collect();
+        assert_eq!(sent, ["POST", "PUT", "POST", "PUT", "POST", "POST"]);
+        assert_eq!(f.held, [file.sha256]);
+    }
+
+    #[test]
+    fn content_goes_only_to_a_service_that_takes_it() {
+        let (_fake, config) = setup();
+        let api = Api::new(&config, "access-1", "dev-1");
+        let body = json!({"contents": [], "done": []});
+        let (need, marks) = api.contents("dev-1", &body).unwrap().unwrap();
+        assert_eq!(need, ["aa"]);
+        assert_eq!(
+            (marks[0].what.as_str(), marks[0].content_id.as_str()),
+            ("pick", "c1")
+        );
+        assert_eq!(api.contents("dev-2", &body).unwrap(), None);
+        // A network this version does not know does not hide the others.
+        assert_eq!(api.accounts().unwrap().len(), 2);
     }
 
     #[test]
@@ -1574,6 +1813,29 @@ mod tests {
         assert!(page.unwrap().2.contains("<p>"));
     }
 
+    #[test]
+    fn a_persons_own_post_opens_at_its_place_or_not_at_all() {
+        for good in [
+            ("youtube", "https://www.youtube.com/shorts/abc"),
+            ("youtube", "https://youtu.be/abc"),
+            ("tiktok", "https://vm.tiktok.com/abc/"),
+            ("threads", "https://www.threads.com/@a/post/b"),
+        ] {
+            assert_eq!(own_post(good.0, good.1).as_deref(), Some(good.1));
+        }
+        for bad in [
+            ("instagram", ""),
+            ("instagram", "https://instagram.com.evil.example/p/1"),
+            ("instagram", "https://evilinstagram.com/p/1"),
+            ("instagram", "https://a@instagram.com/p/1"),
+            ("instagram", "http://instagram.com/p/1"),
+        ] {
+            let opened = own_post(bad.0, bad.1);
+            assert_eq!(opened.as_deref(), Some("https://www.instagram.com/"))
+        }
+        assert!(own_post("threads", "").unwrap().contains("/activity"));
+        assert!(own_post("nowhere", "https://x.com/a").is_none());
+    }
     #[test]
     fn a_post_link_must_point_at_its_own_network() {
         assert_eq!(

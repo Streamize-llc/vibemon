@@ -1,9 +1,9 @@
 [workspace]
 resolver = "2"
-members = ["crates/core", "crates/storage", "crates/platform", "crates/relay", "crates/terminal", "crates/providers", "crates/buddy", "src-tauri"]
+members = ["crates/core", "crates/storage", "crates/platform", "crates/relay", "crates/terminal", "crates/providers", "crates/buddy", "crates/studio", "src-tauri"]
 
 [workspace.package]
-version = "0.10.1"
+version = "0.11.1"
 edition = "2021"
 rust-version = "1.94"
 publish = false
@@ -15,6 +15,7 @@ crew-storage = { path = "crates/storage" }
 crew-platform = { path = "crates/platform" }
 crew-providers = { path = "crates/providers" }
 buddy = { path = "crates/buddy" }
+vibemon-studio = { path = "crates/studio" }
 vibemon-terminal = { path = "crates/terminal", default-features = false }
 serde = { version="1.0", features = ["derive"] }
 serde_json = "1.0"

@@ -11,7 +11,7 @@ use buddy::{
 use std::{
     io::Read,
     path::{Path, PathBuf},
-    process::Stdio,
+    process::{Command, Stdio},
     time::{Duration, Instant},
 };
 
@@ -114,7 +114,7 @@ pub struct Sent {
 }
 
 /// Why it could not be sent, in the person's words.
-fn explain(tool: Writer, folder: &str, said: &str) -> String {
+pub(crate) fn explain(tool: Writer, folder: &str, said: &str) -> String {
     let lower = said.to_lowercase();
     let short = Path::new(folder)
         .file_name()
@@ -141,26 +141,15 @@ fn explain(tool: Writer, folder: &str, said: &str) -> String {
     }
 }
 
-pub fn send(target: &Target, program: &Path, text: &str) -> Result<Sent, String> {
-    let failed = |said: &str| explain(target.tool, &target.cwd, said);
-    let mut cmd = setting(target.tool, program, target.dir.as_deref());
-    cmd.current_dir(&target.cwd);
-    match target.tool {
-        Writer::Claude => cmd.args(["--bg", "--resume", &target.id, "--", text]),
-        Writer::Codex => cmd.args([
-            "queue",
-            "--thread",
-            &target.id,
-            &format!("--message={text}"),
-            "--resume",
-        ]),
-    };
+/// Runs a command that leaves a session behind, and gives back what it said.
+/// An error is what it said as well.
+pub(crate) fn said_by(mut cmd: Command, tool: Writer) -> Result<String, String> {
     let mut child = cmd
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .spawn()
-        .map_err(|_| trf("Couldn't start {tool}.", &[("tool", target.tool.name())]))?;
+        .map_err(|_| trf("Couldn't start {tool}.", &[("tool", tool.name())]))?;
     // What the tool leaves running keeps these pipes, so they are read
     // beside the wait and not to their end.
     let (send, parts) = std::sync::mpsc::channel::<String>();
@@ -189,7 +178,7 @@ pub fn send(target: &Target, program: &Path, text: &str) -> Result<Sent, String>
         if up.elapsed() > PATIENCE {
             let _ = child.kill();
             let _ = child.wait();
-            return Err(failed(""));
+            return Err(String::new());
         }
         std::thread::sleep(Duration::from_millis(100));
     };
@@ -198,19 +187,39 @@ pub fn send(target: &Target, program: &Path, text: &str) -> Result<Sent, String>
         said.push_str(&part)
     }
     if !status.success() {
-        return Err(failed(&said));
+        return Err(said);
     }
-    let job = said
-        .split_once("backgrounded")
+    Ok(said)
+}
+/// The name of the session that `claude --bg` left in the background.
+pub(crate) fn job(said: &str) -> Option<String> {
+    said.split_once("backgrounded")
         .map(|(_, rest)| {
             rest.chars()
                 .skip_while(|c| !c.is_ascii_hexdigit())
                 .take_while(|c| c.is_ascii_hexdigit() || *c == '-')
                 .collect::<String>()
         })
-        .filter(|j| j.len() >= 8);
+        .filter(|j| j.len() >= 8)
+}
+
+pub fn send(target: &Target, program: &Path, text: &str) -> Result<Sent, String> {
+    let failed = |said: &str| explain(target.tool, &target.cwd, said);
+    let mut cmd = setting(target.tool, program, target.dir.as_deref());
+    cmd.current_dir(&target.cwd);
     match target.tool {
-        Writer::Claude => job
+        Writer::Claude => cmd.args(["--bg", "--resume", &target.id, "--", text]),
+        Writer::Codex => cmd.args([
+            "queue",
+            "--thread",
+            &target.id,
+            &format!("--message={text}"),
+            "--resume",
+        ]),
+    };
+    let said = said_by(cmd, target.tool).map_err(|said| failed(&said))?;
+    match target.tool {
+        Writer::Claude => job(&said)
             .map(|job| Sent { job, waits: false })
             .ok_or_else(|| failed(&said)),
         Writer::Codex => Ok(Sent {

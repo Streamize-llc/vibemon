@@ -32,9 +32,9 @@ const home: Record<string, string> = {
   // Names an older window or notification may still send.
   draft: 'edit',
   compose: 'edit',
-  today: 'home',
-  topics: 'home',
-  ideas: 'home',
+  today: 'content',
+  topics: 'content',
+  ideas: 'content',
   stats: 'queue',
   tone: 'finding',
 }

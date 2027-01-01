@@ -375,11 +375,20 @@ impl Failure {
             (422, "invalid_picture") => refused(tr(
                 "The picture didn't come out right, so nothing was posted. Try again.",
             )),
+            (409, "files_unavailable") => refused(tr(
+                "This account doesn't take videos and pictures from here yet.",
+            )),
+            (400 | 409, "file_missing") => refused(tr(
+                "The file didn't arrive whole. Post it once more.",
+            )),
             (409, "conflict") => refused(tr(
                 "This approval was already used for another post. Approve again.",
             )),
             (409, _) => refused(tr(
                 "The server didn't accept this request in its current state.",
+            )),
+            (429, "over_limit") => refused(tr(
+                "That's all that can go out today. Schedule it or post it tomorrow.",
             )),
             (429, _) => refused(tr("Too many requests. Try again in a moment.")),
             (400 | 422, _) => refused(tr("The server didn't accept this request.")),

@@ -14,6 +14,7 @@ crew-providers.workspace = true
 crew-platform.workspace = true
 crew-storage.workspace = true
 vibemon-terminal.workspace = true
+vibemon-studio.workspace = true
 jiff = {workspace = true,features= ["tz-system", "tzdb-bundle-platform", "tzdb-zoneinfo"] }
 serde.workspace = true
 serde_json.workspace = true

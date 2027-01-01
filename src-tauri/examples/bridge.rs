@@ -154,6 +154,7 @@ fn report(store: &Store, update: &UpdateView) -> Value {
             signing: on_stage(|s| s.signing.clone()),
             bells: on_stage(|s| s.bells),
             fitting: false,
+            able: [true, true],
         },
     ))
 }
@@ -271,6 +272,35 @@ fn dispatch(store: &mut Store, update: &mut UpdateView, query: Value) -> Result<
             Ok(report(store, update))
         }
         // Three products at different points of the same week.
+        Some("contents") => {
+            sample::contents(store, NOW);
+            Ok(report(store, update))
+        }
+        // For the moving picture in the README: nothing in the making yet, then
+        // the piece that was picked, step by step until it is finished.
+        Some("contentStep") => {
+            use buddy::content::{Stage, Steps};
+            let pieces = &mut store.folders[2].content.pieces;
+            match query["step"].as_u64().unwrap_or(0) {
+                0 => pieces.retain(|p| p.stage == Stage::Posted),
+                step => {
+                    let p = pieces
+                        .iter_mut()
+                        .find(|p| matches!(p.stage, Stage::Making | Stage::Waiting))
+                        .ok_or("nothing is being made")?;
+                    p.steps = Steps {
+                        story: p.steps.story.clone(),
+                        scenes: [4, 11, 11, 11][(step as usize - 1).min(3)],
+                        looks: step.saturating_sub(2) as u16,
+                        ..Steps::default()
+                    };
+                    if step > 4 {
+                        *p = sample::finished(p.clone(), NOW)
+                    }
+                }
+            }
+            Ok(report(store, update))
+        }
         Some("weeks") => {
             sample::weeks(store, NOW);
             Ok(report(store, update))
@@ -284,7 +314,7 @@ fn dispatch(store: &mut Store, update: &mut UpdateView, query: Value) -> Result<
         Some("picked") => {
             let brief = store.brief(NOW, Ask::Week);
             let reply = picks::read(query["reply"].clone()).ok_or("답을 읽지 못했어요.")?;
-            store.take_picks(&brief, reply, NOW, HOME);
+            store.take_week(&brief, &reply, NOW, HOME);
             Ok(report(store, update))
         }
         Some("update") => {
@@ -320,6 +350,7 @@ fn dispatch(store: &mut Store, update: &mut UpdateView, query: Value) -> Result<
                 let (body, pages) = vibemon_desktop::carry::pack(&store.board, sheets);
                 on_stage(|s| s.carried = json!({ "body": body, "pages": pages }));
             }
+            store.told(&social::heard(), NOW);
             // The app notes for the week that a post went out.
             if query["operation"] == "snsPublish" {
                 let ask: Value = serde_json::from_str(query["value"].as_str().unwrap_or_default())
@@ -364,26 +395,82 @@ fn dispatch(store: &mut Store, update: &mut UpdateView, query: Value) -> Result<
                 store.save_rewrite(p, &writer::evidence(p, wish), texts, NOW, HOME)?;
                 Ok(Value::Null)
             }
-            // Looked for in one product again, or in its earlier work.
+            // Others are asked for.
             "look" => {
                 let ask: Value = serde_json::from_str(query["value"].as_str().unwrap_or_default())
                     .map_err(|_| "알 수 없는 요청이에요.".to_string())?;
-                let id = ask["id"].as_u64().unwrap_or_default();
-                let brief = store.brief(NOW, Ask::One(id));
-                let from: Vec<_> = brief
-                    .records
+                let brief = store.brief(
+                    NOW,
+                    match ask["id"].as_u64().unwrap_or_default() {
+                        0 => Ask::Week,
+                        id => Ask::One(id),
+                    },
+                );
+                store.again(NOW, OFFSET)?;
+                let asks = [
+                    ("둘 중 하나만 살아요", "pick"),
+                    ("어디가 틀렸을까요", "find"),
+                    ("만약 비가 멈추면", "whatIf"),
+                ];
+                let offers: Vec<Value> = asks
                     .iter()
-                    .take(1)
-                    .map(|r| r.name.clone())
+                    .enumerate()
+                    .map(|(n, (title, form))| {
+                        json!({
+                            "product": n % brief.products.len().max(1) + 1, "title": title,
+                            "viewer": "지하철에서 게임하는 사람", "reason": "친구와 답이 갈려요",
+                            "format": form, "medium": "video", "seconds": 15,
+                            "source": "scene", "scene": "두 갈래 길을 함께 보여 줘요.", "from": [],
+                            "back": "words", "drawing": "", "threads": "", "x": "",
+                        })
+                    })
                     .collect();
-                let reply = picks::read(json!({"ideas": [{
-                    "product": 1, "kind": "problem", "title": "다시 찾은 이야기", "why": "비슷한 일을 겪은 사람이 많아요.",
-                    "from": from, "threads": "다시 찾아서 쓴 글이에요.", "x": "다시 찾아서 쓴 글이에요.",
-                    "picture": "",
-                }], "products": [], "none": ""}))
-                .ok_or("답을 읽지 못했어요.")?;
-                store.take_picks(&brief, reply, NOW, HOME);
+                let reply = picks::read(json!({"offers": offers, "products": [], "none": ""}))
+                    .ok_or("답을 읽지 못했어요.")?;
+                store.take_week(&brief, &reply, NOW, HOME);
                 Ok(Value::Null)
+            }
+            // The tool begins at once and is never done here.
+            "contentMake" | "contentWish" | "contentStop" | "contentDrop" | "contentSave" => {
+                let ask: Value = serde_json::from_str(query["value"].as_str().unwrap_or_default())
+                    .map_err(|_| "알 수 없는 요청이에요.".to_string())?;
+                let id = ask["id"].as_u64().unwrap_or_default();
+                let word = |key: &str| ask[key].as_str().unwrap_or_default().to_owned();
+                let mut piece = word("piece");
+                let change = match query["operation"].as_str().unwrap_or_default() {
+                    "contentSave" => return Ok(true.into()),
+                    "contentMake" if piece.is_empty() => {
+                        Some(json!({"do": "pick", "offer": word("offer")}))
+                    }
+                    "contentMake" => None,
+                    "contentWish" => {
+                        Some(json!({"do": "wish", "piece": piece, "text": word("text")}))
+                    }
+                    "contentStop" => Some(json!({"do": "stop", "piece": piece})),
+                    _ => Some(json!({"do": "drop", "piece": piece})),
+                };
+                if let Some(change) = change {
+                    let change = serde_json::from_value(change).map_err(|e| e.to_string())?;
+                    store.act(Action::Content { id, change }, NOW, HOME)?;
+                }
+                let f = store
+                    .folders
+                    .iter_mut()
+                    .find(|f| f.id == id)
+                    .ok_or("없어요.")?;
+                if piece.is_empty() {
+                    let of = f.content.offers.iter().find(|o| o.id == word("offer"));
+                    piece = of.map(|o| o.piece.clone()).unwrap_or_default();
+                }
+                let begins = matches!(
+                    query["operation"].as_str(),
+                    Some("contentMake" | "contentWish")
+                );
+                let Some(p) = f.content.piece_mut(&piece).filter(|_| begins) else {
+                    return Ok(Value::Null);
+                };
+                p.started(1, "sample", NOW);
+                Ok(piece.into())
             }
             "answer" => {
                 let ask: Value = serde_json::from_str(query["value"].as_str().unwrap_or_default())

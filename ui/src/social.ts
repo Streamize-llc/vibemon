@@ -23,8 +23,8 @@ import type { Project, SnsAccount, SnsPost, SnsReading } from './types'
 
 type Page = { body: string; foot?: string; action?: string; right?: string }
 
-/** Draft slot to server name: 0 is X, 1 Threads. */
-export const net = ['x', 'threads'] as const
+/** Draft slot to server name: 0 is X, 1 Threads. 2, Instagram, has no drafts. */
+export const net = ['x', 'threads', 'instagram'] as const
 export const signedIn = () => S.social.account.signedIn
 export const accountOf = (ch: number): SnsAccount | undefined =>
   S.social.accounts.find((a) => a.channel === net[ch])
@@ -127,6 +127,9 @@ function networkRow(ch: number) {
   return `<div class="line snsRow" data-net="${net[ch]}">${logoNet(ch)}<span class="grow"><strong>${name}</strong><small>${accountLabel(ch)}${usage(a)}</small></span>${action}</div>`
 }
 
+/** Instagram shows once the service offers it. */
+export const shownNets = () => (accountOf(2) ? [1, 2, 0] : [1, 0])
+
 function channelsPage(): Page {
   const s = S.social
   const status =
@@ -138,7 +141,7 @@ function channelsPage(): Page {
   return {
     body:
       block(tr('Vibemon account'), accountRow()) +
-      block(tr('Social media'), networkRow(1) + networkRow(0)) +
+      block(tr('Social media'), shownNets().map(networkRow).join('')) +
       (linkHelp() ? note(linkHelp(), 'globe') : '') +
       status +
       note(secretNote(), 'shield') +
@@ -151,7 +154,7 @@ function channelsPage(): Page {
           )
         : '') +
       `<small class="hint">${tr('Without signing in, you can still post yourself with “Open in Threads” under a draft.')}</small>` +
-      line(tr('Post settings'), '', 'finding', 'edit') +
+      line(tr('Product settings'), '', 'finding', 'edit') +
       line(tr('What went out'), '', 'queue', 'calendar'),
   }
 }
@@ -274,6 +277,8 @@ export function postWhy(code: string) {
       return tr('Tellscene did not accept this post')
     case 'picture_missing':
       return tr('The picture was no longer there, so nothing was posted')
+    case 'file_missing':
+      return tr('The file was no longer there, so nothing was posted')
     default:
       return tr('The reason is not known')
   }
@@ -303,10 +308,12 @@ export function readingLine(project: number, ch: number, idea: string) {
     ? `${r.day === 7 ? tr('After 7 days') : tr('After a day')} · ${said.join(' · ')}`
     : ''
 }
+/** A piece shows what became of its posts itself, not the list of texts. */
+export const ofPiece = (x: SnsPost) => !!x.draftRef?.startsWith('piece:')
 /** Refused, and nothing newer was sent for the same post. */
 export const refusedPosts = () =>
   S.social.posts.filter(
-    (x, i, all) => x.state === 'failed' && !all.slice(0, i).some((y) => !!x.draftRef && y.draftRef === x.draftRef),
+    (x, i, all) => !ofPiece(x) && x.state === 'failed' && !all.slice(0, i).some((y) => !!x.draftRef && y.draftRef === x.draftRef),
   )
 
 /** The pages this module owns, or null. */

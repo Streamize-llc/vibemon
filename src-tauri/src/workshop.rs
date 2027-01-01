@@ -30,7 +30,7 @@ pub const COMMAND: &str = "vibemon";
 /// connection has it. Up to 0.9.0 the command had this name as well.
 pub const NAME: &str = "vibemon-plugin";
 pub const FLAG: &str = "--vibemon-plugin";
-const TOOLS: [&str; 4] = [
+pub(crate) const TOOLS: [&str; 4] = [
     "plugin_guide",
     "plugin_draw",
     "plugin_open",
@@ -60,6 +60,9 @@ pub struct Call {
     pub client: String,
     pub tool: String,
     pub args: Value,
+    /// The folder the coding tool works in.
+    #[serde(default)]
+    pub place: String,
 }
 /// What the app says back.
 #[derive(Clone, Debug, Default, PartialEq, Deserialize, Serialize)]
@@ -153,7 +156,7 @@ pub fn base64(bytes: &[u8]) -> String {
     use base64::Engine;
     base64::engine::general_purpose::STANDARD.encode(bytes)
 }
-fn read<T: serde::de::DeserializeOwned>(args: Value) -> Result<T, Answer> {
+pub fn read<T: serde::de::DeserializeOwned>(args: Value) -> Result<T, Answer> {
     let args = if args.is_null() { json!({}) } else { args };
     serde_json::from_value(args)
         .map_err(|why| Answer::fails(format!("These arguments cannot be read: {why}.")))

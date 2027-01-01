@@ -56,7 +56,9 @@ async function firstRun() {
     screens++
   }
   route('finish')
-  return (await state(S.R.done)) && within('.tiles .tile') ? screens : 0
+  // What opens after the setup is the first page of the sidebar.
+  if (!(await state(S.R.done))) return 0
+  return within(`.bScroll[data-key^="${$('.bNav nav [data-do]')?.dataset.do}:"]`) ? screens : 0
 }
 
 // Use the visible shortcuts. Calling route directly would miss a missing sidebar link.
@@ -74,9 +76,10 @@ async function shortcuts() {
     ['mcp', 'mcp'],
     ['market', 'market'],
     ['make:', 'make'],
-    ['home', 'home'],
+    ['content', 'content'],
   ])
     if (!(await press(`.bNav nav [data-do="${command}"]`, page))) return false
+  if (!(await press('.ctMore [data-do^="home"]', 'home'))) return false
   if (!(await press('.bTop [data-do^="finding:"]', 'finding'))) return false
   if (!(await press('.setSheet [data-do="channels"]', 'channels'))) return false
   if (!['threads', 'x'].every((net) => $(`.boardHost [data-net="${net}"]`))) return false
@@ -113,8 +116,9 @@ async function arranged() {
   return up && !!now && [now.offsetLeft, now.offsetTop].join() === place && saved() !== was && saved() === shown() && !$('.laying')
 }
 
-export async function smoke() {
-  if (!native || !S.R.live.sample || S.R.setup !== S.R.done || S.win !== 'main') return
+/** The same look without a window: `tests/e2e/desktop.mjs` takes it in a
+ * browser, where `missed` says which step did not hold. */
+export async function look(missed: string[] = []) {
   let ok = true
   let projects = 0
   let drafts = 0
@@ -124,7 +128,9 @@ export async function smoke() {
   try {
     await settle()
     entryScreens = await firstRun()
-    ok = (await shortcuts()) && (await arranged())
+    if (entryScreens !== 5) missed.push('first run')
+    if (!(await shortcuts())) missed.push('shortcuts')
+    else if (!(await arranged())) missed.push('arranging')
     // A plugin's page comes from the app's own address into a closed frame.
     // Only this run proves that the webview really serves and draws one.
     frames = (await still('/sample/subway', 1, 317, payload('all'))).length
@@ -137,14 +143,16 @@ export async function smoke() {
       route(cmd)
       return !!$<HTMLTextAreaElement>('.postInput')?.value.trim()
     }).length
-    ok = ok && entryScreens === 5 && !!$('.ink .postInput')
+    if (!$('.ink .postInput')) missed.push('the draft')
+    ok = !missed.length
     route('board')
     await settle()
     png = (await toPng(poster(), 1080, 1350)).length
-  } catch {
+  } catch (e) {
+    missed.push(String(e))
     ok = false
   }
-  await verifySmoke({
+  return {
     ok,
     entryScreens,
     width: innerWidth,
@@ -159,5 +167,10 @@ export async function smoke() {
     frames,
     palettes: Object.keys(palettes).length,
     png,
-  })
+  }
+}
+
+export async function smoke() {
+  if (!native || !S.R.live.sample || S.R.setup !== S.R.done || S.win !== 'main') return
+  await verifySmoke(await look())
 }

@@ -97,6 +97,76 @@ export type Idea = {
   /** The same story for places with their own form. */
   pieces: Record<string, { title: string; body: string }>
 }
+export type Medium = 'video' | 'picture' | 'cards' | 'text'
+/** One proposal of this week. Field names follow `buddy::content`. */
+export type Offer = {
+  id: string
+  made: number
+  title: string
+  viewer: string
+  /** Why somebody would send it to a friend. */
+  reason: string
+  format: string
+  /** The form in the person's language. */
+  label: string
+  medium: Medium
+  seconds: number
+  source: string
+  scene: string
+  back: 'product' | 'drawing' | 'words'
+  /** When the picture behind the words was made, or 0. */
+  cover: number
+  texts: [string, string]
+  seen: boolean
+  no: boolean
+  /** What was made from it, or nothing. */
+  piece: string
+}
+/** Where a piece went out, and how it did there when somebody last looked. */
+export type Out = {
+  place: string
+  at: number
+  post: string
+  url: string
+  numbers: { at: number; views: number; reach: number; likes: number; replies: number; shares: number }
+  /** How many comments there were when the person had answered them. */
+  heard: number
+}
+export type Piece = {
+  id: string
+  offer: string
+  created: number
+  title: string
+  viewer: string
+  reason: string
+  request: string
+  format: string
+  label: string
+  medium: Medium
+  stage: 'waiting' | 'making' | 'ready' | 'posted'
+  steps: { story: string; scenes: number; drawings: number; looks: number; joining: boolean; asks: boolean }
+  /** 1 is Claude Code, 2 is Codex. */
+  tool: number
+  job: string
+  heard: number
+  error: string
+  made: { at: number; version: number; files: number; width: number; height: number; seconds: number; sound: boolean; bytes: number }
+  caption: string
+  alt: string
+  proofs: { number: string; from: string }[]
+  checks: string[]
+  /** What the person asked for and the file does not answer yet. */
+  wishes: string[]
+  out: Out[]
+  /** How many people it brought to the product, once the person wrote it down. */
+  came: { at: number; people: number }
+}
+export type Content = {
+  offers: Offer[]
+  pieces: Piece[]
+  /** How each form did for this product. */
+  forms: { format: string; label: string; tried: number; far: number; short: number; best: number; rests: boolean }[]
+}
 /** How one product stands this week. Field names follow `buddy::promo::View`. */
 export type Week = {
   /** 0 not said, then before launch, first users, a new version. */
@@ -190,6 +260,8 @@ export type Project = {
   /** The product this repository counts to, or 0. */
   partOf: number
   week: Week
+  /** This week's proposals and what was made. */
+  content: Content
   /** Repositories that look like parts of this one. */
   near: { id: string; name: string; path: string; inside: boolean; on: boolean }[]
   /** Failed test runs on each of the last seven days, today last. */
@@ -531,10 +603,13 @@ export type Report = {
     bells: number
     /** The command for making plugins is being put into the tools, or taken out. */
     fitting: boolean
+    /** Whether content can be filmed and drawn here, and pictures asked for. */
+    able: [boolean, boolean]
   }
   found: Found[]
-  /** The reading once a day that looks for something worth a post. */
-  picks: { on: boolean; agreed: number; ran: number; none: string; held: number; error: string }
+  /** The look once a week for three proposals. `old` was agreed to before
+   * something else was passed on, so it is asked again. */
+  picks: { on: boolean; agreed: number; old: boolean; ran: number; none: string; held: number; error: string; others: boolean }
   projects: Project[]
   board: {
     places: Record<string, Tile[]>
@@ -556,12 +631,12 @@ export type Action = { op: string } & Record<string, unknown>
 export type SnsAccount = {
   linkedAt?: number
   binding?: string
-  channel: 'x' | 'threads'
+  channel: 'x' | 'threads' | 'instagram'
   state: 'none' | 'linked' | 'needs_reconnect' | 'testers_only' | 'unavailable'
   handle: string
   usedToday: number
   dailyLimit: number
-  /** The account takes a picture with a post. */
+  /** The account takes pictures and videos with a post. */
   media?: boolean
 }
 /** What the network said one day or seven days after a post went up. A number
@@ -569,13 +644,13 @@ export type SnsAccount = {
 export type SnsReading = {
   day: 1 | 7
   checkedAt: number
-  values: Partial<Record<'views' | 'likes' | 'replies' | 'reposts' | 'quotes' | 'shares', number>>
+  values: Partial<Record<'views' | 'reach' | 'likes' | 'replies' | 'reposts' | 'quotes' | 'shares' | 'saves', number>>
 }
 export type SnsPost = {
   draftRef?: string
   id: string
   requestId: string
-  channel: 'x' | 'threads'
+  channel: 'x' | 'threads' | 'instagram'
   state: 'queued' | 'scheduled' | 'publishing' | 'published' | 'failed' | 'cancelled'
   url: string
   error: string

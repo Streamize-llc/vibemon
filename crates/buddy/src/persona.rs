@@ -238,6 +238,7 @@ fn ships(t: &crate::history::Turn) -> bool {
 
 /// Counts everything the axes are made of.
 pub fn measure(sources: &[Source], offset_minutes: i32) -> Metrics {
+    // Every session weighs the same here, so a long one counts its newest few.
     let people: Vec<&Session> = sources
         .iter()
         .flat_map(|s| rules::by_people(&s.sessions))
@@ -261,7 +262,7 @@ pub fn measure(sources: &[Source], offset_minutes: i32) -> Metrics {
     // Width: which sessions were at work in each ten-minute window.
     let mut windows: BTreeMap<i64, BTreeSet<usize>> = BTreeMap::new();
     for (i, s) in people.iter().enumerate() {
-        for t in &s.turns {
+        for t in s.latest() {
             let end = t.at;
             let start = end - i64::from(t.took).max(60);
             for w in start.div_euclid(WINDOW)..=end.div_euclid(WINDOW) {
@@ -285,7 +286,7 @@ pub fn measure(sources: &[Source], offset_minutes: i32) -> Metrics {
 
     // Handing over: how long the agent works alone, and how often the person
     // only says to carry on.
-    let turns: Vec<&crate::history::Turn> = people.iter().flat_map(|s| s.turns.iter()).collect();
+    let turns: Vec<&crate::history::Turn> = people.iter().flat_map(|s| s.latest()).collect();
     m.turns = turns.len() as u32;
     m.took = median(
         turns
@@ -308,12 +309,12 @@ pub fn measure(sources: &[Source], offset_minutes: i32) -> Metrics {
     // Finishing: what came before a commit, push or deploy, and what after.
     let (mut shipped, mut tested, mut fixed) = (0usize, 0usize, 0usize);
     for s in &people {
-        for (i, t) in s.turns.iter().enumerate() {
+        for (i, t) in s.latest().iter().enumerate() {
             if !ships(t) {
                 continue;
             }
             shipped += 1;
-            let before = s.turns[..=i]
+            let before = s.latest()[..=i]
                 .iter()
                 .rev()
                 .find(|u| rules::tests_of(u) != Tests::None);
@@ -322,7 +323,7 @@ pub fn measure(sources: &[Source], offset_minutes: i32) -> Metrics {
             {
                 tested += 1
             }
-            if s.turns[i + 1..]
+            if s.latest()[i + 1..]
                 .iter()
                 .any(|u| u.edits > 0 && u.at - t.at <= DAY)
             {
@@ -336,13 +337,16 @@ pub fn measure(sources: &[Source], offset_minutes: i32) -> Metrics {
 
     // Starting: what the first request of a session looked like.
     m.planned = pct(
-        people.iter().filter(|s| plans(&s.turns[0].asked)).count(),
+        people
+            .iter()
+            .filter(|s| plans(&s.latest()[0].asked))
+            .count(),
         people.len(),
     );
     m.first = median(
         people
             .iter()
-            .map(|s| s.turns[0].asked.chars().count() as u32)
+            .map(|s| s.latest()[0].asked.chars().count() as u32)
             .collect(),
     );
 

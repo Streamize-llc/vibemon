@@ -13,7 +13,7 @@
 import { chromium, webkit } from 'playwright'
 import { createServer } from 'vite'
 import { spawn } from 'node:child_process'
-import { mkdirSync } from 'node:fs'
+import { existsSync, mkdirSync } from 'node:fs'
 import { createInterface } from 'node:readline'
 import { join } from 'node:path'
 
@@ -52,6 +52,19 @@ async function stand() {
   }
   return { query, open, end: () => app.kill() }
 }
+/** Files of a piece: real ones where a folder is given, drawn ones otherwise. */
+const standIn = (route) => {
+  const path = new URL(route.request().url()).pathname.slice(1)
+  const name = path.includes('/') ? path.split('/')[1] : 'offer.jpg'
+  const real = process.env.SCREENS_MADE && join(process.env.SCREENS_MADE, name)
+  if (real && existsSync(real)) return route.fulfill({ path: real })
+  if (name.endsWith('.mp4')) return route.fulfill({ status: 404 })
+  const [w, h] = name === 'look.jpg' ? [1540, 548] : [1080, 1920]
+  return route.fulfill({
+    contentType: 'image/svg+xml',
+    body: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}"><path fill="#305b4c" d="M0 0h${w}v${h}H0z"/><path fill="#ffda61" d="M0 ${h * 0.72}h${w}v${h * 0.28}H0z"/><circle cx="${w / 2}" cy="${h * 0.6}" r="${w * 0.13}" fill="#d8431f"/></svg>`,
+  })
+}
 const pane = (r) => `.bScroll[data-key^="${r}:"]`
 const route = (page, command) => page.evaluate((c) => window.dispatchEvent(new CustomEvent('buddy-route', { detail: c })), command)
 const tell = async (page, ...words) => {
@@ -60,7 +73,7 @@ const tell = async (page, ...words) => {
   await page.waitForTimeout(300)
 }
 const to = async (page, r, at = pane(r.split(':')[0])) => {
-  if (await page.$('.setnav')) await page.click('.setnav [data-do="board"]')
+  if (await page.$('.setnav')) await page.click('.setnav [data-do="content"]')
   await route(page, r)
   await page.waitForSelector(at)
 }
@@ -403,6 +416,52 @@ const parts = {
     await tell(p, 'due')
     await p.waitForTimeout(1500)
     await snap(p, 'daily-next')
+  },
+  // The first menu: three ideas, one being made, a finished one and how far
+  // they went. SCREENS_MADE=<folder> puts real files in place of the drawn ones.
+  async content({ query, open }) {
+    const act = (id, change) => query({ op: 'act', action: { op: 'content', id, change } })
+    const p = await open()
+    await p.route('http://made.localhost/**', standIn)
+    await to(p, 'content')
+    await snap(p, 'content-none')
+    await query({ op: 'contents' })
+    await tell(p, 'content')
+    await snap(p, 'content-decide')
+    const all = (await query({ op: 'load' })).projects
+    const game = all[2]
+    const [doing, done] = ['making', 'ready'].map((s) => game.content.pieces.find((x) => x.stage === s).id)
+    await to(p, 'content:making')
+    await snap(p, 'content-making')
+    await to(p, 'ctOpen:' + done, '.ctWords')
+    await snap(p, 'content-finished')
+    await p.click(`[data-do="ctPost:${done}"]`)
+    await p.waitForSelector('.ctPlaces')
+    await snap(p, 'content-places')
+    await p.click(`[data-do="ctTo:${done}:instagram"]`)
+    await p.waitForSelector('[data-bind=ctLink]')
+    await snap(p, 'content-asked')
+    await act(game.id, { do: 'out', piece: done, place: 'instagram', url: '' })
+    await tell(p, 'content')
+    await to(p, 'content')
+    await p.waitForSelector('.ctCards')
+    await snap(p, 'content-three')
+    await to(p, 'content:out')
+    await snap(p, 'content-results')
+    await to(p, 'ctOpen:' + done, '.ctCount')
+    await snap(p, 'content-numbers')
+    await p.click(`[data-do="ctDropAsk:${done}"]`)
+    await snap(p, 'content-delete')
+    await p.click('dialog [data-do="close"]')
+    await query({ op: 'act', action: { op: 'picks', on: false, join: [] } })
+    for (const x of all) for (const o of x.content.offers) await act(x.id, { do: 'pass', offer: o.id })
+    await tell(p, 'content')
+    await to(p, 'content')
+    await p.waitForSelector('.wkAgree')
+    await snap(p, 'content-off')
+    const small = await open('pop', 420, 720)
+    await snap(small, 'content-menubar')
+    void doing
   },
   async week({ query, open }) {
     const promo = (id, change) => query({ op: 'act', action: { op: 'promo', id, change } })

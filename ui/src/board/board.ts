@@ -32,7 +32,7 @@ export const fullPage: Record<string, string> = {
   near: 'near',
 }
 const places = (): Record<string, string> => ({
-  home: tr('This week'),
+  home: tr('Text posts'),
   sessions: tr('Sessions'),
   activity: tr('Activity'),
   projects: tr('Projects'),

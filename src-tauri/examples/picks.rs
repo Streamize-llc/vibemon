@@ -1,8 +1,8 @@
-//! Live check of the daily reading: `picks <claude|codex> <folder>
+//! Live check of the weekly reading: `picks <claude|codex> <folder>
 //! [part …]` reads this computer's session records of that folder and its
 //! parts, has the tool draft the introduction from the project's notes, asks for
-//! ideas and prints them. Nothing is stored. `VIBEMON_ABOUT` replaces the
-//! drafted introduction. `VIBEMON_REPLY` holds a post to answer, and
+//! proposals and prints them. Nothing is stored. `VIBEMON_ABOUT` replaces the
+//! drafted introduction, `VIBEMON_SITE` is where the product opens. `VIBEMON_REPLY` holds a post to answer, and
 //! `VIBEMON_PLACES` names places, separated by commas, to tell the first idea for.
 use buddy::{
     history::Roots,
@@ -24,6 +24,8 @@ fn main() {
         Some("codex") => Writer::Codex,
         _ => Writer::Claude,
     };
+    // An account of its own folder, as the app finds them by itself.
+    let account = std::env::var_os("VIBEMON_ACCOUNT").map(PathBuf::from);
     let folders: Vec<PathBuf> = args.map(PathBuf::from).collect();
     let home = std::env::var("HOME").expect("HOME");
     let path = std::env::var("PATH").ok();
@@ -67,6 +69,7 @@ fn main() {
         let answer = writer::ask(
             kind,
             &program,
+            account.as_deref(),
             &picks::intro_job(),
             &picks::intro_prompt(&store.folders[0].name, &read, &[]),
             writer::TIMEOUT,
@@ -81,6 +84,7 @@ fn main() {
         return;
     }
     let about: String = about.chars().take(ABOUT).collect();
+    store.folders[0].promo.site = std::env::var("VIBEMON_SITE").unwrap_or_default();
     store
         .act(
             Action::About {
@@ -99,11 +103,18 @@ fn main() {
         prompt.chars().count()
     );
     let started = Instant::now();
-    let answer = writer::ask(kind, &program, &picks::job(), &prompt, picks::TIMEOUT)
-        .unwrap_or_else(|e| panic!("{e}"));
+    let answer = writer::ask(
+        kind,
+        &program,
+        account.as_deref(),
+        &picks::week(),
+        &prompt,
+        picks::TIMEOUT,
+    )
+    .unwrap_or_else(|e| panic!("{e}"));
     println!("answered in {:?}\n{answer:#}", started.elapsed());
     let reply = picks::read(answer).expect("reply");
-    let added = store.take_picks(&brief, reply, now, &home);
+    let added = store.take_week(&brief, &reply, now, &home).len();
     println!(
         "added {added}, set aside {}, none: {}",
         store.picks.held, store.picks.none
@@ -114,6 +125,7 @@ fn main() {
         let answer = writer::ask(
             kind,
             &program,
+            account.as_deref(),
             &pieces::reply_job(),
             &pieces::reply_prompt(&brief, &post, "", ""),
             writer::TIMEOUT,
@@ -126,6 +138,24 @@ fn main() {
                 .as_ref()
                 .map(|a| pieces::reply(a, &brief, &post, &home))
         );
+    }
+    for o in &store.folders[0].content.offers {
+        println!(
+            "\n=== {} · {:?} · {} s · {:?}\n# {}\n[for] {}\n[why] {}\n[seen] {}\n[cover] {:?} {}",
+            o.format.key(),
+            o.medium,
+            o.seconds,
+            o.source,
+            o.title,
+            o.viewer,
+            o.reason,
+            o.scene,
+            o.cover.back,
+            o.cover.brief
+        );
+        for b in &o.basis {
+            println!("  from: {}", b.asked.chars().take(80).collect::<String>())
+        }
     }
     let folder = &store.folders[0];
     if let Some(idea) = folder.ideas.first() {
@@ -146,6 +176,7 @@ fn main() {
             let answer = writer::ask(
                 kind,
                 &program,
+                None,
                 &pieces::piece_job(place).expect("a place with its own form"),
                 &story.prompt(""),
                 writer::TIMEOUT,
