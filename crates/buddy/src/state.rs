@@ -808,6 +808,8 @@ pub enum Action {
     },
     PersonaConfirm {},
     PersonaSeen {},
+    /// The opening scene of the content tab is behind them.
+    ContentMet {},
     /// The person read what moved and keeps their answers for now.
     PersonaKeep {},
     PersonaForget {},
@@ -1751,6 +1753,7 @@ impl Store {
                 self.persona.checked = now
             }
             Action::PersonaSeen {} => self.persona.seen = true,
+            Action::ContentMet {} => self.picks.met = true,
             Action::PersonaForget {} => self.persona = Persona::default(),
             Action::Board { change } => self.board.change(change, now)?,
         }
@@ -2272,6 +2275,7 @@ impl Store {
                 held: self.picks.held,
                 error: self.picks.error.clone(),
                 others: self.others(now, offset),
+                met: self.picks.met,
             },
             board: self.board.view(&facts),
             // Also with no such plugin on a board: the market shows how one
@@ -2500,6 +2504,7 @@ pub struct PicksView {
     pub error: String,
     /// Others may still be asked for this week.
     pub others: bool,
+    pub met: bool,
 }
 #[derive(Clone, Debug, Serialize)]
 #[serde(rename_all = "camelCase")]

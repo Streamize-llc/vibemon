@@ -7,6 +7,7 @@ import { B, E, S, btn, duo, machine, stamp, weekday, when, type View } from '../
 import type { Offer, Out, Piece, Project, SnsAccount } from '../types'
 import { caution, localOf, postWhy, signedIn, zone } from '../social'
 import { critter, icon } from './art'
+import { channelPage, introAgain, introOpen, introPage } from './intro'
 import { boardShell, gold, pale, segment, small } from './shell'
 import { U, products } from './state'
 import { choosing, chooser, engines } from './week'
@@ -166,7 +167,7 @@ function agree() {
     blank.length
       ? `<div class="infoBox line"><span>${tr('Say what {names} is first. Proposals start from that.', { names: blank.map((p) => E(p.name)).join(', ') })}</span>${small(tr('Write it'), 'finding:' + blank[0].id)}</div>`
       : ''
-  }<div class="ends start">${gold(tr('Turn it on'), 'pickOn', !S.R.settings.engine || blank.length === products().length, 'md')}${pale(tr('Change products'), 'postProjects', false, 'md')}</div>`
+  }<div class="ends start">${gold(tr('Turn it on'), 'pickOn', !S.R.settings.engine || blank.length === products().length, 'md')}${pale(tr('Change products'), 'postProjects', false, 'md')}${introAgain()}</div>`
 }
 /** Everything that leaves this computer for a proposal. Also in PRIVACY.md. */
 export const consent = () =>
@@ -218,7 +219,7 @@ function decide(v: View) {
       out.length && list.length
         ? `<div class="ctLeft"><span>${tr('Left out')}</span>${out.map(({ p, o }) => small(`${E(o.title)} · ${tr('Take back')}`, `ctBack:${p.id}:${o.id}`)).join('')}</div>`
         : ''
-    }<div class="ctMore">${link(tr('Text posts and answers'), 'home')}${link(tr('Products and how they are told'), 'finding')}${signedIn() ? link(tr('Social accounts'), 'channels') : ''}</div>`,
+    }<div class="ctMore">${link(tr('Text posts and answers'), 'home')}${link(tr('Products and how they are told'), 'finding')}${signedIn() ? link(tr('Social accounts'), 'channels') : ''}${introAgain()}</div>`,
   )
 }
 /** Filming and drawing happen in a browser nobody sees. */
@@ -563,6 +564,8 @@ function results(v: View) {
 // ---- the page, its tabs and the question before something is deleted --------------------------
 
 export function contentPage(v: View): string {
+  if (introOpen(v)) return introPage(v)
+  if (v.idx === 'channel') return channelPage(v)
   const ticked = choosing()
   if (ticked) return chooser(v, ticked)
   if (!products().length) return chooser(v, [])
@@ -580,7 +583,7 @@ export function contentPage(v: View): string {
   return decide(v)
 }
 export function contentTabs(v: View) {
-  if (choosing()) return ''
+  if (choosing() || introOpen(v) || v.idx === 'channel') return ''
   const one = pieceAt(v.idx)
   const at = one ? { ready: '', posted: 'out', making: 'making', waiting: 'making' }[one.x.stage] : v.idx
   const rows: [string, string, number, boolean][] = [

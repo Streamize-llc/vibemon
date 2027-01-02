@@ -24,7 +24,9 @@ const server = await createServer({ mode: 'test', logLevel: 'error', server: { h
 await server.listen()
 const origin = server.resolvedUrls.local[0]
 const safari = process.env.SCREENS_WEBKIT
-const browser = safari ? await webkit.launch({ executablePath: safari }) : await chromium.launch().catch(() => chromium.launch({ channel: 'chrome' }))
+/** SCREENS_GPU=1 draws the opening scene in 3D (on a Mac), still without a window. */
+const gpu = process.env.SCREENS_GPU ? ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist'] : []
+const browser = safari ? await webkit.launch({ executablePath: safari }) : await chromium.launch({ args: gpu }).catch(() => chromium.launch({ channel: 'chrome', args: gpu }))
 console.log('ENGINE', browser.browserType().name(), browser.version())
 const TALL = 2600
 
@@ -416,6 +418,18 @@ const parts = {
     await tell(p, 'due')
     await p.waitForTimeout(1500)
     await snap(p, 'daily-next')
+  },
+  // What someone new meets in the content tab. Without a graphics card the
+  // scene is its three cards, lying flat; then the place to connect a channel.
+  async intro({ query, open }) {
+    await query({ op: 'newcomer' })
+    const p = await open()
+    await p.waitForSelector('.itUi[data-step="plain"], .itUi[data-step="feed"]')
+    await p.waitForTimeout(900)
+    await snap(p, 'intro-scene')
+    await p.evaluate(() => document.querySelector('.itActs .main, .itSkip').click())
+    await p.waitForSelector('.itChannels, .pickCards')
+    await snap(p, 'intro-channel')
   },
   // The first menu: three ideas, one being made, a finished one and how far
   // they went. SCREENS_MADE=<folder> puts real files in place of the drawn ones.

@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.12.0 · 2027-01-02
+
+The first time in **Content** is something to play with, and your phone knows what this computer is doing.
+
+**New**
+
+- Someone new to **Content** meets a mascot instead of a page of explanation. Feed it an example product, look at the three posts that come out, and throw one to the channel. It takes under a minute, it can be skipped, and the products and posts in it are marked as examples.
+- After that comes the channel: connect Threads right there, see which places you post to yourself, or go on without one. Then you choose your own products as before.
+- If you already use Content, nothing changes and the scene does not open by itself. **See the intro again**, at the bottom of the page, plays it.
+- On a computer that cannot draw in 3D, the three posts lie flat and everything else works the same.
+
+**Your phone**
+
+- The phone app can now say what it waits for: this computer is looking for content, is done for this week, or has not been asked to. One word is sent for it and it names no product. What is sent, and when, is in PRIVACY.md.
+
 ## 0.11.1 · 2027-01-02
 
 From drafts to finished content: Vibemon now proposes what could bring new people to your product, and your own Claude Code or Codex makes it, as a video, a picture or cards.

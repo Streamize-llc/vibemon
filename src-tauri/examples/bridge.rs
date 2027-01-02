@@ -171,6 +171,12 @@ fn dispatch(store: &mut Store, update: &mut UpdateView, query: Value) -> Result<
             terminal::reset();
             Ok(report(store, update))
         }
+        // Someone who never opened the content tab: no products, nothing agreed to.
+        Some("newcomer") => {
+            store.picks = Default::default();
+            store.act(Action::Products { ids: vec![] }, NOW, HOME)?;
+            Ok(report(store, update))
+        }
         Some("social") => social::set(query["view"].clone()),
         // The apps as they last left for the phone, and what was changed there.
         Some("carried") => Ok(on_stage(|s| s.carried.clone())),

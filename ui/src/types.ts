@@ -609,7 +609,7 @@ export type Report = {
   found: Found[]
   /** The look once a week for three proposals. `old` was agreed to before
    * something else was passed on, so it is asked again. */
-  picks: { on: boolean; agreed: number; old: boolean; ran: number; none: string; held: number; error: string; others: boolean }
+  picks: { on: boolean; agreed: number; old: boolean; ran: number; none: string; held: number; error: string; others: boolean; met: boolean }
   projects: Project[]
   board: {
     places: Record<string, Tile[]>

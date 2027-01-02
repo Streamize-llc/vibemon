@@ -10,7 +10,7 @@ import { join } from 'node:path'
 import vm from 'node:vm'
 import assert from 'node:assert/strict'
 
-// The run has thirteen parts that don't need each other. `E2E_PART` picks one, so
+// The run has fourteen parts that don't need each other. `E2E_PART` picks one, so
 // they can run side by side; without it they run one after another.
 const only = process.env.E2E_PART
 // E2E_PLATFORM=windows draws the Windows screens on any computer.
@@ -2129,6 +2129,135 @@ try {
   await route(p, 'content')
   await p.waitForSelector('.wkAgree, .ctCard')
   await query({ op: 'reset', lang: 'ko' })
+  }
+
+  // ---- the first look at the content tab -----------------------------------------
+  // A scene shows what the tab does by letting the person do it, once, and ends
+  // at the place to connect a channel. Nothing is turned on by it.
+  if (part('intro')) {
+  const read = () => query({ op: 'load' })
+  const at = (page, step) => page.waitForSelector(`.itUi[data-step="${step}"]`, { timeout: 20_000 })
+  const account = (state, more = {}) =>
+    query({ op: 'social', view: {
+      account: { available: true, signedIn: true, name: '예시 사용자', email: 'e*@example.com', provider: 'google', waiting: false }, server: 'ok', posts: [],
+      accounts: [{ channel: 'threads', state, handle: state === 'linked' ? '@demo.dev' : '', usedToday: 0, dailyLimit: 10, media: true }, { channel: 'instagram', state: 'unavailable', handle: '', usedToday: 0, dailyLimit: 0 }],
+      ...more,
+    } })
+
+  // A computer without a graphics card gets the same three cards, lying flat.
+  await query({ op: 'reset', lang: 'ko' })
+  await query({ op: 'newcomer' })
+  let f = await open('main', 1230, 800)
+  const scene = () => f.isVisible('.itStage')
+  const step = await Promise.race([at(f, 'plain').then(() => 'plain'), at(f, 'feed').then(() => 'feed')])
+  console.log('INTRO', step)
+  check(
+    'the scene is the first thing in the content tab, inside the frame of the app',
+    (await scene()) && !(await f.locator('.bTabs').count()) && (await f.isVisible('.bNav [aria-current="page"]')),
+  )
+  check('it says that what is shown is made up', (await words(f, 'content')).includes('화면 속 제품과 글은 예시예요.'))
+  await f.evaluate(() => (document.querySelector('.itStage > :first-child').kept = true))
+  await tell(f, 'change')
+  check('news from the app leaves the scene running', await f.evaluate(() => document.querySelector('.itStage > :first-child').kept === true))
+  for (const [w, h] of [[900, 600], [1230, 800]]) {
+    await f.setViewportSize({ width: w, height: h })
+    check(`it fits a window of ${w} by ${h}`, await fits(f))
+  }
+  check('it passes the accessibility rules', !(await inspect(f, 'intro')).length)
+  await shot(f, 'intro-' + step)
+  await f.click('[data-do="ctMet"]')
+  await f.waitForSelector('.pickCards')
+  check('skipping it leads to the products, with nothing agreed to', (await read()).picks.met && !(await read()).picks.on && !(await f.$('.itStage')))
+  await f.reload()
+  await f.waitForSelector('.pickCards')
+  check('it does not come back by itself', !(await scene()))
+
+  // Those who began before it existed are not stopped by it, and can ask for it.
+  await query({ op: 'reset', lang: 'ko' })
+  await f.reload()
+  await f.waitForSelector('.ctMore')
+  check('whoever began before it goes on as before', !(await scene()) && !(await read()).picks.met)
+  await f.click('.ctMore [data-do="ctIntro"]')
+  await f.waitForSelector('.itStage')
+  await f.click('.bNav nav [data-do="content"]')
+  await f.waitForSelector('.ctMore')
+  check('it opens again when asked, and the tab leads back', !(await scene()))
+
+  await query({ op: 'newcomer' })
+  await f.context().close()
+  const usual = browser
+  // A computer without 3D, as GitHub's Windows is: the cards lie flat, and nothing is logged as an error.
+  if (!safari) {
+    browser = await chromium.launch({ args: ['--disable-3d-apis'] }).catch(() => chromium.launch({ channel: 'chrome', args: ['--disable-3d-apis'] }))
+    f = await open('main', 1230, 800)
+    await at(f, 'plain')
+    check('without 3D the three cards lie flat', (await f.locator('.itUi canvas, .itStage canvas').count()) >= 3)
+    await browser.close()
+    browser = usual
+  }
+  // By the keys alone, from the product to the channel.
+  if (!safari && process.platform === 'darwin')
+    browser = await chromium.launch({ args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist'] }).catch(() => usual)
+  try {
+    f = await open('main', 1230, 800)
+    const way = await Promise.race([at(f, 'plain').then(() => 'plain'), at(f, 'feed').then(() => 'feed')])
+    console.log('INTRO 3D', way)
+    if (way === 'feed') {
+      check('each product can be fed by a button too', (await f.locator('.itKeys button').allTextContents()).join() === 'Framekit 먹여 주기,Pocket Run 먹여 주기,Quick Notes 먹여 주기')
+      await f.focus('.itSkip')
+      for (let i = 0; i < 9 && !(await f.evaluate(() => document.activeElement.parentElement?.className === 'itKeys')); i++) await f.keyboard.press('Shift+Tab')
+      await f.keyboard.press('Shift+Tab')
+      // The engine of the Mac app goes past buttons with Tab, unless the system is told otherwise.
+      if (safari) await f.locator('.itKeys button').nth(1).focus()
+      await f.waitForTimeout(250)
+      check('the button shows once it is reached', await f.evaluate(() => document.activeElement.matches('.itKeys button') && document.activeElement.offsetWidth > 90))
+      check('the scene passes the accessibility rules', !(await inspect(f, 'intro-3d')).length)
+      await shot(f, 'intro-keys')
+      await f.keyboard.press('Enter')
+      await at(f, 'pick')
+      check('three things to post come out of it', (await f.locator('.itKeys button').count()) === 3 && (await f.textContent('.itSay h1')).includes('세 개 나왔어요'))
+      await shot(f, 'intro-three')
+      await f.locator('.itKeys button').nth(1).focus()
+      await f.keyboard.press('Enter')
+      await at(f, 'throw')
+      await f.click('.itActs button >> text=왼쪽')
+      await f.waitForSelector('.itActs .main')
+      check('the card is a game that answers', (await f.textContent('.itSay h1')).includes('길이 끊겼어요'))
+      await f.click('.itActs .main')
+      await at(f, 'end')
+      await f.waitForTimeout(700)
+      await shot(f, 'intro-end')
+      check('nothing was turned on or posted by it', !(await read()).picks.on && !(await read()).picks.met)
+    }
+    await f.click('.itActs .main')
+    await f.waitForSelector('.itChannels')
+    check('it ends at the channel, and the scene is put away', (await read()).picks.met && !(await f.$('.itStage')))
+    check('a place that is not open yet says so', (await f.textContent('.itChannel[data-net="instagram"]')).includes('준비 중') && !(await f.locator('.itChannel[data-net="instagram"] button').count()))
+    check('the channel passes the accessibility rules', !(await inspect(f, 'intro-channel')).length)
+    await shot(f, 'intro-channel')
+    await account('none')
+    await tell(f, 'social')
+    await f.waitForSelector('.itChannel [data-do="snsLink:threads"]')
+    await query({ op: 'shell', operation: 'snsLink', value: 'threads:open' })
+    await tell(f, 'social')
+    await f.waitForSelector('.itChannel [data-do="snsLinkStop"]')
+    check('while it is being connected it says where to go on', (await f.textContent('.itChannel')).includes('브라우저에서'))
+    await account('linked')
+    await tell(f, 'social')
+    await f.waitForSelector('.itLinked')
+    check('a connected account is named', (await f.textContent('.itLinked')).includes('@demo.dev 연결됨'))
+    await f.setViewportSize({ width: 900, height: 600 })
+    check('the channel fits a small window', await fits(f))
+    await shot(f, 'intro-linked')
+    await f.click('.bFoot [data-do="content"], [data-do="content"].gold')
+    await f.waitForSelector('.pickCards')
+    check('and the products come next', !(await read()).picks.on)
+  } finally {
+    if (browser !== usual) {
+      await browser.close()
+      browser = usual
+    }
+  }
   }
 
   // ---- making an app -------------------------------------------------------

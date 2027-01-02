@@ -366,16 +366,21 @@ fn now_tick(app: &AppHandle, changed: bool) {
     }
     let shell = app.state::<Shell>();
     let seats = app.state::<live::Shared>().seats();
+    let (_, looking) = posts::busy(&shell.writing);
     let Ok((asleep, posts, board, allowed, private, open)) = access(app, |rt| {
         let s = &rt.store;
         let time = jiff::ZonedDateTime::now();
-        let at = clock().0;
+        let (at, offset) = clock();
         let board = live::board(s, &seats, &rt.home, at);
         // What a signed-in computer tells the phone: sessions of projects
         // whose sync is on by title and state, every other one as a count.
         // Before setup is finished there is nothing to say at all.
-        let open = (s.setup == DONE)
-            .then(|| buddy::snapshot::open(&board, &s.folders, &rt.home, !s.paused, at));
+        let open = (s.setup == DONE).then(|| {
+            let (mut open, ripe) =
+                buddy::snapshot::open(&board, &s.folders, &rt.home, !s.paused, at);
+            open.finding = Some(s.finding(looking, at, offset));
+            (open, ripe)
+        });
         Ok((
             s.paused,
             waiting_posts(s),

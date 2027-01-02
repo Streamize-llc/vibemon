@@ -276,6 +276,10 @@ pub struct Open {
     pub sessions: Vec<OpenSession>,
     pub others: Others,
     pub rested: u32,
+    /// How the look for content stands, see `Store::finding`. Left out for a
+    /// service that does not know the word.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub finding: Option<&'static str>,
 }
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct OpenSession {
@@ -318,6 +322,7 @@ pub fn open(
                 sessions: Vec::new(),
                 others: Others::default(),
                 rested: 0,
+                finding: None,
             },
             0,
         );
@@ -386,6 +391,7 @@ pub fn open(
         sessions,
         others,
         rested: board.rested.min(COUNT),
+        finding: None,
     };
     (open, ripe)
 }
@@ -651,6 +657,8 @@ mod tests {
         let text = serde_json::to_string(&open).unwrap();
         assert!(!text.contains(HOME), "{text}");
         assert!(!text.contains("notes"), "{text}");
+        // An older service refuses a word it does not know.
+        assert!(!text.contains("finding"), "{text}");
 
         // What only the record says is listed and never waits.
         let mut read = board.clone();

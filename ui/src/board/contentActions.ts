@@ -63,12 +63,22 @@ async function saved(c: Controller, id: string, again = false) {
   U.ct.saved.push(key)
   return true
 }
+/** The opening scene is over, watched or skipped. It does not come back by
+ * itself, even when that could not be written down right now. */
+async function met(c: Controller, next: string) {
+  const first = !S.R.picks.met
+  U.ct.intro = false
+  S.R.picks.met = true
+  if (first) await c.send({ op: 'contentMet' }, { quiet: true, keep: true })
+  c.go('content', { idx: next })
+}
 const counted = (text: string) => Number(text.replace(/[^\d]/g, '') || 0)
 
 export function contentAction(cmd: string, c: Controller): boolean {
   const [k, a, b] = cmd.split(':')
   if (k === 'content') {
     U.ct.posting = U.ct.opened = ''
+    U.ct.intro = false
     c.go('content', { idx: a ?? '' })
     return true
   }
@@ -76,6 +86,13 @@ export function contentAction(cmd: string, c: Controller): boolean {
   const product = Number(a)
   const one = pieceAt(a)
   switch (k) {
+    case 'ctIntro':
+      U.ct.intro = true
+      c.go('content', { idx: '' })
+      return true
+    case 'ctMet':
+      void met(c, a ?? '')
+      return true
     case 'ctLook':
       void shell('look', JSON.stringify({ id: 0 }))
         .then(() => c.toast(tr('Looking for three other ideas. It takes one or two minutes.')))

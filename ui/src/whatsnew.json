@@ -1,4 +1,16 @@
 {
+  "0.12.0": {
+    "en": [
+      "Feed a product to the mascot and see what comes out",
+      "To play it: Content, then See the intro again",
+      "Your phone can tell when this computer is looking for content"
+    ],
+    "ko": [
+      "마스코트에게 제품을 먹이면 올릴 콘텐츠가 나와요",
+      "콘텐츠 맨 아래 “소개 다시 보기”에서 해 볼 수 있어요",
+      "컴퓨터가 콘텐츠를 찾는 중인지 휴대폰에서 보여요"
+    ]
+  },
   "0.11.1": {
     "en": [
       "Every Monday, three content ideas that could bring new people in",

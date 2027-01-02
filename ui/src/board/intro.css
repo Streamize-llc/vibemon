@@ -1,0 +1,321 @@
+/* The opening scene of the content tab and the step after it. The scene keeps
+   its own yellow in every theme: it is a picture, not part of the app frame. */
+.itStage {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  container-type: size;
+  background: #ffda61;
+  color: #211e19;
+  word-break: keep-all;
+}
+.itStage > canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  touch-action: none;
+  animation: itFade 0.5s ease-out both;
+}
+.boardApp .itUi {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: clamp(40px, 7cqh, 74px) 20px clamp(16px, 4.4cqh, 42px);
+  text-align: center;
+  pointer-events: none;
+}
+.itUi button {
+  pointer-events: auto;
+}
+.boardApp .itSay h1 {
+  font-size: clamp(30px, min(5.4cqw, 8cqh), 74px);
+  line-height: 1.13;
+  font-weight: 800;
+  letter-spacing: -0.032em;
+}
+.boardApp .itSay h1:lang(ko) {
+  letter-spacing: -0.05em;
+}
+.itSay h1 span {
+  display: block;
+  overflow: hidden;
+  padding: 0 0.06em 0.12em;
+  margin-bottom: -0.12em;
+}
+.itSay h1 b {
+  display: inline-block;
+  font-weight: inherit;
+  animation: itRise 0.62s cubic-bezier(0.2, 0.9, 0.25, 1) both;
+}
+.boardApp .itSay p {
+  margin: 12px 0 0;
+  min-height: 1.5em;
+  font-size: clamp(15px, 1.65cqw, 20px);
+  line-height: 1.5;
+  font-weight: 500;
+  color: #5a4a1c;
+  text-wrap: balance;
+  animation: itLine 0.6s 0.12s ease-out both;
+}
+.itSay p span {
+  display: inline-block;
+}
+@keyframes itFade {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes itRise {
+  from {
+    transform: translateY(105%);
+  }
+}
+@keyframes itLine {
+  from {
+    transform: translateY(12px);
+    opacity: 0;
+  }
+}
+@keyframes itPop {
+  from {
+    transform: scale(0.7);
+    opacity: 0;
+  }
+}
+.itActs,
+.itKeys {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+}
+.itKeys {
+  margin-top: auto;
+}
+.itActs {
+  margin-top: 10px;
+  min-height: 56px;
+}
+.boardApp :is(.itActs, .itKeys) button {
+  min-height: 56px;
+  padding: 0 28px;
+  border-radius: 17px;
+  background: #fffdf8;
+  color: #211e19;
+  font-size: 17px;
+  font-weight: 650;
+  justify-content: center;
+}
+.boardApp .itActs button {
+  animation: itPop 0.45s cubic-bezier(0.2, 1.3, 0.4, 1) both;
+  transition: transform 0.16s;
+}
+.boardApp .itActs .main {
+  background: #211e19;
+  color: #fffdf8;
+  padding: 0 36px;
+}
+.itActs button:hover {
+  transform: translateY(-3px);
+}
+.itActs button:active {
+  transform: scale(0.96);
+}
+.itStage button:focus-visible {
+  outline: 3px solid #211e19;
+  outline-offset: 3px;
+}
+/* A hand feeds and picks in the picture. These do the same for the keys and
+   are seen once one of them is reached. */
+.boardApp .itKeys button:not(:focus-visible) {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  min-height: 0;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.itTop {
+  position: absolute;
+  top: 6px;
+  right: 10px;
+  display: flex;
+}
+.boardApp .itTop button {
+  min-height: 40px;
+  padding: 0 12px;
+  border-radius: 10px;
+  background: none;
+  color: #5a4a1c;
+  font-size: 14px;
+  font-weight: 560;
+}
+.boardApp .itTop button:hover {
+  color: #211e19;
+}
+.boardApp .itTop button[hidden] {
+  display: none;
+}
+.boardApp .itNote {
+  position: absolute;
+  left: 14px;
+  top: 14px;
+  padding: 2px 8px;
+  border-radius: 8px;
+  background: #ffda61;
+  color: #5a4a1c;
+  font-size: 13px;
+}
+
+/* ---- without 3D ---- */
+.itCards {
+  position: absolute;
+  inset: 41% 0 104px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 2.2cqw;
+}
+.itCards canvas {
+  height: 100%;
+  max-width: 29cqw;
+  object-fit: contain;
+  border-radius: 18px;
+}
+.itCards canvas:first-child {
+  rotate: -3deg;
+}
+.itCards canvas:last-child {
+  rotate: 3deg;
+}
+
+/* ---- the channel ---- */
+.itChannels {
+  display: grid;
+  grid-template-columns: minmax(0, 1.62fr) minmax(0, 1fr);
+  gap: 14px;
+}
+.itChannel {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  padding: 24px;
+  border-radius: 20px;
+  background: var(--soft);
+}
+.itChannel:first-child {
+  background: #ffda61;
+  color: #211e19;
+}
+.itChannel header {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.itChannel header i {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 50px;
+  height: 50px;
+  border-radius: 14px;
+  background: #211e19;
+  color: #fffdf8;
+}
+.itChannel header svg {
+  width: 24px;
+  height: 24px;
+}
+.boardApp .itChannel h2 {
+  font-size: 22px;
+  line-height: 1.3;
+  font-weight: 700;
+}
+.boardApp .itChannel p {
+  font-size: 14px;
+  color: var(--sub);
+}
+.boardApp .itChannel:first-child p {
+  color: #5a4a1c;
+}
+.boardApp .itChannel ul {
+  display: grid;
+  gap: 10px;
+}
+.itChannel li {
+  display: flex;
+  gap: 10px;
+  font-size: 14.5px;
+}
+.itChannel li svg {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin-top: 2px;
+}
+.itAct {
+  margin-top: auto;
+  padding-top: 14px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+.itAct p {
+  flex: 1 1 220px;
+}
+.boardApp .itGo {
+  min-height: 46px;
+  padding: 0 24px;
+  border-radius: 12px;
+  background: #211e19;
+  color: #fffdf8;
+  font-size: 15px;
+  font-weight: 650;
+}
+.itLinked {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 46px;
+  font-size: 15px;
+  font-weight: 650;
+}
+.itSoon {
+  padding: 8px 14px;
+  border-radius: 10px;
+  background: var(--hover);
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 600;
+}
+.itMine p {
+  margin-top: 2px;
+  font-size: 14px;
+  color: var(--sub);
+}
+.boardApp .itMine ul {
+  margin-top: 12px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.itMine li {
+  padding: 10px 16px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  font-size: 14px;
+  font-weight: 600;
+}
+@container (max-width: 640px) {
+  .itChannels {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

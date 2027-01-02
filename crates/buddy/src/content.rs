@@ -17,6 +17,8 @@ use std::collections::BTreeMap;
 
 /// Proposals in a week, over all products together.
 pub const OFFERS: usize = 3;
+/// How long what was found may take to reach the phone, in seconds.
+const CARRIED: i64 = 300;
 /// How often a week may be looked at again when the person wants others.
 const AGAIN: u8 = 4;
 /// Where a piece goes. The app takes it to the first by itself; for the
@@ -500,6 +502,35 @@ impl Store {
                 .folders
                 .iter()
                 .any(|f| f.on && f.part_of == 0 && f.content.week == n)
+    }
+    /// How the look for content stands, in one word for the person's phone,
+    /// where somebody waits for the first proposals. Names no product.
+    pub fn finding(&self, looking: bool, now: i64, offset: i32) -> &'static str {
+        let p = &self.picks;
+        if !p.on || p.old() || self.engine == 0 {
+            return "off";
+        }
+        let shown = |f: &&Folder| f.told_about() && f.sync;
+        if !self.folders.iter().any(|f| shown(&f)) {
+            return "hidden";
+        }
+        let n = promo::week(now, offset);
+        // Found a moment ago: they are still on their way to the phone.
+        let coming = |o: &Offer| o.open(n) && (0..CARRIED).contains(&(now - o.made));
+        if looking
+            || self
+                .folders
+                .iter()
+                .filter(shown)
+                .any(|f| f.content.offers.iter().any(coming))
+        {
+            return "looking";
+        }
+        let over = |f: &Folder| f.on && f.part_of == 0 && f.content.week == n;
+        if self.folders.iter().any(over) || self.turn(n).is_empty() {
+            return "done";
+        }
+        "on"
     }
     /// Whether the person may ask for others this week.
     pub fn others(&self, now: i64, offset: i32) -> bool {
@@ -1386,6 +1417,53 @@ mod tests {
             .this(promo::week(monday, SEOUL))
             .skipped = true;
         assert!(!store.offers_due(monday + 8 * 3_600, SEOUL), "a week off");
+    }
+
+    #[test]
+    fn the_phone_hears_in_one_word_how_the_look_stands() {
+        let (mut store, _) = ready(&["one"]);
+        let say = |s: &Store, looking, at| s.finding(looking, at, SEOUL);
+        assert_eq!(say(&store, false, NOW), "hidden", "nothing may go there");
+        assert_eq!(say(&store, true, NOW), "hidden", "nor would what is found");
+        store.folders[0].sync = true;
+        assert_eq!(say(&store, false, NOW), "on");
+        assert_eq!(say(&store, true, NOW), "looking");
+
+        // Found, and on the way for a few minutes. Then the week is over.
+        let brief = store.brief(NOW, Ask::Week);
+        let got = store.take_week(
+            &brief,
+            &reply(vec![raw(1, "Together, 38 % win")]),
+            NOW,
+            HOME,
+        );
+        assert_eq!(got.len(), 1);
+        assert_eq!(say(&store, false, NOW + 60), "looking");
+        assert_eq!(say(&store, false, NOW + CARRIED), "done");
+        store.folders[0].content.offers[0].no = true;
+        assert_eq!(say(&store, false, NOW + 60), "done", "answered already");
+        // Next Monday it starts by itself again.
+        assert_eq!(say(&store, false, NOW + 7 * DAY), "on");
+        let next = promo::week(NOW + 7 * DAY, SEOUL);
+        store.folders[0].promo.this(next).skipped = true;
+        assert_eq!(say(&store, false, NOW + 7 * DAY), "done", "a week off");
+
+        // Without a product that is told about, nothing is looked for.
+        let about = std::mem::take(&mut store.folders[0].about);
+        assert_eq!(say(&store, false, NOW), "hidden");
+        store.folders[0].about = about;
+
+        // Everything the person still has to do there counts as off.
+        for change in [
+            (|s: &mut Store| s.picks.on = false) as fn(&mut Store),
+            |s| s.picks.terms = picks::TERMS - 1,
+            |s| s.engine = 0,
+        ] {
+            let mut s = store.clone();
+            change(&mut s);
+            assert_eq!(say(&s, false, NOW), "off");
+            assert_eq!(say(&s, true, NOW), "off");
+        }
     }
 
     #[test]

@@ -37,6 +37,7 @@ import { join, people, setup, teamList, telling } from './board/teams'
 import { carrySoon, redraw, tellPhone } from './board/share'
 import { aboutOf, choosing, joining, productAt } from './board/week'
 import { contentPage, placeNames } from './board/content'
+import { playIntro } from './board/intro'
 import { contentAction, contentTyped } from './board/contentActions'
 import { fitText, openComposer, weekAction, weekTyped } from './board/weekActions'
 import { readAgain, takeReadings } from './board/widget'
@@ -193,6 +194,7 @@ function draw(html: string) {
   if (both) morph(root, next)
   else root.innerHTML = html
   mount()
+  playIntro(() => route('ctMet:channel'))
 }
 function paint(keep = false) {
   if (holdPaint(() => paint(keep))) return

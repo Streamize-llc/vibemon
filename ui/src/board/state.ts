@@ -99,6 +99,8 @@ export const U = {
   parts: {} as Record<string, boolean>,
   /** The content pages. */
   ct: {
+    /** The opening scene was asked for again. */
+    intro: false,
     /** What is being handed to the tool, and the piece whose places are open. */
     busy: '',
     posting: '',

@@ -8,7 +8,8 @@ export function morph(from: Element, to: Element) {
   for (const { name } of [...from.attributes]) if (!to.hasAttribute(name)) from.removeAttribute(name)
   for (const { name, value } of [...to.attributes])
     if (from.getAttribute(name) !== value) from.setAttribute(name, value)
-  if (from.classList.contains('tileFrame')) return
+  // What draws its own content is left alone.
+  if (from.classList.contains('tileFrame') || from.hasAttribute('data-own')) return
   if (from instanceof HTMLTextAreaElement || from instanceof HTMLInputElement) {
     const next = (to as HTMLInputElement).value
     if (from !== document.activeElement && from.value !== next) from.value = next

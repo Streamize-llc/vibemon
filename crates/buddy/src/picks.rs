@@ -156,6 +156,8 @@ pub struct Picks {
     /// Ideas set aside because the records did not back them.
     pub held: u8,
     pub error: String,
+    /// The opening scene of the content tab was watched or skipped.
+    pub met: bool,
 }
 
 /// Goes up when more is passed on or done with it than the person agreed to.
@@ -1744,5 +1746,22 @@ mod tests {
         let i = store.folders[0].at_hand().unwrap();
         assert_eq!((i.kind, i.seen), (Kind::Asked, true));
         assert_eq!(store.picks.ran, 0, "the weekly reading is untouched");
+    }
+
+    #[test]
+    fn the_opening_scene_is_seen_once_and_agrees_to_nothing() {
+        // Written by a version that had no such scene.
+        let mut old = serde_json::to_value(Picks::default()).unwrap();
+        old.as_object_mut().unwrap().remove("met");
+        let mut store = Store {
+            picks: serde_json::from_value(old).unwrap(),
+            ..Store::default()
+        };
+        assert!(!store.report(NOW, 540, HOME, Live::default()).picks.met);
+        let seen = serde_json::from_str(r#"{"op":"contentMet"}"#).unwrap();
+        store.act(seen, NOW, HOME).unwrap();
+        let kept: Store = serde_json::from_value(serde_json::to_value(&store).unwrap()).unwrap();
+        let view = kept.report(NOW, 540, HOME, Live::default()).picks;
+        assert!(view.met && !view.on && view.agreed == 0);
     }
 }

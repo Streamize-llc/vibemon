@@ -881,7 +881,8 @@ impl<'a> Api<'a> {
     }
     /// The authenticated capability probe sends no project data. 0 means
     /// the server predates /now, 1 the original schema, 2 linked records.
-    pub fn record_version(&self, device: &str) -> Result<i8, Failure> {
+    /// The second value is whether it also takes how the look for content stands.
+    pub fn record_version(&self, device: &str) -> Result<(i8, bool), Failure> {
         let mut request = self
             .http
             .get(self.config.at(&format!("{BASE}/devices/{device}/now")))
@@ -897,14 +898,17 @@ impl<'a> Api<'a> {
         }
         let body: Value = reply.json().unwrap_or(Value::Null);
         match status {
-            200..=299 if body["now"] == 1 => Ok(if body["records"] == 2 && body["studio"] == 1 {
-                3
-            } else if body["records"] == 2 {
-                2
-            } else {
-                1
-            }),
-            200..=299 | 404 => Ok(0),
+            200..=299 if body["now"] == 1 => {
+                let version = if body["records"] == 2 && body["studio"] == 1 {
+                    3
+                } else if body["records"] == 2 {
+                    2
+                } else {
+                    1
+                };
+                Ok((version, body["finding"] == 1))
+            }
+            200..=299 | 404 => Ok((0, false)),
             _ => Err(Failure::from_reply(status, body["error"].as_str())),
         }
     }
@@ -1309,7 +1313,7 @@ mod tests {
                             (200, json!({"now": 1, "sessions": 40, "notice": 60}))
                         }
                         ("GET", "/functions/v1/api/buddy/v1/devices/dev-3/now") => {
-                            (200, json!({"now": 1, "records": 2}))
+                            (200, json!({"now": 1, "records": 2, "finding": 1}))
                         }
                         ("PUT", "/functions/v1/api/buddy/v1/devices/dev-1/weeks") => (
                             200,
@@ -1683,7 +1687,7 @@ mod tests {
             Api::new(&config, "access-1", "dev-1")
                 .record_version("dev-3")
                 .unwrap(),
-            2
+            (2, true)
         );
     }
 
@@ -1691,9 +1695,9 @@ mod tests {
     fn the_open_sessions_go_only_to_a_service_that_takes_them() {
         let (fake, config) = setup();
         let api = Api::new(&config, "access-1", "dev-1");
-        assert_eq!(api.record_version("dev-1").unwrap(), 1);
+        assert_eq!(api.record_version("dev-1").unwrap(), (1, false));
         // A service that does not know the route yet: asked, and nothing sent.
-        assert_eq!(api.record_version("dev-2").unwrap(), 0);
+        assert_eq!(api.record_version("dev-2").unwrap(), (0, false));
         let stranger = Api::new(&config, "wrong", "dev-1");
         assert_eq!(
             stranger.record_version("dev-1").unwrap_err(),

@@ -56,6 +56,8 @@ pub struct Online {
     now_busy: AtomicBool,
     /// Server schema: 0 not asked, 1 original, 2 linked records, -1 no board.
     now_ready: AtomicI8,
+    /// Whether it takes how the look for content stands: 0 not asked, 1 yes, -1 no.
+    now_finding: AtomicI8,
     /// The weeks the service took last, and when. Not tried before `weeks_hold`.
     weeks_sent: Mutex<String>,
     weeks_at: AtomicI64,
@@ -1077,9 +1079,13 @@ fn send_now(app: &AppHandle, open: &buddy::snapshot::Open) -> i64 {
         .map(|x| x.access.clone())
         .unwrap_or_default();
     let api = Api::new(&config, &access, &s.device);
-    if o.now_ready.load(Ordering::Acquire) <= 0 {
+    if o.now_ready.load(Ordering::Acquire) <= 0 || o.now_finding.load(Ordering::Acquire) == 0 {
         match api.record_version(&s.device) {
-            Ok(version) if version > 0 => o.now_ready.store(version, Ordering::Release),
+            Ok((version, finding)) if version > 0 => {
+                o.now_ready.store(version, Ordering::Release);
+                o.now_finding
+                    .store(if finding { 1 } else { -1 }, Ordering::Release);
+            }
             Ok(_) => {
                 o.now_ready.store(-1, Ordering::Release);
                 return NOW_ASK;
@@ -1087,7 +1093,11 @@ fn send_now(app: &AppHandle, open: &buddy::snapshot::Open) -> i64 {
             Err(_) => return NOW_AGAIN,
         }
     }
-    match api.now(&s.device, open) {
+    let mut open = open.clone();
+    if o.now_finding.load(Ordering::Acquire) != 1 {
+        open.finding = None;
+    }
+    match api.now(&s.device, &open) {
         Ok([apps, contents]) => {
             if apps > 0 {
                 super::phone::fetch(app, &api, &s.device);
@@ -1098,8 +1108,12 @@ fn send_now(app: &AppHandle, open: &buddy::snapshot::Open) -> i64 {
             NOW_GAP
         }
         // A project the service has not been given yet: the sync summary
-        // goes first, and this follows on a later try.
-        Err(_) => NOW_AGAIN,
+        // goes first, and this follows on a later try. A service that went
+        // back to an earlier version is asked again what it takes.
+        Err(_) => {
+            o.now_finding.store(0, Ordering::Release);
+            NOW_AGAIN
+        }
     }
 }
 
